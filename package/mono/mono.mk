@@ -31,10 +31,25 @@ MONO_CONF_OPTS = $(MONO_COMMON_CONF_OPTS) --disable-mcs-build
 
 # The libraries have been built by the host-mono build. Since they are
 # architecture-independent, we simply copy them to the target.
+MONO_API_DIRS = $(call qstrip,$(BR2_PACKAGE_MONO_API_DIRS))
+
+ifeq ($(MONO_API_DIRS),)
+# Copy all directories
 define MONO_INSTALL_LIBS
 	rsync -av --exclude=*.so --exclude=*.mdb \
 		$(HOST_DIR)/lib/mono $(TARGET_DIR)/usr/lib/
 endef
+else
+# Copy only the selected directories. The GAC and the 4.5 runtime
+# profile (it holds mscorlib.dll) are always needed to run anything.
+MONO_INSTALL_DIRS = gac 4.5 $(filter-out gac 4.5,$(MONO_API_DIRS))
+define MONO_INSTALL_LIBS
+	mkdir -p $(TARGET_DIR)/usr/lib/mono
+	$(foreach d,$(MONO_INSTALL_DIRS),\
+		rsync -av --exclude=*.so --exclude=*.mdb \
+			$(HOST_DIR)/lib/mono/$(d) $(TARGET_DIR)/usr/lib/mono/$(sep))
+endef
+endif
 
 MONO_POST_INSTALL_TARGET_HOOKS += MONO_INSTALL_LIBS
 
