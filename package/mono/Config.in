@@ -23,6 +23,24 @@ config BR2_PACKAGE_MONO
 
 	  http://download.mono-project.com/sources/mono/
 
+config BR2_PACKAGE_MONO_API_DIRS
+	string "API directories to install"
+	depends on BR2_PACKAGE_MONO
+	help
+	  Space-separated list of the directories of /usr/lib/mono/
+	  to install to the target, for example "4.5 4.8-api".
+
+	  The gac and 4.5 directories hold the assemblies needed to
+	  run any application, so they are always installed. The
+	  X.Y-api directories hold the reference assemblies of the
+	  .NET Framework X.Y, which are only needed to compile for
+	  that framework version on the target.
+
+	  Set it to "4.5" to install only what is needed to run
+	  applications.
+
+	  Keep empty to install all the directories.
+
 comment "mono needs a toolchain w/ C++, NPTL, dynamic library"
 	depends on BR2_PACKAGE_MONO_ARCH_SUPPORTS
 	depends on !BR2_INSTALL_LIBSTDCPP || \
