@@ -1,0 +1,1 @@
+source "package/dotnet/dotnet-runtime/Config.in"
