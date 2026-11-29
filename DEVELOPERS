@@ -1334,6 +1334,7 @@ F:	package/dash/
 F:	package/dotnet-runtime-bin/
 F:	package/dotnet-runtime-src/
 F:	package/dotnet-runtime/
+F:	package/dotnet-sdk-bin/
 F:	package/erlang-jiffy/
 F:	package/esp-hosted/
 F:	package/gcc/
