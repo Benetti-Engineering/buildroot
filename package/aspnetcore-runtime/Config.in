@@ -12,11 +12,31 @@ config BR2_PACKAGE_ASPNETCORE_RUNTIME
 
 if BR2_PACKAGE_ASPNETCORE_RUNTIME
 
-# The pre-built runtime provided by Microsoft is the only provider
+choice
+	prompt "aspnetcore-runtime variant"
+	help
+	  Select the ASP.NET Core runtime provider.
+
 config BR2_PACKAGE_ASPNETCORE_RUNTIME_BIN
-	bool
-	default y
+	bool "pre-built"
 	select BR2_PACKAGE_HAS_ASPNETCORE_RUNTIME
+	help
+	  Install the pre-built ASP.NET Core runtime provided by
+	  Microsoft.
+
+config BR2_PACKAGE_ASPNETCORE_RUNTIME_SRC
+	bool "built from source"
+	depends on BR2_HOSTARCH = "x86_64" # crossgen2 NuGet package
+	select BR2_PACKAGE_HAS_ASPNETCORE_RUNTIME
+	help
+	  Build the ASP.NET Core runtime from source, with the pre-built
+	  .NET SDK provided by Microsoft.
+
+	  The libraries that come from the dotnet/runtime repository
+	  (Microsoft.Extensions.* and System.*) are taken from the
+	  pre-built NuGet packages.
+
+endchoice
 
 config BR2_PACKAGE_HAS_ASPNETCORE_RUNTIME
 	bool
@@ -24,5 +44,6 @@ config BR2_PACKAGE_HAS_ASPNETCORE_RUNTIME
 config BR2_PACKAGE_PROVIDES_ASPNETCORE_RUNTIME
 	string
 	default "aspnetcore-runtime-bin" if BR2_PACKAGE_ASPNETCORE_RUNTIME_BIN
+	default "aspnetcore-runtime-src" if BR2_PACKAGE_ASPNETCORE_RUNTIME_SRC
 
 endif
