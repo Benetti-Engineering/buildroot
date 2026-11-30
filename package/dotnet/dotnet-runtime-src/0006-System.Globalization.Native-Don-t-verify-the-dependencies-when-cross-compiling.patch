@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 12 Dec 2026 19:06:49 +0100
+Subject: [PATCH] System.Globalization.Native: Don't verify the dependencies
+ when cross-compiling
+
+verify-so.sh checks that libSystem.Globalization.Native.so has no
+undefined symbols with "ldd -r", which resolves them against the
+libraries of the build machine, not against the ones of the target.
+
+When the target is built against a newer C library than the one of
+the build machine, the check fails on the symbols that only the newer
+C library has. For example, with glibc >= 2.38 on the target and glibc
+2.36 on the build machine:
+
+  Verifying System.Globalization.Native.so dependencies
+  Undefined symbol(s) found:
+   __isoc23_sscanf,
+
+When the target has another architecture than the build machine, ldd
+can't load the library, and the check passes without checking
+anything.
+
+So only run the check when not cross-compiling.
+
+Assisted-by: Claude Fable 5.2
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Upstream: N/A, only fails when cross-compiling against a newer C library
+Signed-off-by: Giulio Benetti <giulio.benetti+tekvox@benettiengineering.com>
+---
+ src/native/libs/System.Globalization.Native/CMakeLists.txt | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/src/native/libs/System.Globalization.Native/CMakeLists.txt b/src/native/libs/System.Globalization.Native/CMakeLists.txt
+index 31d1050..dd065c0 100644
+--- a/src/native/libs/System.Globalization.Native/CMakeLists.txt
++++ b/src/native/libs/System.Globalization.Native/CMakeLists.txt
+@@ -203,7 +203,10 @@ if(CLR_CMAKE_HOST_ANDROID OR CLR_CMAKE_HOST_IOS OR CLR_CMAKE_HOST_TVOS OR CLR_CM
+ endif()
+ 
+ if(NOT CLR_CMAKE_TARGET_WIN32 AND NOT CLR_CMAKE_TARGET_APPLE AND NOT CLR_CMAKE_TARGET_ANDROID AND NOT CLR_CMAKE_TARGET_LINUX_MUSL AND NOT CLR_CMAKE_TARGET_HAIKU)
+-    if (GEN_SHARED_LIB)
++    # verify-so.sh checks the library with the ldd of the build machine,
++    # which resolves the symbols against the libraries of the build
++    # machine, not against the ones of the target.
++    if (GEN_SHARED_LIB AND NOT CMAKE_CROSSCOMPILING)
+         add_custom_command(TARGET System.Globalization.Native POST_BUILD
+             COMMENT "Verifying System.Globalization.Native.so dependencies"
+             COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/../verify-so.sh

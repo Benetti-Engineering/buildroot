@@ -1,7 +1,9 @@
-config BR2_PACKAGE_DOTNET_RUNTIME_ARCH_SUPPORTS
+# Architectures with official binaries
+config BR2_PACKAGE_DOTNET_RUNTIME_BIN_ARCH_SUPPORTS
 	bool
 	default y if BR2_aarch64
-	# The official ARM binaries are built for ARMv7-A with the
+	# The official ARM binaries, whose managed libraries are also
+	# used when building from source, are built for ARMv7-A with the
 	# hard-float ABI. The CoreCLR JIT also needs at least a VFPv3-D16
 	# FPU.
 	default y if BR2_arm && BR2_ARM_EABIHF && \
@@ -11,11 +13,28 @@ config BR2_PACKAGE_DOTNET_RUNTIME_ARCH_SUPPORTS
 		BR2_ARM_FPU_NEON || BR2_ARM_FPU_NEON_VFPV4 || \
 		BR2_ARM_FPU_FP_ARMV8 || BR2_ARM_FPU_NEON_FP_ARMV8)
 	default y if BR2_x86_64
+
+config BR2_PACKAGE_DOTNET_RUNTIME_ARCH_SUPPORTS
+	bool
+	default y if BR2_PACKAGE_DOTNET_RUNTIME_BIN_ARCH_SUPPORTS
+	# Without official binaries, only built from source, with the
+	# host .NET SDK for the managed libraries. The runtime is built
+	# for, and its JIT generates code for, LA64 with a 64-bit FPU and
+	# RV64GC.
+	default y if BR2_loongarch64 && BR2_LOONGARCH_ABI_LP64D && \
+		BR2_PACKAGE_HOST_DOTNET_SDK_BIN_HOST_ARCH_SUPPORTS
+	default y if BR2_RISCV_64 && BR2_RISCV_ISA_RVM && \
+		BR2_RISCV_ISA_RVA && BR2_RISCV_ISA_RVD && \
+		BR2_RISCV_ISA_RVC && BR2_RISCV_ABI_LP64D && \
+		BR2_PACKAGE_HOST_DOTNET_SDK_BIN_HOST_ARCH_SUPPORTS
 	depends on BR2_USE_MMU # fork()
 
 config BR2_PACKAGE_DOTNET_RUNTIME
 	bool "dotnet-runtime"
 	depends on BR2_PACKAGE_DOTNET_RUNTIME_ARCH_SUPPORTS
+	# Only built from source without official binaries
+	depends on BR2_PACKAGE_DOTNET_RUNTIME_BIN_ARCH_SUPPORTS || \
+		(BR2_TOOLCHAIN_GCC_AT_LEAST_8 && BR2_HOST_GCC_AT_LEAST_7)
 	depends on !BR2_TOOLCHAIN_USES_UCLIBC
 	depends on BR2_INSTALL_LIBSTDCPP
 	depends on !BR2_STATIC_LIBS
@@ -35,11 +54,41 @@ config BR2_PACKAGE_DOTNET_RUNTIME
 
 if BR2_PACKAGE_DOTNET_RUNTIME
 
-# The pre-built runtime provided by Microsoft is the only provider
+choice
+	prompt "dotnet-runtime variant"
+	help
+	  Select the .NET runtime provider.
+
 config BR2_PACKAGE_DOTNET_RUNTIME_BIN
-	bool
-	default y
+	bool "pre-built"
+	depends on BR2_PACKAGE_DOTNET_RUNTIME_BIN_ARCH_SUPPORTS
 	select BR2_PACKAGE_HAS_DOTNET_RUNTIME
+	help
+	  Install the pre-built .NET runtime provided by Microsoft.
+
+config BR2_PACKAGE_DOTNET_RUNTIME_SRC
+	bool "built from source"
+	depends on BR2_TOOLCHAIN_GCC_AT_LEAST_8 # aarch64 FPU assembly
+	depends on BR2_HOST_GCC_AT_LEAST_7 # icu
+	select BR2_HOST_CMAKE_AT_LEAST_3_26
+	select BR2_PACKAGE_HAS_DOTNET_RUNTIME
+	select BR2_PACKAGE_DOTNET_RUNTIME_ICU
+	select BR2_PACKAGE_DOTNET_RUNTIME_KRB5
+	select BR2_PACKAGE_DOTNET_RUNTIME_OPENSSL
+	select BR2_PACKAGE_LTTNG_LIBUST # needed to build
+	help
+	  Build the native parts of the .NET runtime (CoreCLR, the
+	  native libraries and the hosts) from source. The managed
+	  libraries, that need a .NET SDK to be built, are taken from
+	  the official runtime release.
+
+	  ICU, OpenSSL and Kerberos are needed to build the native
+	  libraries, so their support is always enabled.
+
+comment "built from source needs a toolchain w/ gcc >= 8, host gcc >= 7"
+	depends on !BR2_TOOLCHAIN_GCC_AT_LEAST_8 || !BR2_HOST_GCC_AT_LEAST_7
+
+endchoice
 
 config BR2_PACKAGE_DOTNET_RUNTIME_ICU
 	bool "ICU support"
@@ -83,12 +132,33 @@ config BR2_PACKAGE_DOTNET_RUNTIME_KRB5
 	  NTLM authentication also needs the gss-ntlmssp plugin, which
 	  is not available in Buildroot.
 
+config BR2_PACKAGE_DOTNET_RUNTIME_LTTNG
+	bool "LTTng tracing support"
+	depends on BR2_PACKAGE_DOTNET_RUNTIME_SRC
+	help
+	  Install the LTTng tracing provider of the runtime
+	  (libcoreclrtraceptprovider.so), to trace the events of the
+	  runtime with LTTng.
+
+	  When it is installed, every .NET application loads
+	  lttng-libust at startup, which starts two threads that wait
+	  for a LTTng session daemon, even when nothing is traced. So
+	  only enable it if you need it.
+
+	  The provider of the pre-built runtime can't be used: the one
+	  for glibc is linked against liblttng-ust.so.0, which is older
+	  than the lttng-libust of Buildroot.
+
+comment "LTTng tracing support needs the variant built from source"
+	depends on BR2_PACKAGE_DOTNET_RUNTIME_BIN
+
 config BR2_PACKAGE_HAS_DOTNET_RUNTIME
 	bool
 
 config BR2_PACKAGE_PROVIDES_DOTNET_RUNTIME
 	string
 	default "dotnet-runtime-bin" if BR2_PACKAGE_DOTNET_RUNTIME_BIN
+	default "dotnet-runtime-src" if BR2_PACKAGE_DOTNET_RUNTIME_SRC
 
 endif
 
@@ -96,3 +166,8 @@ comment "dotnet-runtime needs a glibc or musl toolchain w/ C++, dynamic library"
 	depends on BR2_PACKAGE_DOTNET_RUNTIME_ARCH_SUPPORTS
 	depends on BR2_TOOLCHAIN_USES_UCLIBC || !BR2_INSTALL_LIBSTDCPP || \
 		BR2_STATIC_LIBS
+
+comment "dotnet-runtime needs a toolchain w/ gcc >= 8, host gcc >= 7"
+	depends on BR2_PACKAGE_DOTNET_RUNTIME_ARCH_SUPPORTS
+	depends on !BR2_PACKAGE_DOTNET_RUNTIME_BIN_ARCH_SUPPORTS
+	depends on !BR2_TOOLCHAIN_GCC_AT_LEAST_8 || !BR2_HOST_GCC_AT_LEAST_7
