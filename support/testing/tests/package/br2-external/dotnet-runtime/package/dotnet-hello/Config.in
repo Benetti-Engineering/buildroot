@@ -1,0 +1,6 @@
+config BR2_PACKAGE_DOTNET_HELLO
+	bool "dotnet hello"
+	depends on BR2_PACKAGE_DOTNET_RUNTIME
+	depends on BR2_PACKAGE_HOST_DOTNET_SDK_BIN_HOST_ARCH_SUPPORTS
+	help
+	  Simple application for testing dotnet-runtime
