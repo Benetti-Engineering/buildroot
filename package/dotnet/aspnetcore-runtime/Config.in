@@ -1,0 +1,28 @@
+config BR2_PACKAGE_ASPNETCORE_RUNTIME
+	bool "aspnetcore-runtime"
+	depends on BR2_PACKAGE_DOTNET_RUNTIME
+	help
+	  The ASP.NET Core runtime (the Microsoft.AspNetCore.App shared
+	  framework), needed to execute ASP.NET Core applications.
+
+	  It is installed next to the .NET runtime, and is always the
+	  same version.
+
+	  https://learn.microsoft.com/aspnet/core/
+
+if BR2_PACKAGE_ASPNETCORE_RUNTIME
+
+# The pre-built runtime provided by Microsoft is the only provider
+config BR2_PACKAGE_ASPNETCORE_RUNTIME_BIN
+	bool
+	default y
+	select BR2_PACKAGE_HAS_ASPNETCORE_RUNTIME
+
+config BR2_PACKAGE_HAS_ASPNETCORE_RUNTIME
+	bool
+
+config BR2_PACKAGE_PROVIDES_ASPNETCORE_RUNTIME
+	string
+	default "aspnetcore-runtime-bin" if BR2_PACKAGE_ASPNETCORE_RUNTIME_BIN
+
+endif
