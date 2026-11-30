@@ -1,0 +1,90 @@
+From 729b58eae656b51ff7232bc9c1989d3bc2abc387 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 30 Nov 2026 13:49:25 +0100
+Subject: [PATCH] util: support decimal units for sizes
+
+Follow the convention used by dd: 'K', 'M' and 'G' are the same as 'KiB',
+'MiB' and 'GiB', which are multiples of 1024, while 'kB' (or 'KB'), 'MB'
+and 'GB' are multiples of 1000. The latter are useful because the capacity
+of storage devices is usually given in decimal units.
+
+Note that up to version 20 these suffixes were accepted by accident, except
+for holes, as everything after the first character was ignored. So 'MB' was
+handled like 'M': configurations that rely on this get a smaller size now
+and must use 'M' or 'MiB' instead.
+
+A size in decimal units is not necessarily a multiple of the sector size.
+E.g. 1MB is rejected as the size of a partition.
+
+Assisted-by: Claude Fable 5.2
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Upstream: https://github.com/pengutronix/genimage/pull/349
+[Giulio: backport to version 20, drop the changes to README and tests]
+---
+ config.c |  3 ++-
+ util.c   | 19 ++++++++++++++-----
+ 2 files changed, 16 insertions(+), 6 deletions(-)
+
+diff --git a/config.c b/config.c
+index 7c51f44..7e0b398 100644
+--- a/config.c
++++ b/config.c
+@@ -139,7 +139,8 @@ cfg_opt_t *get_confuse_opts(void)
+ 
+ /*
+  * Get an integer type option from confuse, but with an optional
+- * 'k', 'M', 'G' (or IEC 'KiB', 'MiB', 'GiB') suffix
++ * 'k', 'M', 'G' (or IEC 'KiB', 'MiB', 'GiB') suffix for multiples of 1024
++ * or a 'kB', 'MB', 'GB' suffix for multiples of 1000
+  */
+ unsigned long long cfg_getint_suffix(cfg_t *sec, const char *name)
+ {
+diff --git a/util.c b/util.c
+index 8c6b15d..495f01e 100644
+--- a/util.c
++++ b/util.c
+@@ -324,12 +324,15 @@ void *xrealloc(void *ptr, size_t size)
+ /*
+  * Like simple_strtoul() but handles an optional G, M, K or k
+  * suffix for multiples of 1024. The IEC notation (GiB, MiB, KiB)
+- * is accepted as well and means the same.
++ * is accepted as well and means the same. The decimal units GB, MB,
++ * KB or kB are multiples of 1000.
+  */
+ unsigned long long strtoul_suffix(const char *str, char **endp,
+ 				  cfg_bool_t *percent)
+ {
+ 	unsigned long long val;
++	unsigned int base = 1024;
++	unsigned int power = 0;
+ 	char *end;
+ 
+ 	val = strtoull(str, &end, 0);
+@@ -339,17 +342,23 @@ unsigned long long strtoul_suffix(const char *str, char **endp,
+ 
+ 	switch (*end) {
+ 	case 'G':
+-		val *= 1024;
++		power++;
+ 		/* fall-through */
+ 	case 'M':
+-		val *= 1024;
++		power++;
+ 		/* fall-through */
+ 	case 'k':
+ 	case 'K':
+-		val *= 1024;
++		power++;
+ 		end++;
+-		if (!strncmp(end, "iB", 2))
++		if (!strncmp(end, "iB", 2)) {
+ 			end += 2;
++		} else if (*end == 'B') {
++			base = 1000;
++			end++;
++		}
++		while (power--)
++			val *= base;
+ 		break;
+ 	case 's':
+ 		val *= 512;
