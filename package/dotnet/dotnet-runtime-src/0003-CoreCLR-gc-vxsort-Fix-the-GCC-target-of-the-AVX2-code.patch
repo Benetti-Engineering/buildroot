@@ -1,0 +1,37 @@
+From 0dc266c9e4e1f8be6df8f0197f2c928ef05739fb Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 30 Nov 2026 11:24:44 +0100
+Subject: [PATCH] CoreCLR: gc: vxsort: Fix the GCC target of the AVX2 code
+
+vxsort_targets_enable_avx2.h enables the "avx2" target with clang, but
+"avx512f" with GCC. So with GCC the AVX2 code path, that is used on the
+CPUs that support AVX2 but not AVX-512, is built with AVX-512
+instructions. For example do_vxsort_avx2() clears its local variables
+with:
+
+  vmovdqu64 %zmm0,(%rsp)
+
+and the runtime is killed by SIGILL in the first garbage collection
+that sorts the mark list on such a CPU.
+
+Enable the "avx2" target with GCC too.
+
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Upstream: https://github.com/dotnet/runtime/pull/138578
+Signed-off-by: Giulio Benetti <giulio.benetti+tekvox@benettiengineering.com>
+---
+ src/coreclr/gc/vxsort/vxsort_targets_enable_avx2.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/coreclr/gc/vxsort/vxsort_targets_enable_avx2.h b/src/coreclr/gc/vxsort/vxsort_targets_enable_avx2.h
+index 343d7ae1850..b0d7e850b98 100644
+--- a/src/coreclr/gc/vxsort/vxsort_targets_enable_avx2.h
++++ b/src/coreclr/gc/vxsort/vxsort_targets_enable_avx2.h
+@@ -6,6 +6,6 @@
+ #pragma clang attribute push (__attribute__((target("avx2"))), apply_to = any(function))
+ #else
+ #pragma GCC push_options
+-#pragma GCC target("avx512f")
++#pragma GCC target("avx2")
+ #endif
+ #endif
