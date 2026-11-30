@@ -1,0 +1,1 @@
+source "package/dotnet/dotnet-sdk-bin/Config.in.host"
