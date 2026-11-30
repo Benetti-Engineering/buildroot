@@ -4,6 +4,8 @@ import infra
 from tests.package.test_dotnet_runtime import (
     TestDotnetRuntimeAarch64,
     TestDotnetRuntimeArm,
+    TestDotnetRuntimeLoongarch64,
+    TestDotnetRuntimeRiscv64,
     TestDotnetRuntimeX8664,
 )
 
@@ -116,6 +118,146 @@ class TestAspnetcoreRuntimeBinX8664Musl(AspnetcoreRuntimeBase, TestDotnetRuntime
         AspnetcoreRuntimeBase.config + \
         """
         BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_X86_64_MUSL_STABLE=y
+        """
+
+    def test_run(self):
+        self.check_aspnetcore("11.0.1")
+
+
+# gitlab-runner: large
+class TestAspnetcoreRuntimeSrcArmGlibc(AspnetcoreRuntimeBase, TestDotnetRuntimeArm):
+    config = TestDotnetRuntimeArm.config + \
+        AspnetcoreRuntimeBase.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_ARMV7_EABIHF_GLIBC_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_ASPNETCORE_RUNTIME_SRC=y
+        """
+
+    def test_run(self):
+        self.check_aspnetcore("11.0.1")
+
+
+# gitlab-runner: large
+class TestAspnetcoreRuntimeSrcArmMusl(AspnetcoreRuntimeBase, TestDotnetRuntimeArm):
+    config = TestDotnetRuntimeArm.config + \
+        AspnetcoreRuntimeBase.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_ARMV7_EABIHF_MUSL_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_ASPNETCORE_RUNTIME_SRC=y
+        """
+
+    def test_run(self):
+        self.check_aspnetcore("11.0.1")
+
+
+# gitlab-runner: large
+class TestAspnetcoreRuntimeSrcAarch64Glibc(AspnetcoreRuntimeBase, TestDotnetRuntimeAarch64):
+    config = TestDotnetRuntimeAarch64.config + \
+        AspnetcoreRuntimeBase.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_AARCH64_GLIBC_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_ASPNETCORE_RUNTIME_SRC=y
+        """
+
+    def test_run(self):
+        self.check_aspnetcore("11.0.1")
+
+
+# gitlab-runner: large
+class TestAspnetcoreRuntimeSrcAarch64Musl(AspnetcoreRuntimeBase, TestDotnetRuntimeAarch64):
+    config = TestDotnetRuntimeAarch64.config + \
+        AspnetcoreRuntimeBase.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_AARCH64_MUSL_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_ASPNETCORE_RUNTIME_SRC=y
+        """
+
+    def test_run(self):
+        self.check_aspnetcore("11.0.1")
+
+
+# gitlab-runner: large
+class TestAspnetcoreRuntimeSrcX8664Glibc(AspnetcoreRuntimeBase, TestDotnetRuntimeX8664):
+    config = TestDotnetRuntimeX8664.config + \
+        AspnetcoreRuntimeBase.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_X86_64_GLIBC_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_ASPNETCORE_RUNTIME_SRC=y
+        """
+
+    def test_run(self):
+        self.check_aspnetcore("11.0.1")
+
+
+# gitlab-runner: large
+class TestAspnetcoreRuntimeSrcX8664Musl(AspnetcoreRuntimeBase, TestDotnetRuntimeX8664):
+    config = TestDotnetRuntimeX8664.config + \
+        AspnetcoreRuntimeBase.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_X86_64_MUSL_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_ASPNETCORE_RUNTIME_SRC=y
+        """
+
+    def test_run(self):
+        self.check_aspnetcore("11.0.1")
+
+
+# gitlab-runner: large
+class TestAspnetcoreRuntimeSrcRiscv64Glibc(AspnetcoreRuntimeBase, TestDotnetRuntimeRiscv64):
+    config = TestDotnetRuntimeRiscv64.config + \
+        AspnetcoreRuntimeBase.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_RISCV64_LP64D_GLIBC_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_ASPNETCORE_RUNTIME_SRC=y
+        """
+
+    def test_run(self):
+        self.check_aspnetcore("11.0.1")
+
+
+# gitlab-runner: large
+class TestAspnetcoreRuntimeSrcRiscv64Musl(AspnetcoreRuntimeBase, TestDotnetRuntimeRiscv64):
+    config = TestDotnetRuntimeRiscv64.config + \
+        AspnetcoreRuntimeBase.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_RISCV64_LP64D_MUSL_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_ASPNETCORE_RUNTIME_SRC=y
+        """
+
+    def test_run(self):
+        self.check_aspnetcore("11.0.1")
+
+
+# gitlab-runner: large
+class TestAspnetcoreRuntimeSrcLoongarch64Glibc(AspnetcoreRuntimeBase, TestDotnetRuntimeLoongarch64):
+    config = TestDotnetRuntimeLoongarch64.config + \
+        AspnetcoreRuntimeBase.config + \
+        """
+        BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_ASPNETCORE_RUNTIME_SRC=y
+        """
+
+    def test_run(self):
+        self.check_aspnetcore("11.0.1")
+
+
+# gitlab-runner: large
+class TestAspnetcoreRuntimeSrcLoongarch64Musl(AspnetcoreRuntimeBase, TestDotnetRuntimeLoongarch64):
+    config = TestDotnetRuntimeLoongarch64.config + \
+        AspnetcoreRuntimeBase.config + \
+        """
+        BR2_TOOLCHAIN_BUILDROOT_MUSL=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_ASPNETCORE_RUNTIME_SRC=y
         """
 
     def test_run(self):
