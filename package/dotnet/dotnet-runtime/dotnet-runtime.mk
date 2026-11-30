@@ -16,9 +16,10 @@ DOTNET_RUNTIME_REMOVED_FILES += \
 	libmscordbi.so
 endif
 
-# libcoreclrtraceptprovider.so is only used for LTTng tracing and the
-# runtime doesn't need it: don't install it, so that lttng-libust, that
-# it is linked against, is not needed.
+# libcoreclrtraceptprovider.so is only used for LTTng tracing. When it
+# is installed, every application loads lttng-libust at startup.
+ifneq ($(BR2_PACKAGE_DOTNET_RUNTIME_LTTNG),y)
 DOTNET_RUNTIME_REMOVED_FILES += libcoreclrtraceptprovider.so
+endif
 
 $(eval $(virtual-package))

@@ -1,0 +1,132 @@
+From 4de84f1491508ec97a43a7f1b06319f80d3ee8f3 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 15 Dec 2026 12:21:50 +0100
+Subject: [PATCH] Remove verify-so.sh
+
+verify-so.sh checks with "ldd -r" that System.Globalization.Native.so
+and System.Security.Cryptography.Native.OpenSsl.so have no undefined
+symbols, to catch the ICU and OpenSSL APIs that are called without
+being in icushim.h or opensslshim.h. ldd resolves the symbols with the
+loader and the libraries of the build machine, not with the ones of
+the target:
+
+- when the target is built against a newer glibc than the one of the
+  build machine, the check fails on the symbols that only the newer
+  glibc has. For example, for linux-x64 with glibc >= 2.38 on a build
+  machine with glibc 2.36:
+
+    Verifying System.Globalization.Native.so dependencies
+    Undefined symbol(s) found:
+     __isoc23_sscanf,
+
+- when the target has another architecture, ldd can't load the
+  library and the check always passes.
+
+The check only gives an earlier error: where it works, the tests run
+too, and the tests that use an API missing from the shims fail on the
+undefined symbol. So remove the script and its two callers instead of
+adding one more exception to it.
+
+Fixes #84508.
+
+Assisted-by: Claude Fable 5.2
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Upstream: https://github.com/dotnet/runtime/commit/3c9cc1d5070a14c00314764775df39b1fe85d3e7
+Signed-off-by: Giulio Benetti <giulio.benetti+tekvox@benettiengineering.com>
+---
+ .../CMakeLists.txt                            | 12 --------
+ .../CMakeLists.txt                            | 18 ------------
+ src/native/libs/verify-so.sh                  | 29 -------------------
+ 3 files changed, 59 deletions(-)
+ delete mode 100755 src/native/libs/verify-so.sh
+
+diff --git a/src/native/libs/System.Globalization.Native/CMakeLists.txt b/src/native/libs/System.Globalization.Native/CMakeLists.txt
+index 31d1050..f8c69c1 100644
+--- a/src/native/libs/System.Globalization.Native/CMakeLists.txt
++++ b/src/native/libs/System.Globalization.Native/CMakeLists.txt
+@@ -202,18 +202,6 @@ if(CLR_CMAKE_HOST_ANDROID OR CLR_CMAKE_HOST_IOS OR CLR_CMAKE_HOST_TVOS OR CLR_CM
+     endif()
+ endif()
+ 
+-if(NOT CLR_CMAKE_TARGET_WIN32 AND NOT CLR_CMAKE_TARGET_APPLE AND NOT CLR_CMAKE_TARGET_ANDROID AND NOT CLR_CMAKE_TARGET_LINUX_MUSL AND NOT CLR_CMAKE_TARGET_HAIKU)
+-    if (GEN_SHARED_LIB)
+-        add_custom_command(TARGET System.Globalization.Native POST_BUILD
+-            COMMENT "Verifying System.Globalization.Native.so dependencies"
+-            COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/../verify-so.sh
+-                $<TARGET_FILE:System.Globalization.Native>
+-                "Verification failed. System.Globalization.Native.so has undefined dependencies. These are likely ICU APIs that need to be added to icushim.h."
+-            VERBATIM
+-        )
+-    endif()
+-endif()
+-
+ if(CLR_CMAKE_TARGET_WIN32)
+     if(STATIC_LIBS_ONLY)
+         add_library(System.Globalization.Native.Aot
+diff --git a/src/native/libs/System.Security.Cryptography.Native/CMakeLists.txt b/src/native/libs/System.Security.Cryptography.Native/CMakeLists.txt
+index 8c66055..4054856 100644
+--- a/src/native/libs/System.Security.Cryptography.Native/CMakeLists.txt
++++ b/src/native/libs/System.Security.Cryptography.Native/CMakeLists.txt
+@@ -124,24 +124,6 @@ add_library(System.Security.Cryptography.Native.OpenSsl-Static
+ set_target_properties(System.Security.Cryptography.Native.OpenSsl-Static PROPERTIES OUTPUT_NAME System.Security.Cryptography.Native.OpenSsl CLEAN_DIRECT_OUTPUT 1)
+ 
+ if (GEN_SHARED_LIB)
+-    if (FEATURE_DISTRO_AGNOSTIC_SSL)
+-        # on macOS, Haiku, and Alpine the link step fails with undefined symbols, and the script
+-        # doesn't run.
+-        # if the build succeeds, the script would succeed, except it uses a Linux-only command.
+-        #
+-        # on Linux, the build will succeed with undefined symbols, then the script reports them
+-        # and fails the build for us.
+-        if (NOT APPLE AND NOT CLR_CMAKE_TARGET_LINUX_MUSL AND NOT CLR_CMAKE_TARGET_HAIKU)
+-            add_custom_command(TARGET System.Security.Cryptography.Native.OpenSsl POST_BUILD
+-                COMMENT "Verifying System.Security.Cryptography.Native.OpenSsl.so dependencies"
+-                COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/../verify-so.sh
+-                    $<TARGET_FILE:System.Security.Cryptography.Native.OpenSsl>
+-                    "Verification failed. System.Security.Cryptography.Native.OpenSsl.so has undefined dependencies. These are likely OpenSSL APIs that need to be added to opensslshim.h"
+-                VERBATIM
+-            )
+-        endif()
+-    endif()
+-
+     add_custom_command(TARGET System.Security.Cryptography.Native.OpenSsl POST_BUILD
+         COMMENT "Verifying System.Security.Cryptography.Native.OpenSsl entry points against entrypoints.c "
+         COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/../verify-entrypoints.sh
+diff --git a/src/native/libs/verify-so.sh b/src/native/libs/verify-so.sh
+deleted file mode 100755
+index ef9b070..0000000
+--- a/src/native/libs/verify-so.sh
++++ /dev/null
+@@ -1,29 +0,0 @@
+-#!/usr/bin/env bash
+-# $1 contains full path to the .so to verify
+-# $2 contains message to print when the verification fails
+-
+-count=0
+-while read -r line; do
+-  if [[ "$line" =~ ^.*"undefined symbol:" ]]; then
+-    array=($line)
+-    sym=${array[2]}
+-
+-    # AddressSanitizer-instrumented shared libraries don't define the
+-    # symbols from the ASAN runtime. They are provided by the entry executable.
+-    # Therefore, we ignore them here as they're expected to not be present.
+-    if [[ "$sym" =~ ^"__asan" ]]; then
+-      continue
+-    fi
+-
+-    if [[ "$count" -eq 0 ]]; then
+-      printf "Undefined symbol(s) found:\n"
+-    fi
+-
+-    printf " %s\n" "${sym}"
+-    ((count++))
+-  fi
+-done < <(ldd -r $1 2>&1)
+-
+-if [[ "$count" -gt 0 ]]; then
+-  exit 1
+-fi
+-- 
+2.47.3
+

@@ -23,6 +23,10 @@ ifeq ($(BR2_aarch64),y)
 DOTNET_ARCH = arm64
 else ifeq ($(BR2_arm),y)
 DOTNET_ARCH = arm
+else ifeq ($(BR2_loongarch64),y)
+DOTNET_ARCH = loongarch64
+else ifeq ($(BR2_riscv),y)
+DOTNET_ARCH = riscv64
 else ifeq ($(BR2_x86_64),y)
 DOTNET_ARCH = x64
 endif
