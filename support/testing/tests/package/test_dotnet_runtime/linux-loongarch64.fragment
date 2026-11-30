@@ -1,0 +1,3 @@
+# The default configuration builds a compressed EFI image, which needs
+# hexdump on the build machine, and the test boots vmlinux anyway.
+# CONFIG_EFI_ZBOOT is not set
