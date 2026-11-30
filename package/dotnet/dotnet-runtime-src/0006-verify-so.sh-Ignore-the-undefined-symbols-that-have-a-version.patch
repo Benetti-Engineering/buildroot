@@ -1,0 +1,60 @@
+From 5960393ccf2ac6d6c9e3d041c2d8ccd55af75a13 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 13 Dec 2026 22:25:11 +0100
+Subject: [PATCH] verify-so.sh: Ignore the undefined symbols that have a
+ version
+
+verify-so.sh checks with "ldd -r" that System.Globalization.Native.so
+and System.Security.Cryptography.Native.OpenSsl.so have no undefined
+symbols, which resolves them against the libraries of the build
+machine.
+
+When the target is built against a newer C library than the one of
+the build machine, for example when cross-compiling for linux-x64
+with glibc >= 2.38 on a build machine with glibc 2.36, the check
+fails on the symbols that only the newer C library has:
+
+  Verifying System.Globalization.Native.so dependencies
+  Undefined symbol(s) found:
+   __isoc23_sscanf,
+
+ldd reports these symbols with their version:
+
+  undefined symbol: __isoc23_sscanf, version GLIBC_2.38	(...)
+
+A symbol only gets a version when the linker finds it in a library
+that the .so is linked against, so it is not one of the ICU or OpenSSL
+APIs missing from icushim.h or opensslshim.h that the check looks
+for, which have no version. Ignore them.
+
+Contributes to #84508.
+
+Assisted-by: Claude Fable 5.2
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Upstream: https://github.com/dotnet/runtime/pull/139231
+Signed-off-by: Giulio Benetti <giulio.benetti+tekvox@benettiengineering.com>
+---
+ src/native/libs/verify-so.sh | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/src/native/libs/verify-so.sh b/src/native/libs/verify-so.sh
+index ef9b0703091..0c3101a663b 100755
+--- a/src/native/libs/verify-so.sh
++++ b/src/native/libs/verify-so.sh
+@@ -15,6 +15,16 @@ while read -r line; do
+       continue
+     fi
+ 
++    # A symbol only gets a version when the linker finds it in a library
++    # that the .so is linked against, like the C library. ldd reports it
++    # as undefined when the build machine has an older version of that
++    # library than the one the .so was built against, for example when
++    # cross-compiling against a newer C library. These symbols are not
++    # the missing dependencies that we look for here.
++    if [[ "$line" =~ "undefined symbol: "[^[:space:]]+", version " ]]; then
++      continue
++    fi
++
+     if [[ "$count" -eq 0 ]]; then
+       printf "Undefined symbol(s) found:\n"
+     fi
