@@ -7,6 +7,9 @@
 # All the .NET packages have the same version
 DOTNET_VERSION = 11.0.1
 
+# The .NET SDK that contains this version of the runtime
+DOTNET_SDK_VERSION = 11.0.101
+
 DOTNET_SITE = https://builds.dotnet.microsoft.com/dotnet
 
 # The .NET runtime identifier (RID) of the target, <OS>-<architecture>
