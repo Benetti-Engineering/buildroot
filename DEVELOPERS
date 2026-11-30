@@ -1378,7 +1378,9 @@ F:	package/vim/
 F:	package/wilc-driver/
 F:	package/wireshark/
 F:	package/zlib-ng/
+F:	support/testing/tests/package/br2-external/aspnetcore-runtime/
 F:	support/testing/tests/package/br2-external/dotnet-runtime/
+F:	support/testing/tests/package/test_aspnetcore_runtime.py
 F:	support/testing/tests/package/test_dotnet_runtime.py
 F:	support/testing/tests/package/test_swugenerator.py
 F:	support/testing/tests/package/test_swupdate.py
