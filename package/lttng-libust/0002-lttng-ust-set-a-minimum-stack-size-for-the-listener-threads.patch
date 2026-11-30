@@ -1,0 +1,73 @@
+From 9c710e3d377432f7c567e02bac31cf4dfb1aea92 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti+tekvox@benettiengineering.com>
+Date: Sun, 29 Nov 2026 22:08:26 +0100
+Subject: [PATCH] lttng-ust: set a minimum stack size for the listener threads
+
+ust_listener_thread() needs more than 128 kB of stack (its stack frame
+alone is 133096 bytes on x86_64), mostly for the buffers used to talk
+to the session daemon.
+
+The listener threads are created with the default stack size of the C
+library. It is 8 MB with glibc, but only 128 kB with musl, so with musl
+the threads overflow their stack as soon as they start, and any
+application that loads liblttng-ust.so crashes with a segmentation
+fault, even when no session daemon is running:
+
+  dotnet[106]: segfault at 7f63178d6c58 ip 00007f631790e93f
+  sp 00007f63178d6c60 error 6 in liblttng-ust.so.1.0.0[1593f,...]
+
+So request at least 1 MB of stack for the listener threads, when the
+default is smaller.
+
+Upstream: not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti+tekvox@benettiengineering.com>
+---
+ src/lib/lttng-ust/lttng-ust-comm.c | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+diff --git a/src/lib/lttng-ust/lttng-ust-comm.c b/src/lib/lttng-ust/lttng-ust-comm.c
+index 0470cee..67e2edf 100644
+--- a/src/lib/lttng-ust/lttng-ust-comm.c
++++ b/src/lib/lttng-ust/lttng-ust-comm.c
+@@ -2111,6 +2111,12 @@ static int read_message_payload_and_ancillary(int sock,
+ 	return 0;
+ }
+ 
++/*
++ * Minimum stack size of the listener threads: ust_listener_thread() has
++ * large buffers on its stack (more than 128 kB).
++ */
++#define UST_LISTENER_MIN_STACK_SIZE	(1024 * 1024)
++
+ /*
+  * This thread does not allocate any resource, except within
+  * handle_message, within mutex protection. This mutex protects against
+@@ -2517,6 +2523,7 @@ void lttng_ust_ctor(void)
+ 	struct timespec constructor_timeout;
+ 	sigset_t sig_all_blocked, orig_parent_mask;
+ 	pthread_attr_t thread_attr;
++	size_t stack_size;
+ 	int timeout_mode;
+ 	int ret;
+ 	void *handle;
+@@ -2638,6 +2645,20 @@ void lttng_ust_ctor(void)
+ 	if (ret) {
+ 		ERR("pthread_attr_setdetachstate: %s", strerror(ret));
+ 	}
++	/*
++	 * The default thread stack size of some C libraries is too small
++	 * for the listener threads (128 kB with musl).
++	 */
++	ret = pthread_attr_getstacksize(&thread_attr, &stack_size);
++	if (ret) {
++		ERR("pthread_attr_getstacksize: %s", strerror(ret));
++	} else if (stack_size < UST_LISTENER_MIN_STACK_SIZE) {
++		ret = pthread_attr_setstacksize(&thread_attr,
++				UST_LISTENER_MIN_STACK_SIZE);
++		if (ret) {
++			ERR("pthread_attr_setstacksize: %s", strerror(ret));
++		}
++	}
+ 
+ 	if (ust_app.allowed) {
+ 		pthread_mutex_lock(&ust_exit_mutex);
