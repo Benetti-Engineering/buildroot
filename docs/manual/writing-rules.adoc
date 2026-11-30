@@ -195,9 +195,29 @@ image sdimage.img {
 * Allowed notations for +offset+ and +size+ options are: +G+, +M+, +K+
   (not +k+).  If it's not possible to express a precise byte count
   with notations above then use hexadecimal +0x+ prefix or, as last
-  chance, the byte count.  In comments instead use the IEC units +GiB+,
-  +MiB+, +KiB+ in place of +G+, +M+, +K+, since these are multiples of
-  1024, while +GB+, +MB+, +KB+ are multiples of 1000. For example:
+  chance, the byte count.  A percentage (e.g. +200%+) is allowed too where
+  _genimage_ supports it, i.e. for the +size+ of a filesystem image filled
+  with files.
+  +
+  _genimage_, with the patches that Buildroot applies to it, accepts more
+  notations than the ones allowed in Buildroot. Their meaning follows the
+  same convention as +dd+:
+
+** +K+ (or +k+), +M+, +G+ and the IEC units +KiB+, +MiB+, +GiB+ are multiples
+   of 1024, so +64M+ and +64MiB+ are both 67108864 bytes.
+
+** The SI units +KB+ (or +kB+), +MB+, +GB+ are multiples of 1000, so +64MB+ is
+   64000000 bytes. Such a size is not always a multiple of the 512 bytes
+   sector: for example _genimage_ rejects +1MB+ as the size of a partition
+   in a partition table. _genimage_ up to version 20 without these patches
+   handles +MB+ like +M+ instead.
+
+** +s+ is a multiple of the 512 bytes sector.
+
+** Anything else after the number is an error, for example +1Mi+.
+
+* In comments use the IEC units +GiB+, +MiB+, +KiB+ in place of +G+, +M+, +K+.
+  Don't use +GB+, +MB+, +KB+, since they are multiples of 1000. For example:
   +size = 16M # 16MiB+.
 
 * Every +partition+ of a GPT image (e.g. +partition-table-type = gpt+) must
