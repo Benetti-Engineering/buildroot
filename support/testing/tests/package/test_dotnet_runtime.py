@@ -34,11 +34,12 @@ class TestDotnetRuntimeBase(infra.basetest.BRTest):
 
         # createdump and the debugger libraries are only installed
         # with BR2_ENABLE_RUNTIME_DEBUG, and the LTTng tracing provider
-        # is not installed.
+        # with the LTTng option.
         fw = f"/usr/share/dotnet/shared/Microsoft.NETCore.App/{version}"
-        for f in ["createdump", "libmscordaccore.so", "libmscordbi.so",
-                  "libcoreclrtraceptprovider.so"]:
+        for f in ["createdump", "libmscordaccore.so", "libmscordbi.so"]:
             self.assertRunOk(f"test ! -e {fw}/{f}")
+        lttng = "" if "_RUNTIME_LTTNG=y" in self.config else "! "
+        self.assertRunOk(f"test {lttng}-e {fw}/libcoreclrtraceptprovider.so")
 
         # The host must report the RID of the target, including the C
         # library, that it uses to find the native assets of the
@@ -203,6 +204,78 @@ class TestDotnetRuntimeBinX8664Musl(TestDotnetRuntimeX8664):
     config = TestDotnetRuntimeX8664.config + \
         """
         BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_X86_64_MUSL_STABLE=y
+        """
+
+    def test_run(self):
+        self.check_runtime("11.0.0")
+
+
+class TestDotnetRuntimeSrcArmGlibc(TestDotnetRuntimeArm):
+    config = TestDotnetRuntimeArm.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_ARMV7_EABIHF_GLIBC_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_DOTNET_RUNTIME_LTTNG=y
+        """
+
+    def test_run(self):
+        self.check_runtime("11.0.0")
+
+
+class TestDotnetRuntimeSrcArmMusl(TestDotnetRuntimeArm):
+    config = TestDotnetRuntimeArm.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_ARMV7_EABIHF_MUSL_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_DOTNET_RUNTIME_LTTNG=y
+        """
+
+    def test_run(self):
+        self.check_runtime("11.0.0")
+
+
+class TestDotnetRuntimeSrcAarch64Glibc(TestDotnetRuntimeAarch64):
+    config = TestDotnetRuntimeAarch64.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_AARCH64_GLIBC_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_DOTNET_RUNTIME_LTTNG=y
+        """
+
+    def test_run(self):
+        self.check_runtime("11.0.0")
+
+
+class TestDotnetRuntimeSrcAarch64Musl(TestDotnetRuntimeAarch64):
+    config = TestDotnetRuntimeAarch64.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_AARCH64_MUSL_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_DOTNET_RUNTIME_LTTNG=y
+        """
+
+    def test_run(self):
+        self.check_runtime("11.0.0")
+
+
+class TestDotnetRuntimeSrcX8664Glibc(TestDotnetRuntimeX8664):
+    config = TestDotnetRuntimeX8664.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_X86_64_GLIBC_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_DOTNET_RUNTIME_LTTNG=y
+        """
+
+    def test_run(self):
+        self.check_runtime("11.0.0")
+
+
+class TestDotnetRuntimeSrcX8664Musl(TestDotnetRuntimeX8664):
+    config = TestDotnetRuntimeX8664.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_X86_64_MUSL_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_DOTNET_RUNTIME_LTTNG=y
         """
 
     def test_run(self):
