@@ -1,0 +1,68 @@
+From a47d0722ebf72f8da17e3882c5e69933f8c48f2d Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 30 Nov 2026 13:49:25 +0100
+Subject: [PATCH] util: support IEC notation for sizes
+
+Sizes can be specified with the suffixes 'k', 'K', 'M' and 'G' as multiples
+of 1024. The IEC notation 'KiB', 'MiB' and 'GiB' is unambiguous about that,
+so accept an optional 'iB' after these suffixes, for holes as well.
+
+The existing suffixes keep their meaning, so both notations can be mixed
+freely. Decimal units such as 'MB' are still rejected.
+
+Document all the suffixes in a new section of the README and add tests.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Upstream: https://github.com/pengutronix/genimage/pull/349
+[Giulio: backport to version 20, drop the changes to README and tests]
+---
+ config.c | 2 +-
+ util.c   | 7 +++++--
+ 2 files changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/config.c b/config.c
+index f7e6eee..7c51f44 100644
+--- a/config.c
++++ b/config.c
+@@ -139,7 +139,7 @@ cfg_opt_t *get_confuse_opts(void)
+ 
+ /*
+  * Get an integer type option from confuse, but with an optional
+- * 'k', 'M', 'G' suffix
++ * 'k', 'M', 'G' (or IEC 'KiB', 'MiB', 'GiB') suffix
+  */
+ unsigned long long cfg_getint_suffix(cfg_t *sec, const char *name)
+ {
+diff --git a/util.c b/util.c
+index da23703..8c6b15d 100644
+--- a/util.c
++++ b/util.c
+@@ -323,7 +323,8 @@ void *xrealloc(void *ptr, size_t size)
+ 
+ /*
+  * Like simple_strtoul() but handles an optional G, M, K or k
+- * suffix for Gigabyte, Megabyte or Kilobyte
++ * suffix for multiples of 1024. The IEC notation (GiB, MiB, KiB)
++ * is accepted as well and means the same.
+  */
+ unsigned long long strtoul_suffix(const char *str, char **endp,
+ 				  cfg_bool_t *percent)
+@@ -347,6 +348,8 @@ unsigned long long strtoul_suffix(const char *str, char **endp,
+ 	case 'K':
+ 		val *= 1024;
+ 		end++;
++		if (!strncmp(end, "iB", 2))
++			end += 2;
+ 		break;
+ 	case 's':
+ 		val *= 512;
+@@ -960,7 +963,7 @@ int parse_holes(struct image *image, cfg_t *cfg)
+ 		char *start, *end;
+ 		int len;
+ 
+-		if (sscanf(s, " ( %m[0-9skKMG] ; %m[0-9skKMG] ) %n", &start, &end, &len) != 2 ||
++		if (sscanf(s, " ( %m[0-9skKMGiB] ; %m[0-9skKMGiB] ) %n", &start, &end, &len) != 2 ||
+ 		    len != (int)strlen(s)) {
+ 			image_error(image, "invalid hole specification '%s', use '(<start>;<end>)'\n",
+ 				    s);

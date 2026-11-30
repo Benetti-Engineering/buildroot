@@ -1,0 +1,48 @@
+From c86e386cd8954630e968ae67470a97e381114015 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 30 Nov 2026 13:20:00 +0100
+Subject: [PATCH] util: reject trailing characters after a size suffix
+
+strtoul_suffix() only looks at the first character of the suffix and the
+callers ignore what follows. So '1MB' or '1Mgarbage' are silently handled
+like '1M'. This is misleading, especially for '1MB', which can be expected
+to mean 1000000 bytes.
+
+Fail if there is anything left after the suffix, unless the caller asked
+for the end pointer to handle the remainder itself. Note that this breaks
+configurations that use such suffixes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Upstream: https://github.com/pengutronix/genimage/pull/349
+[Giulio: backport to version 20, drop the changes to README and tests]
+---
+ util.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/util.c b/util.c
+index d1375dd..da23703 100644
+--- a/util.c
++++ b/util.c
+@@ -357,6 +357,7 @@ unsigned long long strtoul_suffix(const char *str, char **endp,
+ 	case '%':
+ 		if (percent) {
+ 			*percent = cfg_true;
++			end++;
+ 			break;
+ 		}
+ 		/* fall-through */
+@@ -365,8 +366,12 @@ unsigned long long strtoul_suffix(const char *str, char **endp,
+ 		exit(1);
+ 	}
+ 
+-	if (endp)
++	if (endp) {
+ 		*endp = (char *)end;
++	} else if (*end) {
++		error("Unexpected '%s' after the size suffix in '%s'\n", end, str);
++		exit(1);
++	}
+ 
+ 	return val;
+ }
