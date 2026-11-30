@@ -1,0 +1,92 @@
+From 28f7e9deb3cf207505b9097e25df4c5ed2d04744 Mon Sep 17 00:00:00 2001
+From: Olivier Dion <odion@efficios.com>
+Date: Thu, 5 Nov 2026 12:09:02 -0500
+Subject: [PATCH] Fix: ensure a minimum listener thread stack size
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+OBSERVED ISSUE
+━━━━━━━━━━━━━━
+
+Applications configured with small default thread stacks can exhaust an UST
+listener thread stack while processing a command.
+
+CAUSE
+━━━━━
+
+The listener thread allocates a 128 KiB payload buffer on its stack. The
+default stack size for a new pthread can be too small to hold this buffer,
+the listener call chain, and libc or pthread stack usage.
+
+SOLUTION
+━━━━━━━━
+
+Query the stack size in the shared pthread attributes used for UST listener
+threads with pthread_attr_getstacksize(). If it is below 512 KiB, raise it
+to 512 KiB with pthread_attr_setstacksize(). Preserve default stack sizes
+that already meet or exceed this minimum.
+
+KNOWN DRAWBACKS
+━━━━━━━━━━━━━━━
+
+Applications with a default thread stack size below 512 KiB reserve more
+stack memory for each listener thread.
+
+Change-Id: I4d5255f2349685fab583dfb8ed3f4cabc77082c5
+Signed-off-by: Olivier Dion <odion@efficios.com>
+Signed-off-by: Mathieu Desnoyers <mathieu.desnoyers@efficios.com>
+Upstream: https://github.com/lttng/lttng-ust/commit/28f7e9deb3cf207505b9097e25df4c5ed2d04744
+Signed-off-by: Giulio Benetti <giulio.benetti+tekvox@benettiengineering.com>
+---
+ src/lib/lttng-ust/lttng-ust-comm.c | 20 ++++++++++++++++++++
+ 1 file changed, 20 insertions(+)
+
+diff --git a/src/lib/lttng-ust/lttng-ust-comm.c b/src/lib/lttng-ust/lttng-ust-comm.c
+index 0470cee9..829113f1 100644
+--- a/src/lib/lttng-ust/lttng-ust-comm.c
++++ b/src/lib/lttng-ust/lttng-ust-comm.c
+@@ -83,6 +83,15 @@
+  */
+ static int initialized;
+ 
++/*
++ * The listener thread allocates a LTTNG_UST_COMM_MAX_PAYLOAD_SIZE (128 KiB)
++ * payload buffer on its stack. Ensure a minimum stack size of 512 KiB to leave
++ * room for the buffer, the listener call chain, and libc/pthread stack usage
++ * even when the application configures a smaller default stack size. Preserve
++ * larger default stack sizes.
++ */
++#define LTTNG_UST_LISTENER_MIN_STACK_SIZE (512 * 1024)
++
+ /*
+  * The ust_lock/ust_unlock lock is used as a communication thread mutex.
+  * Held when handling a command, also held by fork() to deal with
+@@ -2517,6 +2526,7 @@ void lttng_ust_ctor(void)
+ 	struct timespec constructor_timeout;
+ 	sigset_t sig_all_blocked, orig_parent_mask;
+ 	pthread_attr_t thread_attr;
++	size_t stack_size;
+ 	int timeout_mode;
+ 	int ret;
+ 	void *handle;
+@@ -2638,6 +2648,16 @@ void lttng_ust_ctor(void)
+ 	if (ret) {
+ 		ERR("pthread_attr_setdetachstate: %s", strerror(ret));
+ 	}
++	ret = pthread_attr_getstacksize(&thread_attr, &stack_size);
++	if (ret) {
++		ERR("pthread_attr_getstacksize: %s", strerror(ret));
++	} else if (stack_size < LTTNG_UST_LISTENER_MIN_STACK_SIZE) {
++		ret = pthread_attr_setstacksize(&thread_attr,
++				LTTNG_UST_LISTENER_MIN_STACK_SIZE);
++		if (ret) {
++			ERR("pthread_attr_setstacksize: %s", strerror(ret));
++		}
++	}
+ 
+ 	if (ust_app.allowed) {
+ 		pthread_mutex_lock(&ust_exit_mutex);
+-- 
+2.47.3
+
