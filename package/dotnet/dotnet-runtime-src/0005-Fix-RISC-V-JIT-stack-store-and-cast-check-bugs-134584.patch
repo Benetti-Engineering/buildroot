@@ -1,0 +1,84 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Adeel Mujahid <3840695+am11@users.noreply.github.com>
+Date: Tue, 27 Oct 2026 21:40:34 +0200
+Subject: [PATCH] Fix RISC-V JIT stack store and cast check bugs (#134584)
+
+Storing a contained constant to a stack local built it in the reserved
+register, which the emitter reused to form large frame offsets, so the
+stored value was clobbered. Small-int overflow checks on int sources
+compared all 64 bits, although the upper half of an int register is
+not guaranteed to be sign-extended.
+
+Fixes #130562
+
+Upstream: https://github.com/dotnet/runtime/commit/83ec957c1922c2705733bceea5da6e2cbfa7eccd
+[Giulio: drop the changes of the System.Runtime.Numerics tests]
+Signed-off-by: Giulio Benetti <giulio.benetti+tekvox@benettiengineering.com>
+---
+ src/coreclr/jit/codegenriscv64.cpp | 22 +++++++++++++++++++---
+ src/coreclr/jit/emitriscv64.cpp    |  2 ++
+ 2 files changed, 21 insertions(+), 3 deletions(-)
+
+diff --git a/src/coreclr/jit/codegenriscv64.cpp b/src/coreclr/jit/codegenriscv64.cpp
+index 8ad7c67..fe2356c 100644
+--- a/src/coreclr/jit/codegenriscv64.cpp
++++ b/src/coreclr/jit/codegenriscv64.cpp
+@@ -1308,7 +1308,9 @@ void CodeGen::genCodeForStoreLclVar(GenTreeLclVar* lclNode)
+             else if (data->IsIntegralConst())
+             {
+                 ssize_t cnsVal = data->AsIntConCommon()->IconValue();
+-                dataReg        = (targetReg == REG_NA) ? rsGetRsvdReg() : targetReg; // Use tempReg if spilled
++                // If spilled, use RA as the temp: the reserved register may be needed below
++                // to form the address of a stack local whose offset does not fit in simm12.
++                dataReg = (targetReg == REG_NA) ? REG_RA : targetReg;
+ 
+                 if (data->IsIconHandle() && data->AsIntCon()->FitsInAddrBase(m_compiler) &&
+                     data->AsIntCon()->AddrNeedsReloc(m_compiler))
+@@ -5724,7 +5726,11 @@ void CodeGen::genIntCastOverflowCheck(GenTreeCast* cast, const GenIntCastDesc& d
+                 const bool     isDstSigned = !varTypeIsUnsigned(cast->gtCastType);
+                 const unsigned excludeMsb  = isDstSigned ? 1 : 0;
+                 const unsigned typeSize    = 8 * castSize - excludeMsb;
+-                GetEmitter()->emitIns_R_R_I(INS_srli, EA_8BYTE, tempReg, reg, typeSize);
++                // The upper 32 bits of an (u)int source are not guaranteed to be sign-extended,
++                // so only shift within the lower 32 bits
++                const bool isSrcInt = desc.CheckSrcSize() == 4;
++                GetEmitter()->emitIns_R_R_I(isSrcInt ? INS_srliw : INS_srli, isSrcInt ? EA_4BYTE : EA_8BYTE, tempReg,
++                                            reg, typeSize);
+                 genJumpToThrowHlpBlk_la(SCK_OVERFLOW, INS_bne, tempReg, nullptr, REG_R0);
+             }
+             else // Signed to signed cast
+@@ -5733,7 +5739,17 @@ void CodeGen::genIntCastOverflowCheck(GenTreeCast* cast, const GenIntCastDesc& d
+                 const auto extensionSize = (8 - castSize) * 8;
+                 GetEmitter()->emitIns_R_R_I(INS_slli, EA_8BYTE, tempReg, reg, extensionSize);
+                 GetEmitter()->emitIns_R_R_I(INS_srai, EA_8BYTE, tempReg, tempReg, extensionSize);
+-                genJumpToThrowHlpBlk_la(SCK_OVERFLOW, INS_bne, tempReg, nullptr, reg);
++                if (desc.CheckSrcSize() == 4) // int
++                {
++                    // The upper 32 bits of an int source are not guaranteed to be sign-extended,
++                    // so compare only the lower 32 bits
++                    GetEmitter()->emitIns_R_R_R(INS_subw, EA_4BYTE, tempReg, tempReg, reg);
++                    genJumpToThrowHlpBlk_la(SCK_OVERFLOW, INS_bne, tempReg, nullptr, REG_R0);
++                }
++                else
++                {
++                    genJumpToThrowHlpBlk_la(SCK_OVERFLOW, INS_bne, tempReg, nullptr, reg);
++                }
+             }
+         }
+         break;
+diff --git a/src/coreclr/jit/emitriscv64.cpp b/src/coreclr/jit/emitriscv64.cpp
+index bcbabd8..e27f25f 100644
+--- a/src/coreclr/jit/emitriscv64.cpp
++++ b/src/coreclr/jit/emitriscv64.cpp
+@@ -369,6 +369,8 @@ void emitter::emitIns_S_R_R(instruction ins, emitAttr attr, regNumber reg1, regN
+         // If immediate does not fit to store immediate 12 bits, construct necessary value in rsRsvdReg()
+         // and keep tmpReg hint value unchanged.
+         assert(isValidSimm20((imm + 0x800) >> 12));
++        // The value being stored must not live in rsRsvdReg(), it would be overwritten by the address
++        assert(reg1 != codeGen->rsGetRsvdReg());
+ 
+         emitIns_R_I(INS_lui, EA_PTRSIZE, codeGen->rsGetRsvdReg(), (imm + 0x800) >> 12);
+         emitIns_R_R_R(INS_add, EA_PTRSIZE, codeGen->rsGetRsvdReg(), codeGen->rsGetRsvdReg(), reg2);
+-- 
+2.47.3
+
