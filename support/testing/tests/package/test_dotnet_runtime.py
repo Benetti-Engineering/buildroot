@@ -17,6 +17,10 @@ class TestDotnetRuntimeBase(infra.basetest.BRTest):
         # BR2_TARGET_ROOTFS_TAR is not set
         """
 
+    # Additional options for the emulator, for the tests based on
+    # these classes
+    emulator_options = []
+
     bootlin_config = \
         """
         BR2_TOOLCHAIN_EXTERNAL=y
@@ -96,7 +100,7 @@ class TestDotnetRuntimeArm(TestDotnetRuntimeBase):
         img = os.path.join(self.builddir, "images", "rootfs.cpio")
         self.emulator.boot(arch="armv7",
                            kernel="builtin",
-                           options=["-m", "512M", "-initrd", img])
+                           options=["-m", "512M", "-initrd", img] + self.emulator_options)
         self.emulator.login()
 
 
@@ -123,7 +127,7 @@ class TestDotnetRuntimeAarch64(TestDotnetRuntimeBase):
                            kernel=kernel,
                            kernel_cmdline=["console=ttyAMA0"],
                            options=["-M", "virt", "-cpu", "cortex-a57",
-                                    "-m", "1G", "-initrd", img])
+                                    "-m", "1G", "-initrd", img] + self.emulator_options)
         self.emulator.login()
 
 
@@ -153,7 +157,7 @@ class TestDotnetRuntimeX8664(TestDotnetRuntimeBase):
                            # A CPU with AVX2 and without AVX-512, like many
                            # real ones: the runtime has code paths for both.
                            options=["-cpu", "Haswell",
-                                    "-m", "1G", "-initrd", img])
+                                    "-m", "1G", "-initrd", img] + self.emulator_options)
         self.emulator.login()
 
 
@@ -188,7 +192,7 @@ class TestDotnetRuntimeRiscv64(TestDotnetRuntimeBase):
                            kernel=kernel,
                            kernel_cmdline=["console=ttyS0"],
                            options=["-M", "virt", "-bios", bios,
-                                    "-m", "1G", "-initrd", img])
+                                    "-m", "1G", "-initrd", img] + self.emulator_options)
         self.emulator.login()
 
 
@@ -230,7 +234,7 @@ class TestDotnetRuntimeLoongarch64(TestDotnetRuntimeBase):
                            kernel=kernel,
                            kernel_cmdline=["console=ttyS0"],
                            options=["-M", "virt", "-m", "1G",
-                                    "-initrd", img])
+                                    "-initrd", img] + self.emulator_options)
         self.emulator.login()
 
 
