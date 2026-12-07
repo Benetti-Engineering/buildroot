@@ -1,0 +1,5 @@
+config BR2_PACKAGE_AVALONIA_HELLO
+	bool "avalonia hello"
+	depends on BR2_PACKAGE_AVALONIA
+	help
+	  Simple application for testing avalonia

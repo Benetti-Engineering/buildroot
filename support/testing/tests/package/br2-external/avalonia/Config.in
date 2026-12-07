@@ -1,0 +1,1 @@
+source "$BR2_EXTERNAL_AVALONIA_PATH/package/avalonia-hello/Config.in"
