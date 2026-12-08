@@ -1,0 +1,264 @@
+From 27e9ba447c6df52c89ca4cd6e03d1d2dea6e406e Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 7 Dec 2026 15:44:34 +0100
+Subject: [PATCH] Fix mmap()/ftruncate() offset size on 32-bit musl
+
+off_t is always 64 bits wide on musl, which doesn't export mmap64() nor
+ftruncate64(), so on 32-bit musl targets the pointer-sized offset shifted
+the following arguments and the calls failed with EINVAL. Add an internal
+helper that picks the right ABI and use it for all mmap()/ftruncate()
+P/Invokes (UnmanagedBlob, LinuxFramebuffer, Wayland).
+
+Assisted-by: Claude Fable 5.2
+Upstream: https://github.com/AvaloniaUI/Avalonia/pull/23135
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ .../Platform/Internal/UnixLargeFileMethods.cs | 81 +++++++++++++++++++
+ .../Platform/Internal/UnmanagedBlob.cs        |  4 +-
+ .../Server/Interop/UnsafeNativeMethods.cs     |  7 --
+ .../Rendering/WaylandDmabufFeedback.cs        |  3 +-
+ .../Transient/Rendering/WaylandFramebuffer.cs |  5 +-
+ src/Avalonia.Wayland/XkbCommonKeymap.cs       |  5 +-
+ .../NativeUnsafeMethods.cs                    |  3 -
+ .../Output/FbdevOutput.cs                     |  5 +-
+ 8 files changed, 93 insertions(+), 20 deletions(-)
+ create mode 100644 src/Avalonia.Base/Platform/Internal/UnixLargeFileMethods.cs
+
+diff --git a/src/Avalonia.Base/Platform/Internal/UnixLargeFileMethods.cs b/src/Avalonia.Base/Platform/Internal/UnixLargeFileMethods.cs
+new file mode 100644
+index 000000000..4fd2ac436
+--- /dev/null
++++ b/src/Avalonia.Base/Platform/Internal/UnixLargeFileMethods.cs
+@@ -0,0 +1,81 @@
++using System;
++using System.Runtime.InteropServices;
++
++namespace Avalonia.Platform.Internal;
++
++/// <summary>
++/// libc functions with an off_t argument, that has a different size depending on the C library.
++/// </summary>
++/// <remarks>
++/// off_t has the size of a pointer on 64-bit platforms. On 32-bit platforms, it's 32 bits wide
++/// with glibc (unless _FILE_OFFSET_BITS=64 is defined, which makes mmap() an alias of mmap64()),
++/// but always 64 bits wide with musl, which doesn't export the *64() functions. Passing an off_t
++/// of the wrong size shifts the next arguments, and the functions then fail with EINVAL.
++///
++/// Runtime marshalling is disabled, so errno must be read with Marshal.GetLastSystemError().
++/// </remarks>
++internal static class UnixLargeFileMethods
++{
++    [DllImport("libc", EntryPoint = "mmap")]
++    private static extern IntPtr mmap_native(IntPtr addr, IntPtr length, int prot, int flags, int fd, IntPtr offset);
++
++    [DllImport("libc", EntryPoint = "mmap64")]
++    private static extern IntPtr mmap64_native(IntPtr addr, IntPtr length, int prot, int flags, int fd, long offset);
++
++    [DllImport("libc", EntryPoint = "mmap")]
++    private static extern IntPtr mmap_off64_native(IntPtr addr, IntPtr length, int prot, int flags, int fd, long offset);
++
++    [DllImport("libc", EntryPoint = "ftruncate")]
++    private static extern int ftruncate_native(int fd, IntPtr length);
++
++    [DllImport("libc", EntryPoint = "ftruncate64")]
++    private static extern int ftruncate64_native(int fd, long length);
++
++    [DllImport("libc", EntryPoint = "ftruncate")]
++    private static extern int ftruncate_off64_native(int fd, long length);
++
++    private static bool s_noMmap64;
++    private static bool s_noFtruncate64;
++
++    public static IntPtr mmap(IntPtr addr, IntPtr length, int prot, int flags, int fd, long offset)
++    {
++        if (IntPtr.Size == 8)
++            return mmap_native(addr, length, prot, flags, fd, new IntPtr(offset));
++
++        if (!s_noMmap64)
++        {
++            try
++            {
++                return mmap64_native(addr, length, prot, flags, fd, offset);
++            }
++            catch (EntryPointNotFoundException)
++            {
++                // musl: off_t is 64 bits wide
++                s_noMmap64 = true;
++            }
++        }
++
++        return mmap_off64_native(addr, length, prot, flags, fd, offset);
++    }
++
++    public static int ftruncate(int fd, long length)
++    {
++        if (IntPtr.Size == 8)
++            return ftruncate_native(fd, new IntPtr(length));
++
++        if (!s_noFtruncate64)
++        {
++            try
++            {
++                return ftruncate64_native(fd, length);
++            }
++            catch (EntryPointNotFoundException)
++            {
++                // musl: off_t is 64 bits wide
++                s_noFtruncate64 = true;
++            }
++        }
++
++        return ftruncate_off64_native(fd, length);
++    }
++}
+diff --git a/src/Avalonia.Base/Platform/Internal/UnmanagedBlob.cs b/src/Avalonia.Base/Platform/Internal/UnmanagedBlob.cs
+index a1296c2ee..31d0f9bbb 100644
+--- a/src/Avalonia.Base/Platform/Internal/UnmanagedBlob.cs
++++ b/src/Avalonia.Base/Platform/Internal/UnmanagedBlob.cs
+@@ -108,8 +108,6 @@ public void Dispose()
+     public int Size { get; private set; }
+     public bool IsDisposed { get; private set; }
+ 
+-    [DllImport("libc")]
+-    private static extern IntPtr mmap(IntPtr addr, IntPtr length, int prot, int flags, int fd, IntPtr offset);
+     [DllImport("libc")]
+     private static extern int munmap(IntPtr addr, IntPtr length);
+ 
+@@ -122,7 +120,7 @@ private IntPtr Alloc(int size)
+         }
+         else
+         {
+-            var rv = mmap(IntPtr.Zero, new IntPtr(size), 3, 0x22, -1, IntPtr.Zero);
++            var rv = UnixLargeFileMethods.mmap(IntPtr.Zero, new IntPtr(size), 3, 0x22, -1, 0);
+             if (rv.ToInt64() == -1 || (ulong)rv.ToInt64() == 0xffffffff)
+             {
+                 var errno = Marshal.GetLastSystemError();
+diff --git a/src/Avalonia.Wayland/Server/Interop/UnsafeNativeMethods.cs b/src/Avalonia.Wayland/Server/Interop/UnsafeNativeMethods.cs
+index d349bd2ec..9674f9395 100644
+--- a/src/Avalonia.Wayland/Server/Interop/UnsafeNativeMethods.cs
++++ b/src/Avalonia.Wayland/Server/Interop/UnsafeNativeMethods.cs
+@@ -63,16 +63,9 @@ public enum Errno
+     [DllImport("libc")]
+     public static extern int memfd_create(string name, uint flags);
+     
+-    [DllImport("libc", SetLastError = true)]
+-    public static extern int ftruncate(int fd, IntPtr length);
+-
+     [DllImport("libc")]
+     public static extern void close(int fd);
+     
+-    [DllImport("libc", EntryPoint = "mmap", SetLastError = true)]
+-    public static extern IntPtr mmap(IntPtr addr, IntPtr length, int prot, int flags,
+-        int fd, IntPtr offset);
+-    
+     [DllImport("libc", EntryPoint = "munmap", SetLastError = true)]
+     public static extern int munmap(IntPtr addr, IntPtr length);
+ 
+diff --git a/src/Avalonia.Wayland/Server/Transient/Rendering/WaylandDmabufFeedback.cs b/src/Avalonia.Wayland/Server/Transient/Rendering/WaylandDmabufFeedback.cs
+index 6339c54d0..cc713c2cc 100644
+--- a/src/Avalonia.Wayland/Server/Transient/Rendering/WaylandDmabufFeedback.cs
++++ b/src/Avalonia.Wayland/Server/Transient/Rendering/WaylandDmabufFeedback.cs
+@@ -1,6 +1,7 @@
+ using System;
+ using System.Collections.Generic;
+ using System.Runtime.InteropServices;
++using Avalonia.Platform.Internal;
+ using Avalonia.SourceGenerator;
+ using NWayland;
+ using NWayland.Protocols.LinuxDmabufV1;
+@@ -53,7 +54,7 @@ protected override void FormatTable(ZwpLinuxDmabufFeedbackV1 eventSender, Waylan
+         {
+             var rawFd = fd.Consume();
+             var length = (IntPtr)size;
+-            var map = mmap(IntPtr.Zero, length, PROT_READ, MAP_PRIVATE, rawFd, IntPtr.Zero);
++            var map = UnixLargeFileMethods.mmap(IntPtr.Zero, length, PROT_READ, MAP_PRIVATE, rawFd, 0);
+             if (map == (IntPtr)(-1))
+             {
+                 close(rawFd);
+diff --git a/src/Avalonia.Wayland/Server/Transient/Rendering/WaylandFramebuffer.cs b/src/Avalonia.Wayland/Server/Transient/Rendering/WaylandFramebuffer.cs
+index 99dbb971e..e73d9431f 100644
+--- a/src/Avalonia.Wayland/Server/Transient/Rendering/WaylandFramebuffer.cs
++++ b/src/Avalonia.Wayland/Server/Transient/Rendering/WaylandFramebuffer.cs
+@@ -1,6 +1,7 @@
+ using System;
+ using System.Runtime.InteropServices;
+ using Avalonia.Platform;
++using Avalonia.Platform.Internal;
+ using Avalonia.Platform.Surfaces;
+ using NWayland.Protocols.Wayland;
+ using static Avalonia.Wayland.Server.Interop.UnsafeNativeMethods;
+@@ -55,9 +56,9 @@ public ILockedFramebuffer Lock(IRenderTarget.RenderTargetSceneInfo sceneInfo, ou
+             var fd = memfd_create("avalonia-wayland-framebuffer", MFD_CLOEXEC);
+             IntPtr map;
+             if (fd == -1
+-                || ftruncate(fd, bufferLen) != 0
++                || UnixLargeFileMethods.ftruncate(fd, bufferLen) != 0
+                 || new IntPtr(-1) == (map =
+-                    mmap(IntPtr.Zero, bufferLen, PROT_READ | PROT_WRITE, MAP_SHARED, fd, IntPtr.Zero)))
++                    UnixLargeFileMethods.mmap(IntPtr.Zero, bufferLen, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0)))
+             {
+                 close(fd);
+                 throw new OutOfMemoryException("Unable to allocate framebuffer");
+diff --git a/src/Avalonia.Wayland/XkbCommonKeymap.cs b/src/Avalonia.Wayland/XkbCommonKeymap.cs
+index 945623136..15b34ec38 100644
+--- a/src/Avalonia.Wayland/XkbCommonKeymap.cs
++++ b/src/Avalonia.Wayland/XkbCommonKeymap.cs
+@@ -1,5 +1,6 @@
+ using System;
+ using System.Text;
++using Avalonia.Platform.Internal;
+ using Avalonia.Wayland.Server.Interop;
+ using static Avalonia.Wayland.Server.Interop.XkbCommonNativeMethods;
+ 
+@@ -16,8 +17,8 @@ sealed unsafe class XkbCommonKeymap : IDisposable
+ 
+     public XkbCommonKeymap(XkbContext context, int fd, uint size)
+     {
+-        var mapped = UnsafeNativeMethods.mmap(
+-            IntPtr.Zero, (IntPtr)size, PROT_READ, MAP_PRIVATE, fd, IntPtr.Zero);
++        var mapped = UnixLargeFileMethods.mmap(
++            IntPtr.Zero, (IntPtr)size, PROT_READ, MAP_PRIVATE, fd, 0);
+         UnsafeNativeMethods.close(fd);
+ 
+         if (mapped == IntPtr.Zero || mapped == new IntPtr(-1))
+diff --git a/src/Linux/Avalonia.LinuxFramebuffer/NativeUnsafeMethods.cs b/src/Linux/Avalonia.LinuxFramebuffer/NativeUnsafeMethods.cs
+index f6aeb3e6f..f58c081f0 100644
+--- a/src/Linux/Avalonia.LinuxFramebuffer/NativeUnsafeMethods.cs
++++ b/src/Linux/Avalonia.LinuxFramebuffer/NativeUnsafeMethods.cs
+@@ -21,9 +21,6 @@ unsafe class NativeUnsafeMethods
+         [DllImport("libc", EntryPoint = "ioctl", SetLastError = true)]
+         public static extern int ioctl(int fd, FbIoCtl code, void* arg);
+ 
+-        [DllImport("libc", EntryPoint = "mmap", SetLastError = true)]
+-        public static extern IntPtr mmap(IntPtr addr, IntPtr length, int prot, int flags,
+-                  int fd, IntPtr offset);
+         [DllImport("libc", EntryPoint = "munmap", SetLastError = true)]
+         public static extern int munmap(IntPtr addr, IntPtr length);
+ 
+diff --git a/src/Linux/Avalonia.LinuxFramebuffer/Output/FbdevOutput.cs b/src/Linux/Avalonia.LinuxFramebuffer/Output/FbdevOutput.cs
+index b3527e77e..78e863d25 100644
+--- a/src/Linux/Avalonia.LinuxFramebuffer/Output/FbdevOutput.cs
++++ b/src/Linux/Avalonia.LinuxFramebuffer/Output/FbdevOutput.cs
+@@ -5,6 +5,7 @@
+ using Avalonia.Platform.Surfaces;
+ using Avalonia.LinuxFramebuffer.Output;
+ using Avalonia.Platform;
++using Avalonia.Platform.Internal;
+ 
+ namespace Avalonia.LinuxFramebuffer
+ {
+@@ -98,9 +99,9 @@ void Init(PixelFormat? format)
+                     throw new Exception("FBIOGET_FSCREENINFO error: " + Marshal.GetLastWin32Error());
+ 
+             _mappedLength = new IntPtr(_fixedInfo.line_length * _varInfo.yres);
+-            _mappedAddress = NativeUnsafeMethods.mmap(IntPtr.Zero, _mappedLength, 3, 1, _fd, IntPtr.Zero);
++            _mappedAddress = UnixLargeFileMethods.mmap(IntPtr.Zero, _mappedLength, 3, 1, _fd, 0);
+             if (_mappedAddress == new IntPtr(-1))
+-                throw new Exception($"Unable to mmap {_mappedLength} bytes, error {Marshal.GetLastWin32Error()}");
++                throw new Exception($"Unable to mmap {_mappedLength} bytes, error {Marshal.GetLastSystemError()}");
+             fixed (fb_fix_screeninfo* pnfo = &_fixedInfo)
+             {
+                 int idlen;
+-- 
+2.47.3
+
