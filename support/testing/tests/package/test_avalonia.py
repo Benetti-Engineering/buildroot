@@ -24,8 +24,8 @@ class AvaloniaBase:
         BR2_PACKAGE_AVALONIA=y
         BR2_PACKAGE_AVALONIA_HELLO=y
         """
-    # Framebuffer of the virtio GPU and virtio input devices, for the
-    # kernels built by the tests
+    # DRM driver of the virtio GPU, with its framebuffer emulation, and
+    # virtio input devices, for the kernels built by the tests
     linux_fragment = infra.filepath("tests/package/test_avalonia/linux.fragment")
     kernel_config = \
         f"""
@@ -36,6 +36,18 @@ class AvaloniaBase:
     emulator_options = ["-device", "virtio-gpu-pci",
                         "-device", "virtio-keyboard-pci",
                         "-device", "virtio-tablet-pci"]
+    # The KMS/DRM output of Avalonia.LinuxFramebuffer renders with
+    # OpenGL ES, on GBM and EGL: use the software renderer of Mesa3D,
+    # that works on all the display controllers.
+    drm_config = \
+        """
+        BR2_PACKAGE_MESA3D=y
+        BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_SOFTPIPE=y
+        BR2_PACKAGE_MESA3D_OPENGL_EGL=y
+        BR2_PACKAGE_MESA3D_OPENGL_ES=y
+        """
+    # Use the KMS/DRM output instead of the framebuffer one
+    drm = False
 
     def check_avalonia(self):
         self.login()
@@ -47,16 +59,27 @@ class AvaloniaBase:
         bpp = int(out[0])
         width, height = out[1].split(",")
 
-        # The application draws on the framebuffer until it is killed
-        self.assertRunOk("dotnet /opt/avalonia-hello/avalonia-hello.dll "
-                         "> /tmp/avalonia.log 2>&1 &")
+        # The application draws on the screen until it is killed. Its
+        # error output is apart: Mesa3D reports that it falls back to
+        # its software renderer.
+        drm = " --drm" if self.drm else ""
+        self.assertRunOk(f"dotnet /opt/avalonia-hello/avalonia-hello.dll{drm} "
+                         "> /tmp/avalonia.log 2> /tmp/avalonia.err &")
         for attempt in range(60):
             _, ret = self.emulator.run("grep -q rendered /tmp/avalonia.log")
             if ret == 0:
                 break
             time.sleep(2 * self.timeout_multiplier)
+        self.emulator.run("cat /tmp/avalonia.err")
         out, ret = self.emulator.run("cat /tmp/avalonia.log")
-        self.assertEqual(out, [
+        self.assertEqual(out, ([
+            # Rendered on the screen with OpenGL ES, by Mesa3D
+            "Backend: OpenGLES 3.0 softpipe",
+            # Background color, read back from the GPU
+            "Screen: 2050a0",
+        ] if self.drm else [
+            "Backend: software",
+        ]) + [
             # Text layout and shaping with the Inter font
             "Text: True",
             # Background color, rendered off-screen with Skia
@@ -65,6 +88,12 @@ class AvaloniaBase:
             f"linux-{libc}{self.rid_arch}",
         ])
 
+        if not self.drm:
+            self.check_framebuffer(bpp, width)
+
+        self.assertRunOk("killall dotnet")
+
+    def check_framebuffer(self, bpp, width):
         # The background color must be on the framebuffer: XRGB8888 or
         # RGB565, little endian. The pixel at the top right corner is
         # read, as the mouse pointer is drawn at the top left one.
@@ -79,8 +108,6 @@ class AvaloniaBase:
             # Skia rounds 0xa0 to 19 (not 20) on 5 bits
             self.assertEqual(bpp, 16)
             self.assertEqual(pixel[:2], ["93", "22"])
-
-        self.assertRunOk("killall dotnet")
 
 
 class TestAvaloniaArm(AvaloniaBase, TestDotnetRuntimeArm):
@@ -406,6 +433,37 @@ class TestAvaloniaFromSrcSrcLoongarch64Musl(TestAvaloniaLoongarch64):
         BR2_TOOLCHAIN_BUILDROOT_MUSL=y
         BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
         BR2_PACKAGE_AVALONIA_SRC=y
+        """
+
+    def test_run(self):
+        self.check_avalonia()
+
+
+# KMS/DRM output, rendered with OpenGL ES (Mesa3D softpipe): the
+# rendering path doesn't depend on the architecture, so it is tested on
+# 32-bit ARM with musl (pl111 display controller, Avalonia built from
+# source) and on aarch64 with glibc (virtio GPU, pre-built Avalonia).
+class TestAvaloniaDrmArmMusl(TestAvaloniaArm):
+    drm = True
+    config = TestDotnetRuntimeArm.config + \
+        AvaloniaBase.config + \
+        AvaloniaBase.drm_config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_ARMV7_EABIHF_MUSL_STABLE=y
+        """
+
+    def test_run(self):
+        self.check_avalonia()
+
+
+class TestAvaloniaDrmAarch64Glibc(TestAvaloniaAarch64):
+    drm = True
+    config = TestDotnetRuntimeAarch64.config + \
+        AvaloniaBase.config + \
+        AvaloniaBase.drm_config + \
+        AvaloniaBase.kernel_config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_AARCH64_GLIBC_STABLE=y
         """
 
     def test_run(self):
