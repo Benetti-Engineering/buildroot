@@ -1,2 +1,3 @@
 source "package/dotnet/dotnet-runtime/Config.in"
 source "package/dotnet/aspnetcore-runtime/Config.in"
+source "package/dotnet/avalonia/Config.in"

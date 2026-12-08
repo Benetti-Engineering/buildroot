@@ -1,0 +1,53 @@
+config BR2_PACKAGE_AVALONIA
+	bool "avalonia"
+	depends on BR2_PACKAGE_DOTNET_RUNTIME
+	depends on BR2_PACKAGE_HOST_DOTNET_SDK_BIN_HOST_ARCH_SUPPORTS
+	# mmap() offset of the wrong size on 32-bit musl, fixed by
+	# https://github.com/AvaloniaUI/Avalonia/pull/23135
+	depends on !(BR2_arm && BR2_TOOLCHAIN_USES_MUSL)
+	select BR2_PACKAGE_FONTCONFIG # libSkiaSharp.so
+	help
+	  Avalonia is a cross-platform UI framework for .NET. On
+	  embedded Linux, applications draw with Skia directly on the
+	  framebuffer (Avalonia.LinuxFramebuffer), without a window
+	  system.
+
+	  Avalonia is a set of NuGet packages, that the applications
+	  include when they are built. This package provides the NuGet
+	  packages needed to build an application for the framebuffer
+	  with the Fluent theme and the Inter font, and installs them in
+	  $(STAGING_DIR)/usr/share/dotnet/nuget, to be used as offline
+	  package source by the packages of the applications, built
+	  with host-dotnet-sdk-bin. They must use
+	  $(AVALONIA_DOTNET_ENV), that disables the build telemetry of
+	  Avalonia.
+
+	  The applications must be published for the RID of the target
+	  ($(DOTNET_RID)), so that they include the pre-built Skia and
+	  HarfBuzz libraries (libSkiaSharp.so, libHarfBuzzSharp.so) for
+	  the target. As there are no system fonts, they should set the
+	  Inter font as default font. The default input backend uses
+	  libinput (BR2_PACKAGE_LIBINPUT), the evdev one libevdev.
+
+	  https://avaloniaui.net/
+
+if BR2_PACKAGE_AVALONIA
+
+# The pre-built NuGet packages are the only provider
+config BR2_PACKAGE_AVALONIA_BIN
+	bool
+	default y
+	select BR2_PACKAGE_HAS_AVALONIA
+
+config BR2_PACKAGE_HAS_AVALONIA
+	bool
+
+config BR2_PACKAGE_PROVIDES_AVALONIA
+	string
+	default "avalonia-bin" if BR2_PACKAGE_AVALONIA_BIN
+
+endif
+
+comment "avalonia needs a glibc toolchain on ARM"
+	depends on BR2_PACKAGE_DOTNET_RUNTIME
+	depends on BR2_arm && BR2_TOOLCHAIN_USES_MUSL
