@@ -4,6 +4,7 @@
 #
 ################################################################################
 
+# Keep in sync with avalonia-src
 AVALONIA_BIN_VERSION = 12.2.1
 AVALONIA_BIN_SITE = $(AVALONIA_NUGET_SITE)/avalonia/$(AVALONIA_BIN_VERSION)
 AVALONIA_BIN_SOURCE = avalonia.$(AVALONIA_BIN_VERSION).nupkg
