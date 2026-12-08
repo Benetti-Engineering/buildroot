@@ -2,9 +2,6 @@ config BR2_PACKAGE_AVALONIA
 	bool "avalonia"
 	depends on BR2_PACKAGE_DOTNET_RUNTIME
 	depends on BR2_PACKAGE_HOST_DOTNET_SDK_BIN_HOST_ARCH_SUPPORTS
-	# mmap() offset of the wrong size on 32-bit musl, fixed by
-	# https://github.com/AvaloniaUI/Avalonia/pull/23135
-	depends on !(BR2_arm && BR2_TOOLCHAIN_USES_MUSL)
 	select BR2_PACKAGE_FONTCONFIG # libSkiaSharp.so
 	help
 	  Avalonia is a cross-platform UI framework for .NET. On
@@ -33,11 +30,35 @@ config BR2_PACKAGE_AVALONIA
 
 if BR2_PACKAGE_AVALONIA
 
-# The pre-built NuGet packages are the only provider
+choice
+	prompt "avalonia variant"
+	help
+	  Select the Avalonia provider.
+
 config BR2_PACKAGE_AVALONIA_BIN
-	bool
-	default y
+	bool "pre-built"
+	# mmap() offset of the wrong size on 32-bit musl, fixed by
+	# https://github.com/AvaloniaUI/Avalonia/pull/23135
+	depends on !(BR2_arm && BR2_TOOLCHAIN_USES_MUSL)
 	select BR2_PACKAGE_HAS_AVALONIA
+	help
+	  Use the pre-built NuGet packages of Avalonia.
+
+config BR2_PACKAGE_AVALONIA_SRC
+	bool "built from source"
+	select BR2_PACKAGE_HAS_AVALONIA
+	help
+	  Build the NuGet packages of Avalonia from source, with the
+	  pre-built .NET SDK provided by Microsoft.
+
+	  The Skia and HarfBuzz libraries, and their .NET bindings
+	  (SkiaSharp, HarfBuzzSharp), are taken from the pre-built
+	  NuGet packages.
+
+comment "pre-built needs a glibc toolchain on ARM"
+	depends on BR2_arm && BR2_TOOLCHAIN_USES_MUSL
+
+endchoice
 
 config BR2_PACKAGE_HAS_AVALONIA
 	bool
@@ -45,9 +66,6 @@ config BR2_PACKAGE_HAS_AVALONIA
 config BR2_PACKAGE_PROVIDES_AVALONIA
 	string
 	default "avalonia-bin" if BR2_PACKAGE_AVALONIA_BIN
+	default "avalonia-src" if BR2_PACKAGE_AVALONIA_SRC
 
 endif
-
-comment "avalonia needs a glibc toolchain on ARM"
-	depends on BR2_PACKAGE_DOTNET_RUNTIME
-	depends on BR2_arm && BR2_TOOLCHAIN_USES_MUSL
