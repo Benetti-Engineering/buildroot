@@ -294,3 +294,119 @@ class TestAvaloniaSrcLoongarch64Musl(TestAvaloniaLoongarch64):
 
     def test_run(self):
         self.check_avalonia()
+
+
+# Avalonia built from source (avalonia-src). The managed assemblies are
+# the same for all the architectures: they are tested on ARM, on which
+# the pre-built Avalonia doesn't work with musl, with both variants of
+# the .NET runtime, on aarch64, and on the architectures that only have
+# the .NET runtime built from source.
+class TestAvaloniaFromSrcBinArmGlibc(TestAvaloniaArm):
+    config = TestDotnetRuntimeArm.config + \
+        AvaloniaBase.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_ARMV7_EABIHF_GLIBC_STABLE=y
+        BR2_PACKAGE_AVALONIA_SRC=y
+        """
+
+    def test_run(self):
+        self.check_avalonia()
+
+
+class TestAvaloniaFromSrcBinArmMusl(TestAvaloniaArm):
+    config = TestDotnetRuntimeArm.config + \
+        AvaloniaBase.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_ARMV7_EABIHF_MUSL_STABLE=y
+        BR2_PACKAGE_AVALONIA_SRC=y
+        """
+
+    def test_run(self):
+        self.check_avalonia()
+
+
+class TestAvaloniaFromSrcBinAarch64Glibc(TestAvaloniaAarch64):
+    config = TestDotnetRuntimeAarch64.config + \
+        AvaloniaBase.config + \
+        AvaloniaBase.kernel_config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_AARCH64_GLIBC_STABLE=y
+        BR2_PACKAGE_AVALONIA_SRC=y
+        """
+
+    def test_run(self):
+        self.check_avalonia()
+
+
+# gitlab-runner: large
+class TestAvaloniaFromSrcSrcArmMusl(TestAvaloniaArm):
+    config = TestDotnetRuntimeArm.config + \
+        AvaloniaBase.config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_ARMV7_EABIHF_MUSL_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_AVALONIA_SRC=y
+        """
+
+    def test_run(self):
+        self.check_avalonia()
+
+
+# gitlab-runner: large
+class TestAvaloniaFromSrcSrcRiscv64Glibc(TestAvaloniaRiscv64):
+    config = TestDotnetRuntimeRiscv64.config + \
+        AvaloniaBase.config + \
+        AvaloniaBase.kernel_config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_RISCV64_LP64D_GLIBC_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_AVALONIA_SRC=y
+        """
+
+    def test_run(self):
+        self.check_avalonia()
+
+
+# gitlab-runner: large
+class TestAvaloniaFromSrcSrcRiscv64Musl(TestAvaloniaRiscv64):
+    config = TestDotnetRuntimeRiscv64.config + \
+        AvaloniaBase.config + \
+        AvaloniaBase.kernel_config + \
+        """
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_RISCV64_LP64D_MUSL_STABLE=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_AVALONIA_SRC=y
+        """
+
+    def test_run(self):
+        self.check_avalonia()
+
+
+# gitlab-runner: large
+class TestAvaloniaFromSrcSrcLoongarch64Glibc(TestAvaloniaLoongarch64):
+    config = TestDotnetRuntimeLoongarch64.base_config + \
+        AvaloniaBase.config + \
+        TestAvaloniaLoongarch64.kernel_config + \
+        """
+        BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_AVALONIA_SRC=y
+        """
+
+    def test_run(self):
+        self.check_avalonia()
+
+
+# gitlab-runner: large
+class TestAvaloniaFromSrcSrcLoongarch64Musl(TestAvaloniaLoongarch64):
+    config = TestDotnetRuntimeLoongarch64.base_config + \
+        AvaloniaBase.config + \
+        TestAvaloniaLoongarch64.kernel_config + \
+        """
+        BR2_TOOLCHAIN_BUILDROOT_MUSL=y
+        BR2_PACKAGE_DOTNET_RUNTIME_SRC=y
+        BR2_PACKAGE_AVALONIA_SRC=y
+        """
+
+    def test_run(self):
+        self.check_avalonia()
