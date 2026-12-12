@@ -1402,6 +1402,7 @@ F:	support/testing/tests/package/test_dash/
 F:	support/testing/tests/package/test_libnss.py
 F:	support/testing/tests/package/test_nfs_utils.py
 F:	support/testing/tests/package/test_nfs_utils/
+F:	support/testing/tests/package/test_rockchip_mali.py
 F:	support/testing/tests/package/test_swugenerator.py
 F:	support/testing/tests/package/test_swupdate.py
 F:	support/testing/tests/package/test_swupdate/
