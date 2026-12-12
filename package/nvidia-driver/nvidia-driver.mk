@@ -58,12 +58,18 @@ NVIDIA_DRIVER_LIBS_GLES = \
 
 NVIDIA_DRIVER_LIBS_MISC = \
 	libnvidia-eglcore.so.$(NVIDIA_DRIVER_VERSION) \
-	libnvidia-egl-wayland.so.1.0.2 \
 	libnvidia-glcore.so.$(NVIDIA_DRIVER_VERSION) \
 	libnvidia-glsi.so.$(NVIDIA_DRIVER_VERSION) \
 	tls/libnvidia-tls.so.$(NVIDIA_DRIVER_VERSION) \
 	libvdpau_nvidia.so.$(NVIDIA_DRIVER_VERSION):vdpau/ \
 	libnvidia-ml.so.$(NVIDIA_DRIVER_VERSION)
+
+# libnvidia-egl-wayland is linked against libwayland-client and
+# libwayland-server
+ifeq ($(BR2_PACKAGE_WAYLAND),y)
+NVIDIA_DRIVER_DEPENDENCIES += wayland
+NVIDIA_DRIVER_LIBS_MISC += libnvidia-egl-wayland.so.1.0.2
+endif
 
 NVIDIA_DRIVER_LIBS += \
 	$(NVIDIA_DRIVER_LIBS_GL) \
