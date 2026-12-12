@@ -7,3 +7,7 @@ config BR2_PACKAGE_MESA3D_HEADERS
 	  This package only installs headers needed by other packages.
 
 	  http://mesa3d.org
+
+# Selected by the OpenGL ES providers that support OpenGL ES 3.x
+config BR2_PACKAGE_MESA3D_HEADERS_GLES3
+	bool
