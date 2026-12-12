@@ -58,10 +58,20 @@ endif
 
 ifeq ($(BR2_PACKAGE_HAS_LIBGLES),y)
 MESA3D_HEADERS_DIRS += GLES GLES2
+ifeq ($(BR2_PACKAGE_MESA3D_HEADERS_GLES3),y)
+MESA3D_HEADERS_DIRS += GLES3
+endif
 endif
 
 ifeq ($(BR2_PACKAGE_HAS_LIBOPENCL),y)
 MESA3D_HEADERS_DIRS += CL
+endif
+
+ifeq ($(BR2_PACKAGE_HAS_LIBGBM),y)
+define MESA3D_HEADERS_INSTALL_GBM_H
+	$(INSTALL) -D -m 0644 $(@D)/src/gbm/main/gbm.h \
+		$(STAGING_DIR)/usr/include/gbm.h
+endef
 endif
 
 define MESA3D_HEADERS_BUILD_CMDS
@@ -72,6 +82,7 @@ define MESA3D_HEADERS_INSTALL_STAGING_CMDS
 	$(foreach d,$(MESA3D_HEADERS_DIRS),\
 		cp -dpfr $(@D)/include/$(d) $(STAGING_DIR)/usr/include/ || exit 1$(sep))
 	$(MESA3D_HEADERS_INSTALL_DRI_PC)
+	$(MESA3D_HEADERS_INSTALL_GBM_H)
 endef
 
 $(eval $(generic-package))
