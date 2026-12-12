@@ -54,6 +54,7 @@ config BR2_PACKAGE_SUNXI_MALI_UTGARD_WAYLAND
 	bool "wayland"
 	depends on BR2_PACKAGE_SUNXI_MALI_UTGARD_R6P2
 	select BR2_PACKAGE_HAS_LIBGBM
+	select BR2_PACKAGE_LIBDRM if BR2_aarch64
 	select BR2_PACKAGE_WAYLAND
 
 comment "wayland support requires version r6p2"

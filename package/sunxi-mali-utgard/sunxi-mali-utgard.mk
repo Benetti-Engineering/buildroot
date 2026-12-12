@@ -45,6 +45,18 @@ define SUNXI_MALI_UTGARD_INSTALL_FIXUP_STAGING_PC_FILES
 endef
 SUNXI_MALI_UTGARD_POST_INSTALL_TARGET_HOOKS += SUNXI_MALI_UTGARD_INSTALL_FIXUP_STAGING_PC_FILES
 SUNXI_MALI_UTGARD_DEPENDENCIES += wayland
+
+ifeq ($(BR2_aarch64),y)
+SUNXI_MALI_UTGARD_DEPENDENCIES += host-patchelf libdrm
+
+# The arm64 wayland library is linked against libdrm.so.2 and
+# libffi.so.6, but Buildroot provides libffi.so.8 only. No libffi
+# symbol is used by the library, so drop that dependency.
+define SUNXI_MALI_UTGARD_BUILD_CMDS
+	$(HOST_DIR)/bin/patchelf --remove-needed libffi.so.6 \
+		$(@D)/$(SUNXI_MALI_UTGARD_REV)/$(SUNXI_MALI_UTGARD_ARCH)/$(SUNXI_MALI_UTGARD_PLATFORM)/libMali.so
+endef
+endif
 endif
 
 define SUNXI_MALI_UTGARD_INSTALL_TARGET_CMDS
