@@ -1400,6 +1400,7 @@ F:	support/testing/tests/package/test_sunxi_mali_utgard.py
 F:	support/testing/tests/package/test_swugenerator.py
 F:	support/testing/tests/package/test_swupdate.py
 F:	support/testing/tests/package/test_swupdate/
+F:	support/testing/tests/package/test_ti_sgx_um.py
 F:	toolchain/
 
 N:	Graeme Smecher <gsmecher@threespeedlogic.com>
