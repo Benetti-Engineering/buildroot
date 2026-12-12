@@ -74,6 +74,9 @@ define IMX_GPU_VIV_BUILD_CMDS
 		$(RM) -r $(@D)/gpu-core/usr/lib/$(platform)
 	)
 	$(IMX_GPU_VIV_FIXUP_PKGCONFIG)
+	# The OpenCL ICD file names libVivanteOpenCL30.so, which is not
+	# in the archive: it is the OpenCL 3.0 library
+	ln -sf libOpenCL.so.3.0.0 $(@D)/gpu-core/usr/lib/libVivanteOpenCL30.so
 endef
 
 define IMX_GPU_VIV_INSTALL_STAGING_CMDS
