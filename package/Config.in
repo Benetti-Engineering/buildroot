@@ -552,6 +552,7 @@ endmenu
 	source "package/lvm2/Config.in"
 	source "package/mali-bifrost-driver/Config.in"
 	source "package/mali-driver/Config.in"
+	source "package/mali-midgard-driver/Config.in"
 	source "package/mali-t76x/Config.in"
 	source "package/mali-valhall-driver/Config.in"
 	source "package/mbpfan/Config.in"
