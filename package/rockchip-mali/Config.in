@@ -278,10 +278,16 @@ config BR2_PACKAGE_ROCKCHIP_MALI_UTGARD
 # Libraries for the kbase 10.x user/kernel interface of mali-driver
 config BR2_PACKAGE_ROCKCHIP_MALI_KBASE_10
 	bool
-	default y if BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_T76X
-	default y if BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_T86X
 	default y if BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G31_RXP0
 	select BR2_PACKAGE_MALI_DRIVER if BR2_LINUX_KERNEL
+
+# The Midgard libraries need the Rockchip variant of the kbase 10.6
+# interface (56 byte atoms), which mali-driver does not provide
+config BR2_PACKAGE_ROCKCHIP_MALI_KBASE_MIDGARD_RK
+	bool
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_T76X
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_T86X
+	select BR2_PACKAGE_MALI_MIDGARD_DRIVER if BR2_LINUX_KERNEL
 
 # Libraries that provide gbm_device_get_format_modifier_plane_count()
 config BR2_PACKAGE_ROCKCHIP_MALI_GBM_PLANE_COUNT
@@ -398,7 +404,8 @@ config BR2_PACKAGE_ROCKCHIP_MALI_VULKAN
 	  (vulkan-loader package) can use the Mali Vulkan driver.
 
 comment "this GPU library needs the Rockchip vendor kernel driver"
-	depends on !BR2_PACKAGE_ROCKCHIP_MALI_KBASE_10
+	depends on !BR2_PACKAGE_ROCKCHIP_MALI_KBASE_10 && \
+		!BR2_PACKAGE_ROCKCHIP_MALI_KBASE_MIDGARD_RK
 
 endif
 
