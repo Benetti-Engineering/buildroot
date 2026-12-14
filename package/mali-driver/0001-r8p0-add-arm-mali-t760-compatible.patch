@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 12 Dec 2026 17:09:04 +0100
+Subject: [PATCH] r8p0: add arm,mali-t760 compatible
+
+The Mali-T760 GPU of the Rockchip RK3288 is described in the upstream
+device tree with the "rockchip,rk3288-mali", "arm,mali-t760"
+compatible strings, none of which this driver matches, so it is never
+probed. The driver supports the Mali-T760, so add its compatible.
+
+Upstream: Not yet submitted
+
+Assisted-by: Claude Fable 5.2
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ r8p0/drivers/gpu/arm/midgard/mali_kbase_core_linux.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/r8p0/drivers/gpu/arm/midgard/mali_kbase_core_linux.c b/r8p0/drivers/gpu/arm/midgard/mali_kbase_core_linux.c
+index e322fbf..329ad60 100644
+--- a/r8p0/drivers/gpu/arm/midgard/mali_kbase_core_linux.c
++++ b/r8p0/drivers/gpu/arm/midgard/mali_kbase_core_linux.c
+@@ -4894,6 +4894,7 @@ static const struct dev_pm_ops kbase_pm_ops = {
+ #ifdef CONFIG_OF
+ static const struct of_device_id kbase_dt_ids[] = {
+ 	{ .compatible = "arm,malit6xx" },
++	{ .compatible = "arm,mali-t760" },
+ 	{ .compatible = "arm,mali-t860" },
+ 	{ .compatible = "arm,mali-midgard" },
+ 	{ .compatible = "arm,mali-bifrost" },
