@@ -80,6 +80,17 @@ config BR2_TARGET_ARM_TRUSTED_FIRMWARE_CUSTOM_REPO_VERSION
 
 endif
 
+config BR2_TARGET_ARM_TRUSTED_FIRMWARE_GIT_SUBMODULES
+	bool "Download also git submodules"
+	depends on BR2_TARGET_ARM_TRUSTED_FIRMWARE_CUSTOM_VERSION || \
+		BR2_TARGET_ARM_TRUSTED_FIRMWARE_CUSTOM_GIT
+	help
+	  Include git submodules in the ATF source tree.
+
+	  Starting with v2.16.0, libfdt is no longer bundled with ATF
+	  but comes from the contrib/dtc git submodule, so this
+	  option is needed to build those versions.
+
 config BR2_TARGET_ARM_TRUSTED_FIRMWARE_LICENSE_FILES
 	string "ATF license files" if BR2_TARGET_ARM_TRUSTED_FIRMWARE_CUSTOM_GIT || \
 		BR2_TARGET_ARM_TRUSTED_FIRMWARE_CUSTOM_TARBALL
