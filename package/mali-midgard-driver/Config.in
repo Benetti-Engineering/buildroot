@@ -1,0 +1,26 @@
+comment "mali-midgard-driver needs a Linux kernel to be built"
+	depends on BR2_aarch64 || BR2_arm
+	depends on !BR2_LINUX_KERNEL
+
+config BR2_PACKAGE_MALI_MIDGARD_DRIVER
+	bool "mali-midgard-driver"
+	depends on BR2_aarch64 || BR2_arm
+	depends on BR2_LINUX_KERNEL
+	help
+	  This package builds and installs the Arm kbase Linux kernel
+	  driver for the Mali Midgard GPUs, release r18p0, taken from
+	  the Rockchip kernel and modified to build against mainline
+	  kernels.
+
+	  Rockchip changed the user/kernel interface of this release,
+	  so it is the driver needed by the Rockchip Midgard userspace
+	  libraries (Mali-T760 and Mali-T860) of the rockchip-mali
+	  package, which do not work with mali-driver. It also accepts
+	  the job layout of the older r14p0 libraries.
+
+	  The DRM_PANFROST driver of the kernel, which handles the
+	  same GPUs, is disabled.
+
+	  mali-midgard-driver requires a Linux kernel >= 6.13.
+
+	  https://github.com/Benetti-Engineering/mali-midgard-driver
