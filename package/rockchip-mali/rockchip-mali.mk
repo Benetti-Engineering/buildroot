@@ -214,10 +214,29 @@ define ROCKCHIP_MALI_INSTALL_VULKAN_ICD
 endef
 endif
 
+# The libraries allocate the buffers of their window system (GBM
+# included) from a DMA-BUF heap, /dev/dma_heap/system-uncached by
+# default. This heap only exists in the Rockchip vendor kernel, so with
+# other kernels a udev rule makes it a link to the system heap. Without
+# udev, set MALI_WSIALLOC_MEMORY_HEAP_NAME=system in the environment.
+# The heap has to be built in the kernel: as a module, nothing loads it.
+define ROCKCHIP_MALI_LINUX_CONFIG_FIXUPS
+	$(call KCONFIG_ENABLE_OPT,CONFIG_DMABUF_HEAPS)
+	$(call KCONFIG_SET_OPT,CONFIG_DMABUF_HEAPS_SYSTEM,y)
+endef
+
+ifeq ($(BR2_PACKAGE_HAS_UDEV),y)
+define ROCKCHIP_MALI_INSTALL_UDEV_RULES
+	$(INSTALL) -D -m 0644 $(ROCKCHIP_MALI_PKGDIR)/50-rockchip-mali.rules \
+		$(TARGET_DIR)/usr/lib/udev/rules.d/50-rockchip-mali.rules
+endef
+endif
+
 define ROCKCHIP_MALI_INSTALL_TARGET_CMDS
 	$(call ROCKCHIP_MALI_INSTALL_LIBS,$(TARGET_DIR))
 	$(ROCKCHIP_MALI_INSTALL_FIRMWARE)
 	$(ROCKCHIP_MALI_INSTALL_VULKAN_ICD)
+	$(ROCKCHIP_MALI_INSTALL_UDEV_RULES)
 endef
 
 $(eval $(generic-package))
