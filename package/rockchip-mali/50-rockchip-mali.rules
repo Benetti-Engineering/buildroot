@@ -1,0 +1,4 @@
+# The Mali libraries allocate their window system buffers from the
+# "system-uncached" DMA-BUF heap of the Rockchip vendor kernel, which
+# mainline kernels do not have: give them the system heap instead.
+SUBSYSTEM=="dma_heap", KERNEL=="system", SYMLINK+="dma_heap/system-uncached"
