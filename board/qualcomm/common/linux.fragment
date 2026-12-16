@@ -1,0 +1,6 @@
+# The root filesystem lives on UFS (IQ-9075-EVK) or eMMC (VENTUNO Q):
+# the storage controller and its PHY must be built-in.
+CONFIG_SCSI_UFS_QCOM=y
+CONFIG_PHY_QCOM_QMP=y
+CONFIG_PHY_QCOM_QMP_UFS=y
+CONFIG_MMC_SDHCI_MSM=y
