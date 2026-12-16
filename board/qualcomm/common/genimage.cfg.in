@@ -1,0 +1,43 @@
+# EFI System Partition, to be written to the "efi" partition.
+image efi.bin {
+	vfat {
+		extraargs = "-S @SECTOR_SIZE@"
+
+		file EFI {
+			image = "efi-part/EFI"
+		}
+
+		file Image {
+			image = "Image"
+		}
+	}
+
+	size = 128M
+}
+
+# Device Tree images, to be written to the "dtb_a" partition. The
+# Qualcomm UEFI firmware loads combined-dtb.dtb from it and passes it
+# to the operating system.
+image dtb.bin {
+	vfat {
+		extraargs = "-S @SECTOR_SIZE@"
+
+		file combined-dtb.dtb {
+			image = "dtb/combined-dtb.dtb"
+		}
+	}
+
+	size = 4M
+}
+
+image dtb-el2.bin {
+	vfat {
+		extraargs = "-S @SECTOR_SIZE@"
+
+		file combined-dtb.dtb {
+			image = "dtb-el2/combined-dtb.dtb"
+		}
+	}
+
+	size = 4M
+}
