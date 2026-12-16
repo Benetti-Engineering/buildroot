@@ -2,12 +2,17 @@ Rockchip RK3562 EVB2
 ====================
 
 This configuration supports the Rockchip RK3562 evaluation board
-(RK3562 EVB2 V10), using mainline Linux.
+(RK3562 EVB2 V10).
 
-Mainline U-Boot and Trusted Firmware-A do not support the RK3562 yet,
-so the Rockchip vendor U-Boot (next-dev branch) is used, together with
-the DDR init, BL31 and OP-TEE binary blobs provided by Rockchip in
-rkbin.
+The Linux kernel is mainline Linux plus the patches adding the RK3562
+display support (VOP2, MIPI DSI) and enabling the 5.5" 1080x1920 MIPI
+DSI panel of the board, which are not upstream yet.
+
+Mainline U-Boot does not support the RK3562 yet, so a U-Boot tree
+based on the work in progress RK3562 support by Jonas Karlman is used.
+There is no Trusted Firmware-A support and no open DDR init for this
+SoC either, so the DDR init and BL31 binary blobs provided by Rockchip
+in rkbin are used.
 
 Build:
 
@@ -21,7 +26,6 @@ output/images
 
 ├── Image
 ├── rk3562_bl31_v1.21.elf
-├── rk3562_bl32_v1.07.bin
 ├── rk3562_ddr_1332MHz_v1.07.bin
 ├── rk3562-evb2-v10.dtb
 ├── rootfs.ext2
