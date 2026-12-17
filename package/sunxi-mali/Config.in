@@ -1,0 +1,155 @@
+config BR2_PACKAGE_SUNXI_MALI_ARCH_SUPPORTS
+	bool
+	default y if BR2_arm
+	default y if BR2_aarch64
+
+config BR2_PACKAGE_SUNXI_MALI
+	bool "sunxi-mali"
+	depends on BR2_PACKAGE_SUNXI_MALI_ARCH_SUPPORTS
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	# The aarch64 libraries are linked against libstdc++
+	depends on BR2_INSTALL_LIBSTDCPP || BR2_arm
+	select BR2_PACKAGE_HAS_LIBEGL
+	select BR2_PACKAGE_HAS_LIBGLES
+	select BR2_PACKAGE_MESA3D_HEADERS
+	select BR2_PACKAGE_MESA3D_HEADERS_GLES3 if BR2_aarch64
+	help
+	  Install the binary user-space libraries for the ARM Mali
+	  GPUs of the Allwinner SoCs, from the libgpu repository of
+	  the Allwinner Tina5.0 AIOT Linux SDK.
+
+	  Each library needs a Mali kernel driver that provides the
+	  same user/kernel interface: see the help of each GPU.
+
+	  The aarch64 libraries are linked against glibc 2.33.
+
+	  https://gitlab.com/tina5.0_aiot/product/linux/external/libgpu
+
+if BR2_PACKAGE_SUNXI_MALI
+
+config BR2_PACKAGE_PROVIDES_LIBEGL
+	default "sunxi-mali"
+
+config BR2_PACKAGE_PROVIDES_LIBGLES
+	default "sunxi-mali"
+
+config BR2_PACKAGE_PROVIDES_LIBGBM
+	default "sunxi-mali" if BR2_PACKAGE_SUNXI_MALI_HAS_GBM
+
+config BR2_PACKAGE_PROVIDES_LIBOPENCL
+	default "sunxi-mali" if BR2_PACKAGE_SUNXI_MALI_OPENCL
+
+choice
+	prompt "GPU"
+	default BR2_PACKAGE_SUNXI_MALI_UTGARD_400 if BR2_arm
+	default BR2_PACKAGE_SUNXI_MALI_BIFROST_G31
+	help
+	  Select the Mali GPU of the Allwinner SoC.
+
+config BR2_PACKAGE_SUNXI_MALI_UTGARD_400
+	bool "Mali-400 (A10, A20, A33, H3, R40, ...)"
+	depends on BR2_arm
+	select BR2_PACKAGE_MALI_UTGARD_DRIVER if BR2_LINUX_KERNEL
+	help
+	  Utgard r8p1 library, for fbdev, built for 32-bit ARM.
+
+	  It needs a Utgard kernel driver with API version 900, such
+	  as the one of the mali-utgard-driver package, or the r8p1
+	  one of the sunxi-mali-utgard-driver package.
+
+config BR2_PACKAGE_SUNXI_MALI_BIFROST_G31
+	bool "Mali-G31 (H616, H618, H313, H700)"
+	depends on BR2_aarch64
+	help
+	  Bifrost library: r20p0 for fbdev, r49p4 for Wayland.
+
+	  It needs a kbase kernel driver with the 11.x (job manager)
+	  user/kernel interface, such as the one of the
+	  mali-bifrost-driver package.
+
+config BR2_PACKAGE_SUNXI_MALI_VALHALL_G57
+	bool "Mali-G57 (A523, A527, T527)"
+	depends on BR2_aarch64
+	help
+	  Valhall (job manager) r32p0 library, with OpenCL and, but
+	  for fbdev, Vulkan.
+
+	  It needs a kbase kernel driver with the 11.x (job manager)
+	  user/kernel interface, such as the one of the
+	  mali-bifrost-driver package.
+
+endchoice
+
+choice
+	prompt "Platform"
+	default BR2_PACKAGE_SUNXI_MALI_FBDEV
+	help
+	  Select the window system of the library.
+
+config BR2_PACKAGE_SUNXI_MALI_FBDEV
+	bool "fbdev"
+
+config BR2_PACKAGE_SUNXI_MALI_GBM
+	bool "gbm (DRM/KMS)"
+	depends on BR2_PACKAGE_SUNXI_MALI_VALHALL_G57
+	select BR2_PACKAGE_LIBDRM
+
+config BR2_PACKAGE_SUNXI_MALI_WAYLAND
+	bool "wayland"
+	depends on !BR2_PACKAGE_SUNXI_MALI_UTGARD_400
+	depends on !BR2_STATIC_LIBS # wayland
+	select BR2_PACKAGE_WAYLAND
+
+config BR2_PACKAGE_SUNXI_MALI_X11
+	bool "x11"
+	depends on BR2_PACKAGE_SUNXI_MALI_VALHALL_G57
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_LIBDRM
+	select BR2_PACKAGE_LIBXCB
+	select BR2_PACKAGE_XLIB_LIBX11
+
+endchoice
+
+config BR2_PACKAGE_SUNXI_MALI_HAS_GBM
+	bool
+	default y if BR2_PACKAGE_SUNXI_MALI_GBM
+	default y if BR2_PACKAGE_SUNXI_MALI_WAYLAND
+	default y if BR2_PACKAGE_SUNXI_MALI_X11
+	select BR2_PACKAGE_HAS_LIBGBM
+	select BR2_PACKAGE_LIBGBM_HAS_FEATURE_DMA_BUF
+	select BR2_PACKAGE_LIBGBM_HAS_FEATURE_FORMAT_MODIFIER_PLANE_COUNT
+	select BR2_PACKAGE_LIBGBM_HAS_FEATURE_FD_FOR_PLANE
+
+config BR2_PACKAGE_SUNXI_MALI_OPENCL
+	bool "OpenCL"
+	depends on BR2_PACKAGE_SUNXI_MALI_VALHALL_G57 || \
+		(BR2_PACKAGE_SUNXI_MALI_BIFROST_G31 && \
+		 BR2_PACKAGE_SUNXI_MALI_FBDEV)
+	select BR2_PACKAGE_HAS_LIBOPENCL
+	help
+	  Provide the OpenCL implementation of the library, as
+	  libOpenCL.so.
+
+config BR2_PACKAGE_SUNXI_MALI_VULKAN
+	bool "Vulkan ICD"
+	depends on BR2_PACKAGE_SUNXI_MALI_VALHALL_G57
+	depends on !BR2_PACKAGE_SUNXI_MALI_FBDEV
+	help
+	  Install the Vulkan ICD manifest, so that the Vulkan loader
+	  (vulkan-loader package) can use the Mali Vulkan driver.
+
+config BR2_PACKAGE_SUNXI_MALI_KBASE
+	bool
+	default y if BR2_PACKAGE_SUNXI_MALI_BIFROST_G31
+	default y if BR2_PACKAGE_SUNXI_MALI_VALHALL_G57
+	select BR2_PACKAGE_MALI_BIFROST_DRIVER if BR2_LINUX_KERNEL
+
+endif
+
+comment "sunxi-mali needs a glibc toolchain"
+	depends on BR2_arm
+	depends on !BR2_TOOLCHAIN_USES_GLIBC
+
+comment "sunxi-mali needs a glibc toolchain w/ C++"
+	depends on BR2_aarch64
+	depends on !BR2_TOOLCHAIN_USES_GLIBC || !BR2_INSTALL_LIBSTDCPP
