@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-MALI_DRIVER_VERSION = 168c4d1078ceabc27d7663b10a63cd83ffdd2ee8
+MALI_DRIVER_VERSION = ecf838f4e6a6047ab4c3df1d67d67c3f2a4a79aa
 MALI_DRIVER_SITE = $(call github,bootlin,mali-driver,$(MALI_DRIVER_VERSION))
 MALI_DRIVER_DEPENDENCIES = linux
 MALI_DRIVER_LICENSE = GPL-2.0
