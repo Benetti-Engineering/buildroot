@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-MALI_BIFROST_DRIVER_VERSION = 00291b7c423b8dd5f9681cd40a26e617e7c2152c
+MALI_BIFROST_DRIVER_VERSION = 72120ce7e301415961a451a66ed7374bf3f27675
 MALI_BIFROST_DRIVER_SITE = $(call github,Benetti-Engineering,mali-bifrost-driver,$(MALI_BIFROST_DRIVER_VERSION))
 MALI_BIFROST_DRIVER_LICENSE = GPL-2.0
 MALI_BIFROST_DRIVER_LICENSE_FILES = LICENSE
