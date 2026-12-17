@@ -37,7 +37,7 @@ output/images
 
 Creating bootable SD card:
 --------------------------
-sudo dd if=output/images/sdcard.img of=/dev/sdX && sync
+sudo dd if=output/images/sdcard.img of=/dev/sdX bs=4M conv=fsync status=progress
 
 /dev/sdX is the path in host via which SD card is detected
 Where X is your SD card device
@@ -54,3 +54,23 @@ Launch minicom at host with 1500000 8N1
 Login:
 ------
 Enter 'root' as login user, and the prompt is ready.
+
+GPU acceleration
+----------------
+The Mali-G52 GPU of the RK3562 is driven by the out-of-tree Arm kbase
+kernel driver (mali-bifrost-driver package, bifrost_kbase.ko) together
+with the proprietary Rockchip Mali g24p0 userspace libraries
+(rockchip-mali package), providing OpenGL ES, EGL and GBM. The Panfrost
+driver of the kernel is disabled, since it handles the same GPU.
+
+The display, panel and backlight drivers are built into the kernel,
+bifrost_kbase.ko is loaded automatically by udev.
+
+To test it on the MIPI-DSI panel of the board:
+
+  # glmark2-es2-drm
+  # kmscube
+
+modetest, from the libdrm tests, shows the display pipeline:
+
+  # modetest -M rockchip
