@@ -1330,6 +1330,7 @@ F:	board/freescale/imxrt1050evk/
 F:	board/mangopi/mq1rdw2/
 F:	board/olimex/a*
 F:	board/pine64/rockpro64
+F:	board/rockchip/px30-evb/
 F:	board/rockchip/rk3562-evb2/
 F:	configs/amarula_vyasa_rk3288_defconfig
 F:	configs/asus_tinker_rk3288_defconfig
@@ -1340,6 +1341,7 @@ F:	configs/imx6ullevk_defconfig
 F:	configs/imxrt1050-evk_defconfig
 F:	configs/mangopi_mq1rdw2_defconfig
 F:	configs/olimex_a*
+F:	configs/rockchip_px30_evb_defconfig
 F:	configs/rockchip_rk3562_evb2_defconfig
 F:	configs/rockpro64_defconfig
 F:	package/at/
@@ -1361,7 +1363,11 @@ F:	package/libtirpc/
 F:	package/libtraceevent/
 F:	package/libtracefs
 F:	package/linux-tools/linux-tool-rtla.mk.in
+F:	package/mali-bifrost-driver/
 F:	package/mali-driver/
+F:	package/mali-midgard-driver/
+F:	package/mali-utgard-driver/
+F:	package/mali-valhall-driver/
 F:	package/minicom/
 F:	package/mongoose/
 F:	package/mmc-utils/
@@ -1393,6 +1399,7 @@ F:	package/vim/
 F:	package/wilc-driver/
 F:	package/wireshark/
 F:	package/zlib-ng/
+F:	support/testing/tests/package/test_rockchip_mali.py
 F:	support/testing/tests/package/test_swugenerator.py
 F:	support/testing/tests/package/test_swupdate.py
 F:	support/testing/tests/package/test_swupdate/
