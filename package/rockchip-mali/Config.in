@@ -55,7 +55,7 @@ config BR2_PACKAGE_ROCKCHIP_MALI_UTGARD_450
 	  Utgard r7p0 library.
 
 	  It needs a Utgard kernel driver with API version 900, such
-	  as the mali400 driver of the Rockchip vendor kernel.
+	  as the one of the mali-utgard-driver package.
 
 config BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_T76X
 	bool "Mali-T760 (RK3288)"
@@ -103,8 +103,7 @@ choice
 	  Select the revision of the Mali-400 GPU.
 
 	  The libraries need a Utgard kernel driver with API version
-	  900, such as the mali400 driver of the Rockchip vendor
-	  kernel.
+	  900, such as the one of the mali-utgard-driver package.
 
 config BR2_PACKAGE_ROCKCHIP_MALI_UTGARD_400_R1P1
 	bool "r1p1 (RK3036, RK312x)"
@@ -277,6 +276,7 @@ config BR2_PACKAGE_ROCKCHIP_MALI_UTGARD
 	bool
 	default y if BR2_PACKAGE_ROCKCHIP_MALI_UTGARD_400
 	default y if BR2_PACKAGE_ROCKCHIP_MALI_UTGARD_450
+	select BR2_PACKAGE_MALI_UTGARD_DRIVER if BR2_LINUX_KERNEL
 
 # Libraries for the kbase 10.x user/kernel interface of mali-driver
 config BR2_PACKAGE_ROCKCHIP_MALI_KBASE_10
