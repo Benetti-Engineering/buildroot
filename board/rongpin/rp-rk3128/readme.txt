@@ -10,8 +10,8 @@ tree is not in mainline yet: it is added by the patches in
 board/rongpin/rp-rk3128/patches/.
 
 Supported: serial console on UART2, eMMC, Gigabit Ethernet (RTL8211E),
-USB host (GL850G hub) and OTG, HDMI, HYM8563 RTC, RK816 PMIC, power LED,
-recovery button.
+USB host (GL850G hub) and OTG, HDMI, Mali-400 MP2 GPU, HYM8563 RTC, RK816
+PMIC, power LED, recovery button.
 
 Not supported yet: the AP6212 WiFi/Bluetooth module, audio, the MIPI-DSI
 and LVDS display connectors, the DVP camera connector.
@@ -31,6 +31,15 @@ idbloader.img from sector 64 of the eMMC. It holds two stages:
 
 U-Boot then boots Linux from /boot/extlinux/extlinux.conf on the first
 partition.
+
+GPU
+===
+
+The Mali-400 MP2 GPU uses the Rockchip Utgard userspace libraries of the
+rockchip-mali package with the mali-utgard-driver kernel module, which
+replaces the mainline lima driver. Test it on the HDMI output with:
+
+    # glmark2-es2-drm
 
 How to build
 ============
