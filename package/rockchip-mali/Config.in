@@ -80,14 +80,17 @@ config BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G310
 
 	  It needs a kbase kernel driver with the 1.x (CSF) user/kernel
 	  interface, such as the valhall driver of the Rockchip vendor
-	  kernel.
+	  kernel, and its CSF firmware, which is not provided.
 
 config BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G610
 	bool "Mali-G610 (RK3588)"
 	depends on BR2_aarch64 || BR2_ARM_CPU_ARMV8A # ARMv8 code
 	help
-	  The matching CSF firmware is installed as
-	  /lib/firmware/mali_csffw.bin.
+	  The CSF firmware of the libmali repository, from DDK
+	  g21p0-01eac0, is installed as /lib/firmware/mali_csffw.bin
+	  and, with mali-valhall-driver, under the name that driver
+	  loads. Rockchip requires a kbase driver of the same DDK
+	  release as the firmware.
 
 endchoice
 

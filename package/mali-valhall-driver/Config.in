@@ -18,7 +18,8 @@ config BR2_PACKAGE_MALI_VALHALL_DRIVER
 	  package.
 
 	  The CSF firmware is not provided: the driver loads
-	  g29p1-11eac0.mali_csffw.bin from /lib/firmware.
+	  g29p1-11eac0.mali_csffw.bin from /lib/firmware. For the
+	  Mali-G610, the rockchip-mali package installs it.
 
 	  The DRM_PANTHOR driver of the kernel, which handles the same
 	  GPUs, is disabled.

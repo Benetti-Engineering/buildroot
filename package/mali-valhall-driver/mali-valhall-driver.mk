@@ -10,6 +10,10 @@ MALI_VALHALL_DRIVER_LICENSE = GPL-2.0
 MALI_VALHALL_DRIVER_LICENSE_FILES = LICENSE
 MALI_VALHALL_DRIVER_MODULE_SUBDIRS = drivers/gpu/arm/valhall
 
+# Name of the CSF firmware file the driver loads from /lib/firmware,
+# which another package provides
+MALI_VALHALL_DRIVER_FIRMWARE = g29p1-11eac0.mali_csffw.bin
+
 define MALI_VALHALL_DRIVER_LINUX_CONFIG_FIXUPS
 	$(call KCONFIG_ENABLE_OPT,CONFIG_SYNC_FILE)
 	$(call KCONFIG_ENABLE_OPT,CONFIG_PM_DEVFREQ)
