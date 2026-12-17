@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-MALI_UTGARD_DRIVER_VERSION = adb67512143d37a17ed8dd7ac054aa7dabe9ad82
+MALI_UTGARD_DRIVER_VERSION = 363d98ba3bbd3d5151b7cb2591686345f56ca133
 MALI_UTGARD_DRIVER_SITE = $(call github,Benetti-Engineering,mali-utgard-driver,$(MALI_UTGARD_DRIVER_VERSION))
 MALI_UTGARD_DRIVER_LICENSE = GPL-2.0
 MALI_UTGARD_DRIVER_LICENSE_FILES = LICENSE
