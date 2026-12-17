@@ -102,9 +102,14 @@ endif
 ifeq ($(BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G610),y)
 ROCKCHIP_MALI_EXTRA_DOWNLOADS += \
 	$(ROCKCHIP_MALI_RAW_SITE)/firmware/g610/mali_csffw.bin
+# mali-valhall-driver looks for the firmware under a name that starts
+# with its own release name.
 define ROCKCHIP_MALI_INSTALL_FIRMWARE
 	$(INSTALL) -D -m 0644 $(@D)/mali_csffw.bin \
 		$(TARGET_DIR)/lib/firmware/mali_csffw.bin
+	$(if $(BR2_PACKAGE_MALI_VALHALL_DRIVER),
+		ln -sf mali_csffw.bin \
+			$(TARGET_DIR)/lib/firmware/$(MALI_VALHALL_DRIVER_FIRMWARE))
 endef
 endif
 
