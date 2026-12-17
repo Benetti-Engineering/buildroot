@@ -1364,6 +1364,7 @@ F:	package/linux-tools/linux-tool-rtla.mk.in
 F:	package/mali-bifrost-driver/
 F:	package/mali-driver/
 F:	package/mali-midgard-driver/
+F:	package/mali-utgard-driver/
 F:	package/mali-valhall-driver/
 F:	package/minicom/
 F:	package/mongoose/
