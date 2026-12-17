@@ -553,6 +553,7 @@ endmenu
 	source "package/mali-bifrost-driver/Config.in"
 	source "package/mali-driver/Config.in"
 	source "package/mali-t76x/Config.in"
+	source "package/mali-utgard-driver/Config.in"
 	source "package/mbpfan/Config.in"
 	source "package/mdadm/Config.in"
 	source "package/mdevd/Config.in"
