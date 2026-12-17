@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Thu, 17 Dec 2026 11:45:14 +0100
+Subject: [PATCH] dt-bindings: vendor-prefixes: Add Shenzhen Rongpin Electronic
+ Technology
+
+Shenzhen Rongpin Electronic Technology Co., Ltd. makes system-on-modules
+and development boards based on Rockchip, Allwinner and Amlogic SoCs.
+
+Upstream: not yet submitted
+Assisted-by: Claude Fable 5.2
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ Documentation/devicetree/bindings/vendor-prefixes.yaml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/vendor-prefixes.yaml b/Documentation/devicetree/bindings/vendor-prefixes.yaml
+index 308acbeaa..1c4650cc1 100644
+--- a/Documentation/devicetree/bindings/vendor-prefixes.yaml
++++ b/Documentation/devicetree/bindings/vendor-prefixes.yaml
+@@ -1379,6 +1379,8 @@ patternProperties:
+     description: Ronbo Electronics
+   "^ronetix,.*":
+     description: Ronetix GmbH
++  "^rongpin,.*":
++    description: Shenzhen Rongpin Electronic Technology Co., Ltd.
+   "^roofull,.*":
+     description: Shenzhen Roofull Technology Co, Ltd
+   "^roseapplepi,.*":
+-- 
+2.47.3
+

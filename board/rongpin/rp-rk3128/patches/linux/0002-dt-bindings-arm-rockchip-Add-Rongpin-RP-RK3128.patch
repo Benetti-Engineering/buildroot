@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Thu, 17 Dec 2026 11:45:15 +0100
+Subject: [PATCH] dt-bindings: arm: rockchip: Add Rongpin RP-RK3128
+
+The Rongpin RP-RK3128 is a development board made of the RP3128-C core
+board (Rockchip RK3128, RK816 PMIC, DDR3, eMMC) on the RP3128-B carrier
+board.
+
+Upstream: not yet submitted
+Assisted-by: Claude Fable 5.2
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ Documentation/devicetree/bindings/arm/rockchip.yaml | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/arm/rockchip.yaml b/Documentation/devicetree/bindings/arm/rockchip.yaml
+index 6aceaa8ac..418499a5c 100644
+--- a/Documentation/devicetree/bindings/arm/rockchip.yaml
++++ b/Documentation/devicetree/bindings/arm/rockchip.yaml
+@@ -1161,6 +1161,11 @@ properties:
+           - const: rockchip,rk3588-toybrick-x0
+           - const: rockchip,rk3588
+ 
++      - description: Rongpin RP-RK3128
++        items:
++          - const: rongpin,rp-rk3128
++          - const: rockchip,rk3128
++
+       - description: Sakura Pi RK3308B
+         items:
+           - const: sakurapi,rk3308-sakurapi-rk3308b
+-- 
+2.47.3
+
