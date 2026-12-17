@@ -13,8 +13,8 @@ config BR2_PACKAGE_MALI_UTGARD_DRIVER
 	  kernel and modified to build against mainline kernels.
 
 	  It provides the Utgard user/kernel interface version 900,
-	  needed by the Rockchip Utgard userspace libraries (r7p0) of
-	  the rockchip-mali package.
+	  needed by the Utgard libraries from rockchip-mali (r7p0)
+	  and the Mali-400 libraries from sunxi-mali (r8p1).
 
 	  The DRM_LIMA driver of the kernel, which handles the same
 	  GPUs, is disabled.

@@ -14,7 +14,8 @@ config BR2_PACKAGE_MALI_BIFROST_DRIVER
 
 	  It provides the 11.x (job manager) user/kernel interface,
 	  needed by recent proprietary Mali userspace libraries, for
-	  example the g24p0 libraries of the rockchip-mali package.
+	  example the g24p0 libraries from rockchip-mali and the
+	  Mali-G31 libraries from sunxi-mali.
 
 	  The DRM_PANFROST driver of the kernel, which handles the
 	  same GPUs, is disabled.
