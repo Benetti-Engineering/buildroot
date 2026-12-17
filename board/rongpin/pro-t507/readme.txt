@@ -10,7 +10,13 @@ device tree is not in mainline yet: it is added by the patches in
 board/rongpin/pro-t507/patches/.
 
 Supported: serial console on UART0 (PH0/PH1), microSD card, eMMC, Mali-G31
-GPU (kernel side: Panfrost module and power domain).
+GPU.
+
+GPU: the Arm kbase kernel driver (mali-bifrost-driver, bifrost_kbase.ko)
+runs the Mali-G31 with the Allwinner binary user-space library
+(sunxi-mali-blobs, Bifrost r20p0 for fbdev, with OpenCL). As there is no
+display yet, EGL can only render off-screen (pbuffer). The binary
+library needs a glibc toolchain with C++ support.
 
 Not supported yet: the AXP853T PMIC (U-Boot and Linux leave it at its
 power-on defaults, so CPU frequency scaling is off), Ethernet, USB,
