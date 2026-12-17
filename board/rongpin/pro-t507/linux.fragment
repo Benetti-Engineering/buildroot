@@ -1,0 +1,2 @@
+# Power domain of the Mali GPU, built in so the GPU probe is not deferred
+CONFIG_SUN50I_H6_PRCM_PPU=y

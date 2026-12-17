@@ -1,0 +1,124 @@
+From 49c7c75075efc9ad5bbda89fced5f9b6a236df14 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Wed, 16 Dec 2026 23:51:24 +0100
+Subject: [PATCH] sunxi: add Rongpin PRO-T507 board
+
+The Rongpin PRO-T507 is a development board built around the Allwinner
+T507, the industrial variant of the H616 die.
+
+Add its device tree (the same as the one proposed for Linux) and a
+defconfig. The DRAM settings are the LPDDR4 ones of the [dram_para]
+section in Rongpin's SDK, which are also in the boot0 of its factory
+images. That boot0 always uses for LPDDR4 the DRAM PHY pin mapping that
+U-Boot calls address map 1.
+
+The AXP853T PMIC is not supported, so U-Boot leaves it at its power-on
+defaults.
+
+Upstream: not yet submitted
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ configs/rongpin_pro_t507_defconfig            | 19 ++++++
+ .../sun50i-t507-rongpin-pro-t507.dts          | 64 +++++++++++++++++++
+ 2 files changed, 83 insertions(+)
+ create mode 100644 configs/rongpin_pro_t507_defconfig
+ create mode 100644 dts/upstream/src/arm64/allwinner/sun50i-t507-rongpin-pro-t507.dts
+
+diff --git a/configs/rongpin_pro_t507_defconfig b/configs/rongpin_pro_t507_defconfig
+new file mode 100644
+index 0000000..fe6013d
+--- /dev/null
++++ b/configs/rongpin_pro_t507_defconfig
+@@ -0,0 +1,19 @@
++CONFIG_ARM=y
++CONFIG_ARCH_SUNXI=y
++CONFIG_DEFAULT_DEVICE_TREE="allwinner/sun50i-t507-rongpin-pro-t507"
++CONFIG_DRAM_CLK=720
++CONFIG_SPL=y
++CONFIG_DRAM_SUNXI_DX_ODT=0x0c0c0c0c
++CONFIG_DRAM_SUNXI_DX_DRI=0x0e0e0e0e
++CONFIG_DRAM_SUNXI_CA_DRI=0x0e0e
++CONFIG_DRAM_SUNXI_ODT_EN=0x7887bbbb
++CONFIG_DRAM_SUNXI_TPR6=0x37808080
++CONFIG_DRAM_SUNXI_TPR10=0x402f6633
++CONFIG_DRAM_SUNXI_TPR11=0x272b2b27
++CONFIG_DRAM_SUNXI_TPR12=0x09090909
++CONFIG_DRAM_SUNXI_PHY_ADDR_MAP_1=y
++CONFIG_MACH_SUN50I_H616=y
++CONFIG_SUNXI_DRAM_H616_LPDDR4=y
++CONFIG_MMC_SUNXI_SLOT_EXTRA=2
++CONFIG_SUNXI_NO_PMIC=y
++# CONFIG_SYS_MALLOC_CLEAR_ON_INIT is not set
+diff --git a/dts/upstream/src/arm64/allwinner/sun50i-t507-rongpin-pro-t507.dts b/dts/upstream/src/arm64/allwinner/sun50i-t507-rongpin-pro-t507.dts
+new file mode 100644
+index 0000000..7e8add2
+--- /dev/null
++++ b/dts/upstream/src/arm64/allwinner/sun50i-t507-rongpin-pro-t507.dts
+@@ -0,0 +1,64 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * Rongpin PRO-T507 development board.
++ *
++ * The Allwinner T507 is the industrial variant of the H616 die.
++ *
++ * Minimal description: serial console, microSD card and eMMC. The board's
++ * PMIC (AXP853T) has no mainline driver yet, so every supply is described
++ * as a fixed, always-on regulator left at its power-on default.
++ */
++
++/dts-v1/;
++
++#include "sun50i-h616.dtsi"
++
++#include <dt-bindings/gpio/gpio.h>
++
++/ {
++	model = "Rongpin PRO-T507";
++	compatible = "rongpin,pro-t507", "allwinner,sun50i-h616";
++
++	aliases {
++		mmc0 = &mmc0;
++		mmc1 = &mmc2;
++		serial0 = &uart0;
++	};
++
++	chosen {
++		stdout-path = "serial0:115200n8";
++	};
++
++	reg_vcc3v3: regulator-vcc3v3 {
++		/* PMIC output, left at its power-on default */
++		compatible = "regulator-fixed";
++		regulator-name = "vcc-3v3";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		regulator-always-on;
++	};
++};
++
++/* microSD card slot */
++&mmc0 {
++	vmmc-supply = <&reg_vcc3v3>;
++	cd-gpios = <&pio 5 6 GPIO_ACTIVE_LOW>;	/* PF6 */
++	disable-wp;
++	bus-width = <4>;
++	status = "okay";
++};
++
++/* on-module eMMC */
++&mmc2 {
++	vmmc-supply = <&reg_vcc3v3>;
++	bus-width = <8>;
++	non-removable;
++	cap-mmc-hw-reset;
++	status = "okay";
++};
++
++&uart0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart0_ph_pins>;
++	status = "okay";
++};
+-- 
+2.47.3
+
