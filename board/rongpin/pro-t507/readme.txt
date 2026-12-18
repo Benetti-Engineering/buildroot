@@ -18,12 +18,18 @@ Supported:
 - microSD card, eMMC
 - gigabit Ethernet (RTL8211F on EMAC0)
 - USB: OTG port, the four ports of the GL850G hub, mini-PCIe modem slot
-- AP6212 Wi-Fi (SDIO) and Bluetooth (UART1): the brcmfmac43430-sdio
-  firmware and the board's NVRAM file are not installed
+- AP6212 Wi-Fi (SDIO) and Bluetooth (UART1)
 - HYM8563 RTC (rtc0), IR receiver, user LED (heartbeat)
 - fan on PE10, switched on above 55 degrees C
 - line out to the speaker amplifier (internal audio codec)
 - Mali-G31 GPU
+
+Wi-Fi and Bluetooth: the Wi-Fi firmware, its CLM blob and the AP6212
+NVRAM file come from linux-firmware. The rootfs overlay links the NVRAM
+file to brcmfmac43430-sdio.rongpin,pro-t507.txt, the board-specific
+name brcmfmac looks for. linux-firmware has no Bluetooth patch file for
+this chip: it comes from armbian-firmware (ap6212/bcm43438a1.hcd), linked
+to brcm/BCM43430A1.hcd, the name the hci_uart driver looks for.
 
 GPU: the Arm kbase kernel driver (mali-bifrost-driver, bifrost_kbase.ko)
 runs the Mali-G31 with the Allwinner binary user-space library
