@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Fri, 18 Dec 2026 23:59:26 +0100
+Subject: [PATCH] pam_oath: drop support for static modules
+
+When the static library is enabled, libtool builds pam_oath.c also
+without PIC. The code then defines a struct pam_module, which Linux-PAM
+removed together with the support for static modules, so the build fails:
+
+  pam_oath.c:579:8: error: variable '_pam_oath_modstruct' has initializer but incomplete type
+
+PAM modules can only be loaded dynamically now, so drop this code.
+
+Upstream: https://codeberg.org/oath-toolkit/oath-toolkit/pulls/124
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ pam_oath/pam_oath.c | 25 +------------------------
+ 1 file changed, 1 insertion(+), 24 deletions(-)
+
+diff --git a/pam_oath/pam_oath.c b/pam_oath/pam_oath.c
+index 204df40..6fd258f 100644
+--- a/pam_oath/pam_oath.c
++++ b/pam_oath/pam_oath.c
+@@ -33,11 +33,6 @@
+ #include <unistd.h>
+ #include <errno.h>
+ 
+-/* Libtool defines PIC for shared objects */
+-#ifndef PIC
+-# define PAM_STATIC
+-#endif
+-
+ /* These #defines must be present according to PAM documentation. */
+ #define PAM_SM_AUTH
+ #define PAM_SM_ACCOUNT
+@@ -59,11 +54,7 @@
+ #define DBG(x) if (cfg.debug) { D(x); }
+ 
+ #ifndef PAM_EXTERN
+-# ifdef PAM_STATIC
+-#  define PAM_EXTERN static
+-# else
+-#  define PAM_EXTERN extern
+-# endif
++# define PAM_EXTERN extern
+ #endif
+ 
+ #define MIN_OTP_LEN 6
+@@ -573,17 +564,3 @@ pam_sm_setcred (pam_handle_t *pamh, int flags, int argc, const char **argv)
+ {
+   return PAM_SUCCESS;
+ }
+-
+-#ifdef PAM_STATIC
+-
+-struct pam_module _pam_oath_modstruct = {
+-  "pam_oath",
+-  pam_sm_authenticate,
+-  pam_sm_setcred,
+-  NULL,
+-  NULL,
+-  NULL,
+-  NULL
+-};
+-
+-#endif
+-- 
+2.47.3
+
