@@ -1,2 +1,6 @@
 # Power domain of the Mali GPU, built in so the GPU probe is not deferred
 CONFIG_SUN50I_H6_PRCM_PPU=y
+# Line out of the internal audio codec
+CONFIG_SND_SUN4I_CODEC=m
+# Data link of the 3G/4G modems of the mini-PCIe slot
+CONFIG_USB_NET_QMI_WWAN=m
