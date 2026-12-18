@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Giulio Benetti <giulio.benetti@benettiengineering.com>
-Date: Fri, 18 Dec 2026 09:12:21 +0100
+Date: Fri, 18 Dec 2026 14:31:25 +0100
 Subject: [PATCH] drm/panfrost: keep the GPU at its lowest OPP while runtime
  suspended on PX30
 
@@ -28,17 +28,17 @@ runs repeatedly.
 
 Assisted-by: Claude Fable 5.2
 Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
-Upstream: https://lore.kernel.org/all/20261218123807.1359684-1-giulio.benetti@benettiengineering.com/
+Upstream: https://lore.kernel.org/all/20261218123807.1359684-1-giulio.benetti@benettiengineering.com/ (v2, this is v3 not sent yet)
 ---
- drivers/gpu/drm/panfrost/panfrost_devfreq.c | 67 ++++++++++++++++++++-
- drivers/gpu/drm/panfrost/panfrost_devfreq.h | 11 ++++
- drivers/gpu/drm/panfrost/panfrost_device.c  | 18 ++++++
+ drivers/gpu/drm/panfrost/panfrost_devfreq.c | 79 ++++++++++++++++++++-
+ drivers/gpu/drm/panfrost/panfrost_devfreq.h | 11 +++
+ drivers/gpu/drm/panfrost/panfrost_device.c  | 18 +++++
  drivers/gpu/drm/panfrost/panfrost_device.h  |  6 +-
  drivers/gpu/drm/panfrost/panfrost_drv.c     |  8 +++
- 5 files changed, 106 insertions(+), 4 deletions(-)
+ 5 files changed, 118 insertions(+), 4 deletions(-)
 
 diff --git a/drivers/gpu/drm/panfrost/panfrost_devfreq.c b/drivers/gpu/drm/panfrost/panfrost_devfreq.c
-index 0fe81d2..9b88b22 100644
+index 0fe81d2..ef4db0f 100644
 --- a/drivers/gpu/drm/panfrost/panfrost_devfreq.c
 +++ b/drivers/gpu/drm/panfrost/panfrost_devfreq.c
 @@ -32,17 +32,22 @@ static int panfrost_devfreq_target(struct device *dev, unsigned long *freq,
@@ -78,7 +78,31 @@ index 0fe81d2..9b88b22 100644
  	if (pfdev->comp->num_supplies > 1) {
  		/*
  		 * GPUs with more than 1 supply require platform-specific handling:
-@@ -255,6 +264,58 @@ void panfrost_devfreq_suspend(struct panfrost_device *pfdev)
+@@ -226,11 +235,23 @@ int panfrost_devfreq_init(struct panfrost_device *pfdev)
+ void panfrost_devfreq_fini(struct panfrost_device *pfdev)
+ {
+ 	struct panfrost_devfreq *pfdevfreq = &pfdev->pfdevfreq;
++	int ret;
+ 
+ 	if (pfdevfreq->cooling) {
+ 		devfreq_cooling_unregister(pfdevfreq->cooling);
+ 		pfdevfreq->cooling = NULL;
+ 	}
++
++	/*
++	 * The power domain is switched off after the driver is unbound or
++	 * fails to probe, and switched on again at the next bind: leave the
++	 * GPU at its lowest operating point for that too, devfreq only
++	 * records the rate it asks for from now on.
++	 */
++	ret = panfrost_devfreq_runtime_suspend(pfdev);
++	if (ret)
++		DRM_DEV_ERROR(pfdev->base.dev,
++			      "Couldn't set the lowest OPP: %d\n", ret);
+ }
+ 
+ void panfrost_devfreq_resume(struct panfrost_device *pfdev)
+@@ -255,6 +276,58 @@ void panfrost_devfreq_suspend(struct panfrost_device *pfdev)
  	devfreq_suspend_device(pfdevfreq->devfreq);
  }
  
