@@ -1,0 +1,271 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Fri, 18 Dec 2026 09:12:21 +0100
+Subject: [PATCH] drm/panfrost: keep the GPU at its lowest OPP while runtime
+ suspended on PX30
+
+The power domain of the GPU is switched off and on by the generic power
+domain core around the runtime PM callbacks of panfrost, with the GPU
+clock at its last rate. On the Rockchip PX30, when devfreq keeps the
+clock at the highest operating point (480 MHz, as with the userspace or
+performance governors), powering the domain up fails:
+
+  rockchip-pm-domain ff000000.power-management:power-controller: failed to get ack on domain 'gpu', val=0x41244124
+
+and the next GPU register access ends with an SError and a kernel panic.
+At 200 MHz the domain powers up fine.
+
+So add a GPU_PM_RT_LOW_OPP power management feature, enabled for the
+PX30: put the GPU at its lowest operating point through the OPP core in
+runtime suspend, only record the rate devfreq asks for while the GPU is
+suspended, and set it at runtime resume, once the power domain is on and
+the clocks are enabled.
+
+Tested on a Rockchip PX30 EVB (Mali-G31) with glmark2-es2-drm and the
+GPU clock pinned at 480 MHz with the userspace governor: without this
+patch the board panics at the first runtime resume, with it glmark2
+runs repeatedly.
+
+Assisted-by: Claude Fable 5.2
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Upstream: https://lore.kernel.org/all/20261218123807.1359684-1-giulio.benetti@benettiengineering.com/
+---
+ drivers/gpu/drm/panfrost/panfrost_devfreq.c | 67 ++++++++++++++++++++-
+ drivers/gpu/drm/panfrost/panfrost_devfreq.h | 11 ++++
+ drivers/gpu/drm/panfrost/panfrost_device.c  | 18 ++++++
+ drivers/gpu/drm/panfrost/panfrost_device.h  |  6 +-
+ drivers/gpu/drm/panfrost/panfrost_drv.c     |  8 +++
+ 5 files changed, 106 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/gpu/drm/panfrost/panfrost_devfreq.c b/drivers/gpu/drm/panfrost/panfrost_devfreq.c
+index 0fe81d2..9b88b22 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_devfreq.c
++++ b/drivers/gpu/drm/panfrost/panfrost_devfreq.c
+@@ -32,17 +32,22 @@ static int panfrost_devfreq_target(struct device *dev, unsigned long *freq,
+ 				   u32 flags)
+ {
+ 	struct panfrost_device *pfdev = dev_get_drvdata(dev);
++	struct panfrost_devfreq *pfdevfreq = &pfdev->pfdevfreq;
+ 	struct dev_pm_opp *opp;
+-	int err;
++	int err = 0;
+ 
+ 	opp = devfreq_recommended_opp(dev, freq, flags);
+ 	if (IS_ERR(opp))
+ 		return PTR_ERR(opp);
+ 	dev_pm_opp_put(opp);
+ 
+-	err = dev_pm_opp_set_rate(dev, *freq);
++	mutex_lock(&pfdevfreq->rt_lock);
++	/* At the lowest OPP while runtime suspended: set at runtime resume */
++	if (!pfdevfreq->rt_low_opp)
++		err = dev_pm_opp_set_rate(dev, *freq);
+ 	if (!err)
+-		pfdev->pfdevfreq.current_frequency = *freq;
++		pfdevfreq->current_frequency = *freq;
++	mutex_unlock(&pfdevfreq->rt_lock);
+ 
+ 	return err;
+ }
+@@ -127,6 +132,10 @@ int panfrost_devfreq_init(struct panfrost_device *pfdev)
+ 	struct panfrost_devfreq *pfdevfreq = &pfdev->pfdevfreq;
+ 	unsigned long freq = ULONG_MAX;
+ 
++	ret = devm_mutex_init(dev, &pfdevfreq->rt_lock);
++	if (ret)
++		return ret;
++
+ 	if (pfdev->comp->num_supplies > 1) {
+ 		/*
+ 		 * GPUs with more than 1 supply require platform-specific handling:
+@@ -255,6 +264,58 @@ void panfrost_devfreq_suspend(struct panfrost_device *pfdev)
+ 	devfreq_suspend_device(pfdevfreq->devfreq);
+ }
+ 
++/*
++ * The power domain of the GPU is switched off and on around the runtime PM
++ * callbacks, with the GPU clock at its current rate, and some SoCs fail to
++ * power the domain up when that rate is high: the Rockchip PX30 reports
++ * "failed to get ack on domain 'gpu'" and the next GPU register access ends
++ * with an SError. On them, put the GPU at its lowest operating point while it
++ * is runtime suspended.
++ */
++int panfrost_devfreq_runtime_suspend(struct panfrost_device *pfdev)
++{
++	struct panfrost_devfreq *pfdevfreq = &pfdev->pfdevfreq;
++	struct device *dev = pfdev->base.dev;
++	unsigned long freq = 0;
++	struct dev_pm_opp *opp;
++	int ret;
++
++	if (!pfdevfreq->devfreq ||
++	    !(pfdev->comp->pm_features & BIT(GPU_PM_RT_LOW_OPP)))
++		return 0;
++
++	opp = dev_pm_opp_find_freq_ceil(dev, &freq);
++	if (IS_ERR(opp))
++		return PTR_ERR(opp);
++
++	mutex_lock(&pfdevfreq->rt_lock);
++	ret = dev_pm_opp_set_opp(dev, opp);
++	if (!ret)
++		pfdevfreq->rt_low_opp = true;
++	mutex_unlock(&pfdevfreq->rt_lock);
++
++	dev_pm_opp_put(opp);
++
++	return ret;
++}
++
++int panfrost_devfreq_runtime_resume(struct panfrost_device *pfdev)
++{
++	struct panfrost_devfreq *pfdevfreq = &pfdev->pfdevfreq;
++	int ret = 0;
++
++	mutex_lock(&pfdevfreq->rt_lock);
++	if (pfdevfreq->rt_low_opp) {
++		ret = dev_pm_opp_set_rate(pfdev->base.dev,
++					  pfdevfreq->current_frequency);
++		if (!ret)
++			pfdevfreq->rt_low_opp = false;
++	}
++	mutex_unlock(&pfdevfreq->rt_lock);
++
++	return ret;
++}
++
+ void panfrost_devfreq_record_busy(struct panfrost_devfreq *pfdevfreq)
+ {
+ 	unsigned long irqflags;
+diff --git a/drivers/gpu/drm/panfrost/panfrost_devfreq.h b/drivers/gpu/drm/panfrost/panfrost_devfreq.h
+index 48dbe18..a4ccb55 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_devfreq.h
++++ b/drivers/gpu/drm/panfrost/panfrost_devfreq.h
+@@ -5,6 +5,7 @@
+ #define __PANFROST_DEVFREQ_H__
+ 
+ #include <linux/devfreq.h>
++#include <linux/mutex.h>
+ #include <linux/spinlock.h>
+ #include <linux/ktime.h>
+ 
+@@ -22,6 +23,14 @@ struct panfrost_devfreq {
+ 	unsigned long current_frequency;
+ 	unsigned long fast_rate;
+ 
++	/*
++	 * Protect current_frequency and rt_low_opp: while the GPU is runtime
++	 * suspended at its lowest operating point (rt_low_opp), the rate
++	 * requested by devfreq is only recorded, and set at runtime resume.
++	 */
++	struct mutex rt_lock;
++	bool rt_low_opp;
++
+ 	ktime_t busy_time;
+ 	ktime_t idle_time;
+ 	ktime_t time_last_update;
+@@ -38,6 +47,8 @@ void panfrost_devfreq_fini(struct panfrost_device *pfdev);
+ 
+ void panfrost_devfreq_resume(struct panfrost_device *pfdev);
+ void panfrost_devfreq_suspend(struct panfrost_device *pfdev);
++int panfrost_devfreq_runtime_suspend(struct panfrost_device *pfdev);
++int panfrost_devfreq_runtime_resume(struct panfrost_device *pfdev);
+ 
+ void panfrost_devfreq_record_busy(struct panfrost_devfreq *devfreq);
+ void panfrost_devfreq_record_idle(struct panfrost_devfreq *devfreq);
+diff --git a/drivers/gpu/drm/panfrost/panfrost_device.c b/drivers/gpu/drm/panfrost/panfrost_device.c
+index 6318d5f..1ea8daf 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_device.c
++++ b/drivers/gpu/drm/panfrost/panfrost_device.c
+@@ -454,11 +454,20 @@ static int panfrost_device_runtime_resume(struct device *dev)
+ 			goto err_bus_ace_clk;
+ 	}
+ 
++	ret = panfrost_devfreq_runtime_resume(pfdev);
++	if (ret) {
++		dev_err(dev, "Failed to restore the GPU operating point: %d\n", ret);
++		goto err_opp;
++	}
++
+ 	panfrost_device_reset(pfdev, true);
+ 	panfrost_devfreq_resume(pfdev);
+ 
+ 	return 0;
+ 
++err_opp:
++	if (pfdev->comp->pm_features & BIT(GPU_PM_RT))
++		clk_disable(pfdev->bus_ace_clock);
+ err_bus_ace_clk:
+ 	if (pfdev->comp->pm_features & BIT(GPU_PM_RT))
+ 		clk_disable(pfdev->bus_clock);
+@@ -474,11 +483,20 @@ err_clk:
+ static int panfrost_device_runtime_suspend(struct device *dev)
+ {
+ 	struct panfrost_device *pfdev = dev_get_drvdata(dev);
++	int ret;
+ 
+ 	if (!panfrost_jm_is_idle(pfdev))
+ 		return -EBUSY;
+ 
+ 	panfrost_devfreq_suspend(pfdev);
++
++	ret = panfrost_devfreq_runtime_suspend(pfdev);
++	if (ret) {
++		dev_err(dev, "Failed to set the GPU suspend operating point: %d\n", ret);
++		panfrost_devfreq_resume(pfdev);
++		return ret;
++	}
++
+ 	panfrost_jm_suspend_irq(pfdev);
+ 	panfrost_mmu_suspend_irq(pfdev);
+ 	panfrost_gpu_suspend_irq(pfdev);
+diff --git a/drivers/gpu/drm/panfrost/panfrost_device.h b/drivers/gpu/drm/panfrost/panfrost_device.h
+index dec4a7a..ec592f4 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_device.h
++++ b/drivers/gpu/drm/panfrost/panfrost_device.h
+@@ -43,11 +43,15 @@ enum panfrost_drv_comp_bits {
+  * @GPU_PM_VREG_OFF: Allow turning off regulators during system suspend
+  * @GPU_PM_RT: Allow disabling clocks and asserting the reset control during
+  *  system runtime suspend
++ * @GPU_PM_RT_LOW_OPP: Keep the GPU at its lowest operating point while it is
++ *  runtime suspended, for SoCs that fail to power the GPU domain up when the
++ *  GPU clock is at a higher one
+  */
+ enum panfrost_gpu_pm {
+ 	GPU_PM_CLK_DIS,
+ 	GPU_PM_VREG_OFF,
+-	GPU_PM_RT
++	GPU_PM_RT,
++	GPU_PM_RT_LOW_OPP
+ };
+ 
+ /**
+diff --git a/drivers/gpu/drm/panfrost/panfrost_drv.c b/drivers/gpu/drm/panfrost/panfrost_drv.c
+index 3eb5ca7..0136195 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_drv.c
++++ b/drivers/gpu/drm/panfrost/panfrost_drv.c
+@@ -1085,6 +1085,13 @@ static const struct panfrost_compatible default_pm_rt_data = {
+ 	.pm_features = BIT(GPU_PM_RT),
+ };
+ 
++static const struct panfrost_compatible rockchip_px30_data = {
++	.num_supplies = ARRAY_SIZE(default_supplies) - 1,
++	.supply_names = default_supplies,
++	.num_pm_domains = 1,
++	.pm_features = BIT(GPU_PM_RT_LOW_OPP),
++};
++
+ static const struct panfrost_compatible amlogic_data = {
+ 	.num_supplies = ARRAY_SIZE(default_supplies) - 1,
+ 	.supply_names = default_supplies,
+@@ -1160,6 +1167,7 @@ static const struct of_device_id dt_match[] = {
+ 	  .data = &amlogic_data, },
+ 	{ .compatible = "renesas,r9a08g046-mali", .data = &default_pm_rt_data },
+ 	{ .compatible = "renesas,r9a09g047-mali", .data = &default_pm_rt_data },
++	{ .compatible = "rockchip,px30-mali", .data = &rockchip_px30_data },
+ 	{ .compatible = "arm,mali-t604", .data = &default_data, },
+ 	{ .compatible = "arm,mali-t624", .data = &default_data, },
+ 	{ .compatible = "arm,mali-t628", .data = &default_data, },
+-- 
+2.47.3
+
