@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Fri, 18 Dec 2026 23:59:26 +0100
+Subject: [PATCH] fuse2fs: include sys/xattr.h before linux/xattr.h
+
+linux/xattr.h defines XATTR_CREATE and XATTR_REPLACE as macros, unless
+sys/xattr.h has already been included. uClibc-ng defines them as enum
+constants in sys/xattr.h, without checking if linux/xattr.h has already
+defined them, so the build fails when linux/xattr.h comes first:
+
+  sys/xattr.h:31:3: error: expected identifier before numeric constant
+     31 |   XATTR_CREATE = 1,     /* set value, fail if attr already exists.  */
+
+Include sys/xattr.h first, so that linux/xattr.h leaves the definitions
+to the C library.
+
+Upstream: https://lore.kernel.org/linux-ext4/20261219141856.1244859-1-giulio.benetti@benettiengineering.com/
+[Giulio: backport to 1.47.4, which has no fuse4fs]
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ misc/fuse2fs.c | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/misc/fuse2fs.c b/misc/fuse2fs.c
+index 83886fa..ec4d4c5 100644
+--- a/misc/fuse2fs.c
++++ b/misc/fuse2fs.c
+@@ -13,14 +13,15 @@
+ #endif
+ #include "config.h"
+ #include <pthread.h>
++/* sys/xattr.h must come before linux/xattr.h, see linux/libc-compat.h */
++#ifdef HAVE_SYS_XATTR_H
++#include <sys/xattr.h>
++#endif
+ #ifdef __linux__
+ # include <linux/fs.h>
+ # include <linux/falloc.h>
+ # include <linux/xattr.h>
+ #endif
+-#ifdef HAVE_SYS_XATTR_H
+-#include <sys/xattr.h>
+-#endif
+ #include <sys/ioctl.h>
+ #include <unistd.h>
+ #include <ctype.h>
+-- 
+2.47.3
+
