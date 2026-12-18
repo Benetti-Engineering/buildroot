@@ -35,6 +35,14 @@ ifeq ($(BR2_PACKAGE_JPEG),y)
 SANE_BACKENDS_DEPENDENCIES += jpeg
 endif
 
+# The gphoto2 backend also needs jpeg
+ifeq ($(BR2_PACKAGE_JPEG)$(BR2_PACKAGE_LIBGPHOTO2),yy)
+SANE_BACKENDS_DEPENDENCIES += host-pkgconf libgphoto2
+SANE_BACKENDS_CONF_OPTS += --with-gphoto2
+else
+SANE_BACKENDS_CONF_OPTS += --without-gphoto2
+endif
+
 ifeq ($(BR2_PACKAGE_TIFF),y)
 SANE_BACKENDS_DEPENDENCIES += tiff
 endif
