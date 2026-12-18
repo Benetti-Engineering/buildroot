@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Fri, 18 Dec 2026 23:57:51 +0100
+Subject: [PATCH] va/meson.build: check for --version-script with -fPIC
+
+The check links a shared library but builds its code without -fPIC. On
+architectures where the stack protector guard is a global variable, like
+aarch64 and riscv64, the link fails when -fstack-protector-all is used:
+
+  ld: testfile.o: relocation R_AARCH64_ADR_PREL_PG_HI21 against symbol `__stack_chk_guard@@GLIBC_2.17' which may bind externally can not be used when making a shared object; recompile with -fPIC
+
+The version script is then considered unsupported, and libva itself fails
+to link because the version nodes it uses are not defined:
+
+  ld: va/libva.so.2.2400.0: version node not found for symbol vaCreateSurfaces@VA_API_0.32.0
+
+Build the code of the check with -fPIC, as it's done for libva.
+
+Upstream: https://github.com/intel/libva/pull/907
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ va/meson.build | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/va/meson.build b/va/meson.build
+index 6005cf8..48001ca 100644
+--- a/va/meson.build
++++ b/va/meson.build
+@@ -61,7 +61,7 @@ libva_sym_arg = '-Wl,-version-script,' + '@0@/@1@'.format(meson.current_source_d
+ 
+ libva_link_args = []
+ libva_link_depends = []
+-if cc.links('void vaCreateSurfaces_0_32_0(void) {} void vaCreateSurfaces() {}', name: '-Wl,--version-script', args: ['-shared', libva_sym_arg])
++if cc.links('void vaCreateSurfaces_0_32_0(void) {} void vaCreateSurfaces() {}', name: '-Wl,--version-script', args: ['-shared', '-fPIC', libva_sym_arg])
+   libva_link_args = libva_sym_arg
+   libva_link_depends = libva_sym
+ endif
+-- 
+2.47.3
+
