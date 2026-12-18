@@ -9,18 +9,33 @@ This configuration builds mainline TF-A, U-Boot and Linux. The board
 device tree is not in mainline yet: it is added by the patches in
 board/rongpin/pro-t507/patches/.
 
-Supported: serial console on UART0 (PH0/PH1), microSD card, eMMC, Mali-G31
-GPU.
+The board is a PRO-T507-C core board (T507, LPDDR4, eMMC, AXP853T
+PMIC) on a PRO-T507-B base board. The device tree follows the base
+board schematic (PRO-T507-B, 2020-09-10).
+
+Supported:
+- serial console on UART0 (PH0/PH1), TTL serial port on UART5 (J412)
+- microSD card, eMMC
+- gigabit Ethernet (RTL8211F on EMAC0)
+- USB: OTG port, the four ports of the GL850G hub, mini-PCIe modem slot
+- AP6212 Wi-Fi (SDIO) and Bluetooth (UART1): the brcmfmac43430-sdio
+  firmware and the board's NVRAM file are not installed
+- HYM8563 RTC (rtc0), IR receiver, user LED (heartbeat)
+- fan on PE10, switched on above 55 degrees C
+- line out to the speaker amplifier (internal audio codec)
+- Mali-G31 GPU
 
 GPU: the Arm kbase kernel driver (mali-bifrost-driver, bifrost_kbase.ko)
 runs the Mali-G31 with the Allwinner binary user-space library
-(sunxi-mali, Bifrost r20p0 for fbdev, with OpenCL). As there is no
-display yet, EGL can only render off-screen (pbuffer). The binary
-library needs a glibc toolchain with C++ support.
+(sunxi-mali, Bifrost r20p0 for fbdev). As there is no display yet,
+EGL can only render off-screen (pbuffer). The binary library needs a
+glibc toolchain with C++ support.
 
 Not supported yet: the AXP853T PMIC (U-Boot and Linux leave it at its
-power-on defaults, so CPU frequency scaling is off), Ethernet, USB,
-display, audio.
+power-on defaults, so CPU frequency scaling is off), the 10/100 Ethernet
+port (IP101GR on EMAC1), HDMI and LVDS (no mainline support for the
+display engine of this SoC), the AC107 microphone codec, the touch
+panel.
 
 DRAM: the core board has LPDDR4. The U-Boot defconfig uses the settings
 of Rongpin's SDK (720 MHz) and DRAM PHY address map 1, the only LPDDR4
