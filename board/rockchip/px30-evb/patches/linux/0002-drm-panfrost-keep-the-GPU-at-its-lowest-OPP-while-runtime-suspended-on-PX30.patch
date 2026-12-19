@@ -21,14 +21,18 @@ runtime suspend, only record the rate devfreq asks for while the GPU is
 suspended, and set it at runtime resume, once the power domain is on and
 the clocks are enabled.
 
+Do the same when the driver is unbound or fails to probe, since the
+power domain is switched off then too, and on again at the next bind.
+
 Tested on a Rockchip PX30 EVB (Mali-G31) with glmark2-es2-drm and the
 GPU clock pinned at 480 MHz with the userspace governor: without this
 patch the board panics at the first runtime resume, with it glmark2
-runs repeatedly.
+runs repeatedly. Unbinding and binding the driver again at 480 MHz works
+too.
 
 Assisted-by: Claude Fable 5.2
 Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
-Upstream: https://lore.kernel.org/all/20261218123807.1359684-1-giulio.benetti@benettiengineering.com/ (v2, this is v3 not sent yet)
+Upstream: https://lore.kernel.org/all/20261219101135.348019-1-giulio.benetti@benettiengineering.com/
 ---
  drivers/gpu/drm/panfrost/panfrost_devfreq.c | 79 ++++++++++++++++++++-
  drivers/gpu/drm/panfrost/panfrost_devfreq.h | 11 +++
