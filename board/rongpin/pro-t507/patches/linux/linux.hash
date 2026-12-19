@@ -1,2 +1,2 @@
-# From https://www.kernel.org/pub/linux/kernel/v6.x/sha256sums.asc
-sha256  9d7f704852de64d324b3583de3c639762895dfb4a00ef788a7109ac6591e340b  linux-6.18.68.tar.xz
+# Locally computed
+sha256  91b91969510661a519eb9ed954bc8ba46fa1f7801900f18dcd74dccdd332595c  linux-01501348095533e86c662735e2b45e32950f77a6.tar.gz

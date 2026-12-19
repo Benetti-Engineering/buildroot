@@ -1,36 +1,37 @@
-From f83f35404e5739e4e801207861ec63665e84bb47 Mon Sep 17 00:00:00 2001
+From a36003f355fd84367bc63c32d1a15697d389ca1a Mon Sep 17 00:00:00 2001
 From: Giulio Benetti <giulio.benetti@benettiengineering.com>
-Date: Wed, 16 Dec 2026 23:51:24 +0100
+Date: Sat, 19 Dec 2026 17:54:51 +0100
 Subject: [PATCH] arm64: dts: allwinner: add Rongpin PRO-T507 board
 
 The Rongpin PRO-T507 is a development board built around the Allwinner
 T507, the industrial variant of the H616 die.
 
-Describe it from the PRO-T507-B base board schematic: the serial
-console on UART0 (PH0/PH1), the TTL serial port on UART5, the microSD
-card slot, the eMMC, the Mali-G31 GPU, the RTL8211F gigabit Ethernet
-PHY, the USB OTG port, the GL850G USB hub, the mini-PCIe modem slot, the
-AP6212 Wi-Fi and Bluetooth, the HYM8563 RTC, the IR receiver, the line
-out to the speaker amplifier, the user LED and the fan.
+Describe it from the PRO-T507-B base board schematic: the serial console
+on UART0 (PH0/PH1), the TTL serial port on UART5, the microSD card slot,
+the eMMC, the Mali-G31 GPU, the RTL8211F gigabit Ethernet PHY, the
+IP101GR 10/100 Ethernet PHY, the USB OTG port, the GL850G USB hub, the
+mini-PCIe modem slot, the AP6212 Wi-Fi and Bluetooth, the HYM8563 RTC,
+the IR receiver, the line out to the speaker amplifier, the ADC inputs
+and key, the user LED and the fan.
 
-Not described yet: the IP101GR Ethernet PHY on EMAC1, HDMI and LVDS,
-whose SoC blocks have no mainline support, the AC107 microphone codec
-and the touch panel. The AXP853T PMIC has no mainline driver, so the supplies
-are described as fixed always-on regulators.
+Not described yet: HDMI and LVDS, whose SoC blocks have no mainline
+support, the AC107 microphone codec and the touch panel. The AXP853T
+PMIC has no mainline driver, so the supplies are described as fixed
+always-on regulators.
 
 Upstream: not yet submitted
 Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
 ---
- arch/arm64/boot/dts/allwinner/Makefile        |  1 +
- .../sun50i-t507-rongpin-pro-t507.dts          | 314 ++++++++++++++++++++++++++++++++++++++++
- 2 files changed, 315 insertions(+)
+ arch/arm64/boot/dts/allwinner/Makefile        |   1 +
+ .../sun50i-t507-rongpin-pro-t507.dts          | 375 ++++++++++++++++++
+ 2 files changed, 376 insertions(+)
  create mode 100644 arch/arm64/boot/dts/allwinner/sun50i-t507-rongpin-pro-t507.dts
 
 diff --git a/arch/arm64/boot/dts/allwinner/Makefile b/arch/arm64/boot/dts/allwinner/Makefile
-index 2edfa7b..5ad8165 100644
+index d1f768dd6461..845c899dbeae 100644
 --- a/arch/arm64/boot/dts/allwinner/Makefile
 +++ b/arch/arm64/boot/dts/allwinner/Makefile
-@@ -55,6 +55,7 @@ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h700-anbernic-rg35xx-2024.dtb
+@@ -64,6 +64,7 @@ dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h700-anbernic-rg35xx-2024.dtb
  dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h700-anbernic-rg35xx-h.dtb
  dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h700-anbernic-rg35xx-plus.dtb
  dtb-$(CONFIG_ARCH_SUNXI) += sun50i-h700-anbernic-rg35xx-sp.dtb
@@ -40,10 +41,10 @@ index 2edfa7b..5ad8165 100644
  dtb-$(CONFIG_ARCH_SUNXI) += sun55i-t527-avaota-a1.dtb
 diff --git a/arch/arm64/boot/dts/allwinner/sun50i-t507-rongpin-pro-t507.dts b/arch/arm64/boot/dts/allwinner/sun50i-t507-rongpin-pro-t507.dts
 new file mode 100644
-index 0000000..7e8add2
+index 000000000000..9853c4f65b52
 --- /dev/null
 +++ b/arch/arm64/boot/dts/allwinner/sun50i-t507-rongpin-pro-t507.dts
-@@ -0,0 +1,314 @@
+@@ -0,0 +1,375 @@
 +// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 +/*
 + * Rongpin PRO-T507 development board: a PRO-T507-C core board (T507,
@@ -53,10 +54,9 @@ index 0000000..7e8add2
 + *
 + * The board's PMIC (AXP853T) has no mainline driver yet, so every supply
 + * is described as a fixed, always-on regulator left at its power-on
-+ * default. Not described: the second Ethernet port (IP101GR on EMAC1),
-+ * HDMI and LVDS, whose SoC blocks have no mainline support yet, the
-+ * AC107 microphone codec, the touch panel and the CAN transceiver
-+ * (not populated).
++ * default. Not described: HDMI and LVDS, whose SoC blocks have no
++ * mainline support yet, the AC107 microphone codec, the touch panel and
++ * the CAN transceiver (not populated).
 + */
 +
 +/dts-v1/;
@@ -74,6 +74,7 @@ index 0000000..7e8add2
 +
 +	aliases {
 +		ethernet0 = &emac0;
++		ethernet1 = &emac1;
 +		mmc0 = &mmc0;
 +		mmc1 = &mmc2;
 +		mmc2 = &mmc1;
@@ -104,6 +105,15 @@ index 0000000..7e8add2
 +			gpios = <&pio 4 17 GPIO_ACTIVE_HIGH>;	/* PE17 */
 +			linux,default-trigger = "heartbeat";
 +		};
++	};
++
++	reg_vcc1v8: regulator-vcc1v8 {
++		/* PMIC output, left at its power-on default */
++		compatible = "regulator-fixed";
++		regulator-name = "vcc-1v8";
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++		regulator-always-on;
 +	};
 +
 +	reg_vcc3v3: regulator-vcc3v3 {
@@ -217,6 +227,35 @@ index 0000000..7e8add2
 +	status = "okay";
 +};
 +
++/* IP101GR 10/100 PHY, with its own 25MHz crystal */
++&emac1 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&emac1_rmii_pins>;
++	phy-mode = "rmii";
++	phy-handle = <&ext_rmii_phy>;
++	phy-supply = <&reg_vcc3v3>;
++	status = "okay";
++};
++
++/* ADC inputs on header J415, 0 to 1.8V */
++&gpadc {
++	#address-cells = <1>;
++	#size-cells = <0>;
++	status = "okay";
++
++	channel@0 {
++		reg = <0>;
++	};
++
++	channel@1 {
++		reg = <1>;
++	};
++
++	channel@2 {
++		reg = <2>;
++	};
++};
++
 +&gpu {
 +	status = "okay";
 +};
@@ -239,12 +278,35 @@ index 0000000..7e8add2
 +	status = "okay";
 +};
 +
++/* Key SW3, shorts the input to ground */
++&lradc {
++	vref-supply = <&reg_vcc1v8>;
++	status = "okay";
++
++	button-0 {
++		label = "SW3";
++		linux,code = <KEY_PROG1>;
++		channel = <0>;
++		voltage = <0>;
++	};
++};
++
 +&mdio0 {
 +	ext_rgmii_phy: ethernet-phy@1 {
 +		compatible = "ethernet-phy-id001c.c916";
 +		reg = <1>;
 +		clocks = <&ccu CLK_EMAC_25M>;
 +		reset-gpios = <&pio 8 6 GPIO_ACTIVE_LOW>;	/* PI6 */
++		reset-assert-us = <10000>;
++		reset-deassert-us = <80000>;
++	};
++};
++
++&mdio1 {
++	ext_rmii_phy: ethernet-phy@1 {
++		compatible = "ethernet-phy-ieee802.3-c22";
++		reg = <1>;
++		reset-gpios = <&pio 0 12 GPIO_ACTIVE_LOW>;	/* PA12 */
 +		reset-assert-us = <10000>;
 +		reset-deassert-us = <80000>;
 +	};
@@ -358,6 +420,3 @@ index 0000000..7e8add2
 +	usb1_vbus-supply = <&reg_usb_hub_vbus>;
 +	status = "okay";
 +};
--- 
-2.47.3
-

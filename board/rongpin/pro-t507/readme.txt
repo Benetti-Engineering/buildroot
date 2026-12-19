@@ -7,7 +7,9 @@ industrial variant of the H616 die.
 
 This configuration builds mainline TF-A, U-Boot and Linux. The board
 device tree is not in mainline yet: it is added by the patches in
-board/rongpin/pro-t507/patches/.
+board/rongpin/pro-t507/patches/. Linux is a snapshot of the master branch
+(7.4-rc7 plus later fixes), because the EMAC1 and video engine support is
+newer than the last stable release.
 
 The board is a PRO-T507-C core board (T507, LPDDR4, eMMC, AXP853T
 PMIC) on a PRO-T507-B base board. The device tree follows the base
@@ -17,6 +19,9 @@ Supported:
 - serial console on UART0 (PH0/PH1), TTL serial port on UART5 (J412)
 - microSD card, eMMC
 - gigabit Ethernet (RTL8211F on EMAC0)
+- 10/100 Ethernet (IP101GR on EMAC1)
+- ADC inputs on J415 and the ADC key SW3
+- video decoding engine (cedrus, V4L2 stateless API)
 - USB: OTG port, the four ports of the GL850G hub, mini-PCIe modem slot
 - AP6212 Wi-Fi (SDIO) and Bluetooth (UART1)
 - HYM8563 RTC (rtc0), IR receiver, user LED (heartbeat)
@@ -38,10 +43,9 @@ EGL can only render off-screen (pbuffer). The binary library needs a
 glibc toolchain with C++ support.
 
 Not supported yet: the AXP853T PMIC (U-Boot and Linux leave it at its
-power-on defaults, so CPU frequency scaling is off), the 10/100 Ethernet
-port (IP101GR on EMAC1), HDMI and LVDS (no mainline support for the
-display engine of this SoC), the AC107 microphone codec, the touch
-panel.
+power-on defaults, so CPU frequency scaling is off), HDMI and LVDS (no
+mainline support for the display outputs of this SoC), the AC107
+microphone codec, the touch panel.
 
 DRAM: the core board has LPDDR4. The U-Boot defconfig uses the settings
 of Rongpin's SDK (720 MHz) and DRAM PHY address map 1, the only LPDDR4
