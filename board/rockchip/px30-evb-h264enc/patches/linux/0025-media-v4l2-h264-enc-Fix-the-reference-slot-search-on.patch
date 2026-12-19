@@ -1,0 +1,39 @@
+From 3b8377da971d1d6abe49a4fbe2d6d994aaaba802 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 19 Dec 2026 13:56:24 +0100
+Subject: [PATCH] media: v4l2-h264-enc: Fix the reference slot search on a
+ frame_num wrap
+
+FrameNumWrap is negative for the references before a frame_num wrap, but
+it is kept in an unsigned variable. These references then never compare as
+the smallest, so once all the slots are in use, the picture after the wrap
+evicts the slot of an uninitialized index. Use signed values, and start
+from the largest one to always find a slot.
+
+Fixes: daa93c002ac3 ("media: h264: Add stateless encode reference management")
+---
+ drivers/media/v4l2-core/v4l2-h264-enc.c | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/media/v4l2-core/v4l2-h264-enc.c b/drivers/media/v4l2-core/v4l2-h264-enc.c
+index 66473231df94..bc2149db36df 100644
+--- a/drivers/media/v4l2-core/v4l2-h264-enc.c
++++ b/drivers/media/v4l2-core/v4l2-h264-enc.c
+@@ -1131,10 +1131,10 @@ static int ref_complete_slot_find(struct v4l2_h264_enc *enc,
+ 	struct v4l2_ctrl_h264_sps *sps = &state->sps;
+ 	struct v4l2_ctrl_h264_encode_params *encode = &state->encode;
+ 	struct v4l2_h264_enc_ref *ref = &enc->ref;
+-	unsigned int max_frame_num = BIT(sps->log2_max_frame_num_minus4 + 4);
+-	unsigned int frame_num_wrap_smallest = encode->frame_num;
+-	unsigned int frame_num_wrap_smallest_index;
+-	unsigned int frame_num_wrap;
++	int max_frame_num = BIT(sps->log2_max_frame_num_minus4 + 4);
++	unsigned int frame_num_wrap_smallest_index = 0;
++	int frame_num_wrap_smallest = INT_MAX;
++	int frame_num_wrap;
+ 	struct v4l2_h264_enc_rec_buffer *buffer;
+ 	struct v4l2_h264_dpb_entry *dpb_entry;
+ 	unsigned int i;
+-- 
+2.47.3
+

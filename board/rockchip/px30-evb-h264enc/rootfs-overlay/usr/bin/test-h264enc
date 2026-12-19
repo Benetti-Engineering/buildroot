@@ -1,0 +1,85 @@
+#!/bin/sh
+# Encode test pictures with the PX30 VPU, decode them in software and compare
+# them with the source.
+#
+# Usage: test-h264enc [width] [height] [frames]
+
+W="${1:-1280}"
+H="${2:-720}"
+N="${3:-60}"
+DIR="${TMPDIR:-/tmp}/h264enc"
+SRC="${DIR}/src.nv12"
+FAIL=0
+
+mkdir -p "${DIR}" || exit 1
+
+if ! gst-inspect-1.0 v4l2slh264enc >/dev/null 2>&1; then
+	echo "FAIL: GStreamer has no v4l2slh264enc element"
+	dmesg | grep -i hantro
+	exit 1
+fi
+
+dmesg -c >/dev/null
+
+echo "Source: ${W}x${H}, ${N} frames"
+gst-launch-1.0 -q videotestsrc num-buffers="${N}" horizontal-speed=4 ! \
+	"video/x-raw,format=NV12,width=${W},height=${H},framerate=30/1" ! \
+	filesink location="${SRC}" || exit 1
+
+# run <name> <profile> <encoder properties>
+run() {
+	name="$1"
+	profile="$2"
+	shift 2
+	out="${DIR}/${name}.h264"
+	rm -f "${out}"
+
+	start="$(cut -d' ' -f1 /proc/uptime)"
+	# shellcheck disable=SC2086
+	timeout 120 gst-launch-1.0 -q filesrc location="${SRC}" ! \
+		rawvideoparse format=nv12 width="${W}" height="${H}" framerate=30/1 ! \
+		v4l2slh264enc "$@" ! "video/x-h264,profile=${profile}" ! \
+		filesink location="${out}"
+	ret=$?
+	end="$(cut -d' ' -f1 /proc/uptime)"
+
+	if [ ${ret} -ne 0 ] || [ ! -s "${out}" ]; then
+		echo "FAIL: ${name}: encoder returned ${ret}"
+		FAIL=1
+		return
+	fi
+
+	ffmpeg -nostdin -hide_banner -framerate 30 -i "${out}" \
+		-f rawvideo -pixel_format nv12 -video_size "${W}x${H}" \
+		-framerate 30 -i "${SRC}" \
+		-lavfi "[0:v]format=yuv420p[a];[1:v]format=yuv420p[b];[a][b]psnr" \
+		-f null - >"${DIR}/${name}.log" 2>&1
+	psnr="$(sed -n 's/.*average:\([0-9.inf]*\).*/\1/p' "${DIR}/${name}.log")"
+	frames="$(ffprobe -v error -count_frames -select_streams v \
+		-show_entries stream=nb_read_frames -of csv=p=0 "${out}" 2>/dev/null)"
+	errors="$(grep -ci 'error\|corrupt\|concealing' "${DIR}/${name}.log")"
+	size="$(wc -c <"${out}")"
+	result=OK
+	if [ "${frames%%,*}" != "${N}" ] || [ "${errors}" -ne 0 ] ||
+	   ! echo "${psnr:-0}" | awk '{ exit !($1 == "inf" || $1 > 28) }'; then
+		result=FAIL
+		FAIL=1
+	fi
+	echo "${start} ${end}" | awk -v r="${result}" -v n="${name}" \
+		-v f="${frames}" -v s="${size}" -v p="${psnr}" -v e="${errors}" \
+		'{ t = $2 - $1; printf "%s: %s: %s frames, %d bytes, PSNR %s dB, %s decoder errors, %.1f s\n", r, n, f, s, p, e, t }'
+}
+
+run cqp26-baseline constrained-baseline rate-control=cqp quantizer=26
+run cqp26-cabac main rate-control=cqp quantizer=26 cabac=true
+run cqp40-baseline constrained-baseline rate-control=cqp quantizer=40
+run cbr-baseline constrained-baseline rate-control=cbr bitrate=4000000
+
+dmesg | grep -i 'hantro\|iommu\|vpu' && FAIL=1
+
+if [ ${FAIL} -eq 0 ]; then
+	echo "All tests passed. Streams are in ${DIR}"
+else
+	echo "Some tests failed. Logs and streams are in ${DIR}"
+fi
+exit ${FAIL}

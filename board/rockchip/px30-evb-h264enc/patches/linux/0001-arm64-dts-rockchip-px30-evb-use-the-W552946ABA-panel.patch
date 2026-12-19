@@ -1,0 +1,39 @@
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 15 Dec 2026 19:00:00 +0100
+Subject: [PATCH] arm64: dts: rockchip: px30-evb: use the W552946ABA panel
+
+The PX30 EVB also ships with a Wanchanglong W552946ABA MIPI-DSI panel,
+based on the Ilitek ILI9881C controller, instead of the Xinpeng
+XPP055C272 one described by the device tree. Both panels have the same
+720x1280 timings, but need a different init sequence, so with the
+XPP055C272 driver the W552946ABA panel is never initialized and shows
+no picture.
+
+The init sequence used by the Rockchip vendor kernel for this board
+(px30-evb-ddr3-v10-linux.dts) is the one of the w552946aba entry of the
+panel-ilitek-ili9881c driver, so describe that panel.
+
+Upstream: N/A, depends on the panel mounted on the board
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/arm64/boot/dts/rockchip/px30-evb.dts | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+--- a/arch/arm64/boot/dts/rockchip/px30-evb.dts
++++ b/arch/arm64/boot/dts/rockchip/px30-evb.dts
+@@ -139,11 +139,11 @@
+ 	};
+ 
+ 	panel@0 {
+-		compatible = "xinpeng,xpp055c272";
++		compatible = "wanchanglong,w552946aba", "ilitek,ili9881c";
+ 		reg = <0>;
+ 		backlight = <&backlight>;
+ 		iovcc-supply = <&vcc_1v8>;
+-		vci-supply = <&vcc3v3_lcd>;
++		power-supply = <&vcc3v3_lcd>;
+ 
+ 		port {
+ 			mipi_in_panel: endpoint {
+-- 
+2.47.3
