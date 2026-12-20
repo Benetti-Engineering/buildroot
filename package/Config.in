@@ -660,6 +660,7 @@ endmenu
 	source "package/wilc-driver/Config.in"
 	source "package/wipe/Config.in"
 	source "package/x5-galcore/Config.in"
+	source "package/x5-gpu-blobs/Config.in"
 	source "package/xorriso/Config.in"
 	source "package/xr819-xradio/Config.in"
 endmenu

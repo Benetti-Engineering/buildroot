@@ -1,0 +1,69 @@
+comment "x5-gpu-blobs needs a Linux kernel to be built"
+	depends on BR2_aarch64
+	depends on !BR2_LINUX_KERNEL
+
+comment "x5-gpu-blobs needs a glibc toolchain w/ dynamic library"
+	depends on BR2_aarch64
+	depends on !BR2_TOOLCHAIN_USES_GLIBC || BR2_STATIC_LIBS
+
+config BR2_PACKAGE_X5_GPU_BLOBS
+	bool "x5-gpu-blobs"
+	depends on BR2_aarch64
+	depends on BR2_LINUX_KERNEL # x5-galcore
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	depends on BR2_TOOLCHAIN_HAS_THREADS # libdrm
+	depends on !BR2_STATIC_LIBS
+	select BR2_PACKAGE_HAS_LIBEGL
+	select BR2_PACKAGE_HAS_LIBGBM
+	select BR2_PACKAGE_HAS_LIBGLES
+	select BR2_PACKAGE_LIBDRM
+	select BR2_PACKAGE_LIBGBM_HAS_FEATURE_DMA_BUF
+	select BR2_PACKAGE_LIBGBM_HAS_FEATURE_FORMAT_MODIFIER_PLANE_COUNT
+	select BR2_PACKAGE_X5_GALCORE # runtime
+	help
+	  Vivante user-space libraries for the GC8000L GPU of the
+	  D-Robotics X5 (Sunrise 5) SoC, as used on the RDK X5 board:
+	  EGL (GBM platform only), OpenGL ES 1.1/2.0/3.x and GBM.
+
+	  These prebuilt libraries need a toolchain with glibc 2.34 or
+	  later.
+
+	  https://github.com/D-Robotics/x5-hobot-multimedia
+
+if BR2_PACKAGE_X5_GPU_BLOBS
+
+config BR2_PACKAGE_PROVIDES_LIBEGL
+	default "x5-gpu-blobs"
+
+config BR2_PACKAGE_PROVIDES_LIBGBM
+	default "x5-gpu-blobs"
+
+config BR2_PACKAGE_PROVIDES_LIBGLES
+	default "x5-gpu-blobs"
+
+config BR2_PACKAGE_X5_GPU_BLOBS_OPENCL
+	bool "OpenCL support"
+	select BR2_PACKAGE_HAS_LIBOPENCL
+	select BR2_PACKAGE_OPENCL_HEADERS
+	help
+	  Install the Vivante OpenCL library.
+
+if BR2_PACKAGE_X5_GPU_BLOBS_OPENCL
+
+config BR2_PACKAGE_PROVIDES_LIBOPENCL
+	default "x5-gpu-blobs"
+
+endif
+
+config BR2_PACKAGE_X5_GPU_BLOBS_VULKAN
+	bool "Vulkan support"
+	depends on BR2_INSTALL_LIBSTDCPP # vulkan-loader
+	select BR2_PACKAGE_VULKAN_LOADER # runtime
+	help
+	  Install the Vivante Vulkan driver, as an ICD for the Vulkan
+	  loader.
+
+comment "Vulkan support needs a toolchain w/ C++"
+	depends on !BR2_INSTALL_LIBSTDCPP
+
+endif
