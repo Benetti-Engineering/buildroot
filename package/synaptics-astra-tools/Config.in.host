@@ -1,0 +1,17 @@
+config BR2_PACKAGE_HOST_SYNAPTICS_ASTRA_TOOLS
+	bool "host synaptics-astra-tools"
+	depends on BR2_HOSTARCH = "x86_64"
+	help
+	  Image signing tools and development keys from the Synaptics
+	  Astra SDK, needed to generate the signed bootloader image
+	  loaded by the boot chain of the Synaptics Astra SL261x SoCs.
+
+	  The tools are installed in
+	  $(HOST_DIR)/share/synaptics-astra/tools and the keys in
+	  $(HOST_DIR)/share/synaptics-astra/keys.
+
+	  The signing tool itself (genx_img_v3) is only available as
+	  a prebuilt x86_64 binary.
+
+	  https://github.com/synaptics-astra/build
+	  https://github.com/synaptics-astra/security
