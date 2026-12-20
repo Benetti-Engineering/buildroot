@@ -1,0 +1,332 @@
+From 3577cda8192dbd0b7a6af7c17648906f67741ad3 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 20 Dec 2026 15:46:23 +0100
+Subject: [PATCH] platform: x5: support the mainline "vivante,gc" binding
+
+The driver only matches the vendor "verisilicon,galcore" compatible, and
+relies on the order of the clocks, on the name of the register region and
+on the name of the reset of the vendor device tree.
+
+Match the mainline "vivante,gc" compatible too, get the clocks by the
+names that its binding defines, the reset by index, and the registers from
+the only region when it has no name. The vendor binding still works.
+
+While at it, rework how these resources are handled:
+
+- get them from the getPower() callback, and release them from putPower(),
+  that the driver calls when probe fails and on removal. They were released
+  when the module is unloaded, after the device is gone;
+- let the platform bus attach and detach the power domain, as it already
+  does;
+- return the errors to the driver core, as they were ignored. Among the
+  others, this makes probe deferral work.
+
+Upstream: N/A [out-of-tree vendor driver, not submitted to the vendor]
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ hal/os/linux/kernel/gc_hal_kernel_driver.c    |  18 +-
+ .../platform/x5/gc_hal_kernel_platform_x5.c   | 159 ++++++++++++------
+ 2 files changed, 123 insertions(+), 54 deletions(-)
+
+diff --git a/hal/os/linux/kernel/gc_hal_kernel_driver.c b/hal/os/linux/kernel/gc_hal_kernel_driver.c
+index db28c2a..d03dc77 100644
+--- a/hal/os/linux/kernel/gc_hal_kernel_driver.c
++++ b/hal/os/linux/kernel/gc_hal_kernel_driver.c
+@@ -1147,9 +1147,11 @@ static int __devinit viv_dev_probe(struct platform_device *pdev)
+ 	}
+ 
+ 	if (platform->ops->getPower) {
+-		if (gcmIS_ERROR(platform->ops->getPower(platform))) {
++		gceSTATUS status = platform->ops->getPower(platform);
++
++		if (gcmIS_ERROR(status)) {
+ 			gcmkFOOTER_NO();
+-			return ret;
++			return status;
+ 		}
+ 		getPowerFlag = gcvTRUE;
+ 	}
+@@ -1197,9 +1199,17 @@ static int __devinit viv_dev_probe(struct platform_device *pdev)
+ 	}
+ #endif
+ 
+-	if (platform->ops->adjustParam)
++	if (platform->ops->adjustParam) {
+ 		/* Override default module param. */
+-		platform->ops->adjustParam(platform, &platform->params);
++		gceSTATUS status = platform->ops->adjustParam(platform, &platform->params);
++
++		if (gcmIS_ERROR(status)) {
++			if (getPowerFlag)
++				platform->ops->putPower(platform);
++			gcmkFOOTER_NO();
++			return status;
++		}
++	}
+ 
+ #if gcdCAPTURE_ONLY_MODE
+ 	platform->params.contiguousBases[0] = contiguousBaseCap;
+diff --git a/hal/os/linux/kernel/platform/x5/gc_hal_kernel_platform_x5.c b/hal/os/linux/kernel/platform/x5/gc_hal_kernel_platform_x5.c
+index 48d77af..c0d1e09 100644
+--- a/hal/os/linux/kernel/platform/x5/gc_hal_kernel_platform_x5.c
++++ b/hal/os/linux/kernel/platform/x5/gc_hal_kernel_platform_x5.c
+@@ -74,6 +74,10 @@ static gceSTATUS _set_power(IN gcsPLATFORM *platform, IN gctUINT32 DevIndex, IN
+ 		     IN gctBOOL Enable);
+ 
+ static gceSTATUS _set_clock(gcsPLATFORM *platform, gctUINT32 DevIndex, gceCORE GPU, gctBOOL Enable);
++
++static gceSTATUS _get_power(gcsPLATFORM *platform);
++
++static gceSTATUS _put_power(gcsPLATFORM *platform);
+ #endif
+ 
+ #ifdef gcdENABLE_REGULATOR
+@@ -94,6 +98,8 @@ static struct _gcsPLATFORM_OPERATIONS default_ops = {
+ 	.dmaCopy = _dmaCopy,
+ #endif
+ #if gcdSUPPORT_DEVICE_TREE_SOURCE
++	.getPower = _get_power,
++	.putPower = _put_power,
+ 	.setPower = _set_power,
+ 	.setClock = _set_clock,
+ #endif
+@@ -176,6 +182,7 @@ static gceSTATUS gpu_get_opp_table(gcsPLATFORM *platform)
+ static gceSTATUS gpu_put_opp_table(gcsPLATFORM *platform)
+ {
+ 	kfree(platform->gpd.opp_table);
++	platform->gpd.opp_table = NULL;
+ 
+ 	return 0;
+ }
+@@ -222,73 +229,117 @@ gceSTATUS _set_power(IN gcsPLATFORM *Platform, IN gctUINT32 DevIndex, IN gceCORE
+ 	return gcvSTATUS_OK;
+ }
+ 
+-static int gpu_remove_power_domains(struct _gcsPLATFORM *platform)
++static gceSTATUS _put_power(gcsPLATFORM *platform)
+ {
+ 	struct gpu_power_domain *gpd = &platform->gpd;
+-	int i = 0;
++	int i;
++
++	gpu_put_opp_table(platform);
++
++	if (gpd->power_dev) {
++		reset_control_assert(platform->rst);
++		platform->rst = NULL;
++
++		pm_runtime_disable(gpd->power_dev);
++		gpd->power_dev = NULL;
++	}
+ 
+ 	for (i = gpd->clk_num - 1; i >= 0; i--) {
+-		if (gpd->core_clk[i]) {
+-			clk_put(gpd->core_clk[i]);
+-			gpd->core_clk[i] = NULL;
+-		}
++		clk_put(gpd->core_clk[i]);
++		gpd->core_clk[i] = NULL;
+ 	}
++	gpd->clk_num = 0;
+ 
+-	reset_control_assert(platform->rst);
++	return gcvSTATUS_OK;
++}
+ 
+-	if (gpd->power_dev) {
+-		pm_runtime_disable(gpd->power_dev);
+-		dev_pm_domain_detach(gpd->power_dev, true);
++/*
++ * Clock names of the mainline "vivante,gc" binding. The core clock must be the
++ * last one, because its rate is the one that devfreq reports.
++ */
++static const char * const gpu_clk_names[] = { "reg", "bus", "shader", "core" };
++
++static int gpu_get_clocks(gcsPLATFORM *platform)
++{
++	struct device *dev = &platform->device->dev;
++	struct device_node *root = dev->of_node;
++	struct gpu_power_domain *gpd = &platform->gpd;
++	bool named = of_property_match_string(root, "clock-names", "core") >= 0;
++	struct clk *clk;
++	int i;
++
++	gcmSTATIC_ASSERT(gcmCOUNTOF(gpu_clk_names) <= MAX_CLK_NUM,
++			 "gpu_clk_names does not fit in core_clk");
++
++	for (i = 0; i < MAX_CLK_NUM; i++) {
++		if (named) {
++			if (i == gcmCOUNTOF(gpu_clk_names))
++				break;
++			if (of_property_match_string(root, "clock-names", gpu_clk_names[i]) < 0)
++				continue;
++			clk = of_clk_get_by_name(root, gpu_clk_names[i]);
++		} else {
++			clk = of_clk_get(root, i);
++			if (clk == ERR_PTR(-ENOENT) && i > 0)
++				break;
++		}
++
++		if (IS_ERR(clk)) {
++			if (PTR_ERR(clk) != -EPROBE_DEFER)
++				dev_err(dev, "failed to get clock %d: %ld\n", i, PTR_ERR(clk));
++			return PTR_ERR(clk);
++		}
++
++		gpd->core_clk[gpd->clk_num++] = clk;
+ 	}
+ 
+ 	return 0;
+ }
+ 
+-static int gpu_add_power_domains(gcsPLATFORM *platform)
++/* The power domain itself is attached and detached by the platform bus. */
++static gceSTATUS _get_power(gcsPLATFORM *platform)
+ {
+-	struct platform_device *pdev = platform->device;
+-	struct device *dev = &pdev->dev;
+-	struct device_node *root = dev->of_node;
++	struct device *dev = &platform->device->dev;
+ 	struct gpu_power_domain *gpd = &platform->gpd;
+-	int    ret = 0, i = 0;
++	int i, ret;
+ 
+-	/* x5 only have one power domain*/
+ 	memset(gpd, 0, sizeof(struct gpu_power_domain));
+ 
+-	ret = dev_pm_domain_attach(dev, true);
++	ret = gpu_get_clocks(platform);
+ 	if (ret)
+ 		goto error;
+ 
+-	gpd->power_dev = dev;
++	platform->rst = devm_reset_control_get_optional_exclusive(dev, NULL);
++	if (IS_ERR(platform->rst)) {
++		ret = PTR_ERR(platform->rst);
++		platform->rst = NULL;
++		if (ret != -EPROBE_DEFER)
++			dev_err(dev, "failed to get reset control: %d\n", ret);
++		goto error;
++	}
+ 
+-	for (i = 0; i < MAX_CLK_NUM; i++) {
+-		gpd->core_clk[i] = of_clk_get(root, i);
+-		if (IS_ERR_OR_NULL(gpd->core_clk[i])) {
+-			ret = PTR_ERR(gpd->core_clk[i]);
+-			gpd->core_clk[i] = NULL;
++	/* The bus port of the GPU is reconnected by this, and needs its clocks. */
++	for (i = 0; i < gpd->clk_num; i++) {
++		ret = clk_prepare_enable(gpd->core_clk[i]);
++		if (ret)
+ 			break;
+-		}
+ 	}
+-	gpd->clk_num = i;
+-	if (gpd->clk_num == 0)
++	if (!ret)
++		ret = reset_control_deassert(platform->rst);
++	while (--i >= 0)
++		clk_disable_unprepare(gpd->core_clk[i]);
++	if (ret) {
++		dev_err(dev, "failed to deassert reset: %d\n", ret);
+ 		goto error;
+-
+-	pm_runtime_enable(&pdev->dev);
+-
+-	platform->rst = devm_reset_control_get(dev, "gc8000l_sw_rst");
+-
+-	if (IS_ERR(platform->rst)) {
+-		dev_err(dev, "failed to get reset control.\n");
+-		return -EINVAL;
+ 	}
+ 
+-	reset_control_deassert(platform->rst);
++	pm_runtime_enable(dev);
++	gpd->power_dev = dev;
+ 
+-	return 0;
++	return gcvSTATUS_OK;
+ 
+ error:
+-	if (gpd->power_dev)
+-		dev_pm_domain_detach(gpd->power_dev, true);
++	_put_power(platform);
+ 	return ret;
+ }
+ 
+@@ -382,12 +433,10 @@ static int gpu_parse_dt(struct platform_device *pdev, gcsMODULE_PARAMETERS *para
+ 			 "core_names array does not match core types");
+ 
+ 	/* parse the irqs config */
+-	irq = of_irq_get(root, 0);
+-	if (irq) {
+-		params->irqs[0] = irq;
+-	} else {
+-		return -EINVAL;
+-	}
++	irq = platform_get_irq(pdev, 0);
++	if (irq < 0)
++		return irq;
++	params->irqs[0] = irq;
+ 
+ 	/* parse the registers config */
+ 	for (i = 0; i < gcvCORE_COUNT; i++) {
+@@ -398,6 +447,15 @@ static int gpu_parse_dt(struct platform_device *pdev, gcsMODULE_PARAMETERS *para
+ 		}
+ 	}
+ 
++	/* The "vivante,gc" binding has a single region without a name. */
++	if (!platform_get_resource_byname(pdev, IORESOURCE_MEM, core_names[0])) {
++		res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
++		if (!res)
++			return -EINVAL;
++		params->registerBases[0] = res->start;
++		params->registerSizes[0] = resource_size(res);
++	}
++
+ 	/* parse the contiguous mem */
+ 	value = of_get_property(root, "contiguous-size", gcvNULL);
+ 	if (value && *value != 0) {
+@@ -485,6 +543,9 @@ static int gpu_parse_dt(struct platform_device *pdev, gcsMODULE_PARAMETERS *para
+ static const struct of_device_id gpu_dt_ids[] = {{
+ 							 .compatible = "verisilicon,galcore",
+ 						 },
++						 {
++							 .compatible = "vivante,gc",
++						 },
+ 
+ 						 {/* sentinel */}};
+ 
+@@ -497,7 +558,10 @@ static struct _gcsPLATFORM default_platform = {
+ 
+ gceSTATUS _AdjustParam(IN gcsPLATFORM *Platform, OUT gcsMODULE_PARAMETERS *Args)
+ {
+-	gpu_parse_dt(Platform->device, Args);
++	int ret = gpu_parse_dt(Platform->device, Args);
++
++	if (ret)
++		return ret;
+ 
+ 	gpu_get_opp_table(Platform);
+ 
+@@ -515,7 +579,6 @@ gceSTATUS _AdjustParam(IN gcsPLATFORM *Platform, OUT gcsMODULE_PARAMETERS *Args)
+ 		}
+ 	}
+ #endif
+-	gpu_add_power_domains(Platform);
+ 	return gcvSTATUS_OK;
+ }
+ 
+@@ -632,10 +695,6 @@ int gckPLATFORM_Init(struct platform_driver *pdrv, struct _gcsPLATFORM **platfor
+ 
+ int gckPLATFORM_Terminate(struct _gcsPLATFORM *platform)
+ {
+-	gpu_remove_power_domains(platform);
+-
+-	gpu_put_opp_table(platform);
+-
+ #ifdef gcdENABLE_REGULATOR
+ 	gc_regulator_deinit(platform);
+ #endif

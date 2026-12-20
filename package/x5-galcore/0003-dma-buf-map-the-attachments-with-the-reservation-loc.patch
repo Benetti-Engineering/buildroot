@@ -1,0 +1,66 @@
+From 85d938f5db2cd330a73013caaf3505e7f870266c Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 20 Dec 2026 15:46:23 +0100
+Subject: [PATCH] dma-buf: map the attachments with the reservation lock held
+
+Since Linux 6.2, dma_buf_map_attachment() and dma_buf_unmap_attachment()
+must be called with the reservation lock of the buffer held, which lockdep
+checks. The driver does not take it, so switch to the _unlocked
+variants, which do.
+
+Upstream: N/A [out-of-tree vendor driver, not submitted to the vendor]
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ .../default/gc_hal_kernel_allocator_dmabuf.c     | 16 +++++++++++++---
+ 1 file changed, 13 insertions(+), 3 deletions(-)
+
+diff --git a/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_dmabuf.c b/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_dmabuf.c
+index c400c36..4706808 100644
+--- a/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_dmabuf.c
++++ b/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_dmabuf.c
+@@ -77,6 +77,15 @@ MODULE_IMPORT_NS("DMA_BUF");
+ MODULE_IMPORT_NS(DMA_BUF);
+ #endif
+ 
++/*
++ * Since Linux 6.2 dma_buf_map_attachment() must be called with the
++ * reservation lock held, which the _unlocked variants take care of.
++ */
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 2, 0)
++#define dma_buf_map_attachment_unlocked	  dma_buf_map_attachment
++#define dma_buf_unmap_attachment_unlocked dma_buf_unmap_attachment
++#endif
++
+ /* Descriptor of a dma_buf imported. */
+ typedef struct _gcsDMABUF {
+ 	struct dma_buf *dmabuf;
+@@ -213,7 +222,7 @@ static gceSTATUS _DmabufAttach(gckALLOCATOR Allocator, gcsATTACH_DESC_PTR Desc,
+ 	if (!attachment)
+ 		gcmkONERROR(gcvSTATUS_NOT_SUPPORTED);
+ 
+-	sgt = dma_buf_map_attachment(attachment, DMA_BIDIRECTIONAL);
++	sgt = dma_buf_map_attachment_unlocked(attachment, DMA_BIDIRECTIONAL);
+ 
+ 	if (!sgt)
+ 		gcmkONERROR(gcvSTATUS_NOT_SUPPORTED);
+@@ -267,7 +276,7 @@ OnError:
+ 	}
+ 
+ 	if (sgt)
+-		dma_buf_unmap_attachment(attachment, sgt, DMA_BIDIRECTIONAL);
++		dma_buf_unmap_attachment_unlocked(attachment, sgt, DMA_BIDIRECTIONAL);
+ 
+ 	gcmkFOOTER();
+ 	return status;
+@@ -283,7 +292,8 @@ static void _DmabufFree(gckALLOCATOR Allocator, PLINUX_MDL Mdl)
+ 	list_del(&buf_desc->list);
+ 	mutex_unlock(&priv->lock);
+ 
+-	dma_buf_unmap_attachment(buf_desc->attachment, buf_desc->sgt, DMA_BIDIRECTIONAL);
++	dma_buf_unmap_attachment_unlocked(buf_desc->attachment, buf_desc->sgt,
++					  DMA_BIDIRECTIONAL);
+ 
+ 	dma_buf_detach(buf_desc->dmabuf, buf_desc->attachment);
+ 

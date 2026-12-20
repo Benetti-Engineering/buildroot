@@ -1390,6 +1390,7 @@ F:	package/util-linux/
 F:	package/vim/
 F:	package/wilc-driver/
 F:	package/wireshark/
+F:	package/x5-galcore/
 F:	package/zlib-ng/
 F:	support/testing/tests/package/test_swugenerator.py
 F:	support/testing/tests/package/test_swupdate.py

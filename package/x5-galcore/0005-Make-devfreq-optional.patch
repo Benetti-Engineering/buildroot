@@ -1,0 +1,138 @@
+From d4f52437698d590956a40c182fa4cae533ad8dbc Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 20 Dec 2026 15:46:23 +0100
+Subject: [PATCH] Make devfreq optional
+
+The mainline "vivante,gc" binding has no operating points, and the probe of
+the driver fails without them. Use devfreq only if the GPU node has
+an OPP table, and keep working at a fixed rate if it can not be set up or
+if the kernel does not support it.
+
+Also:
+
+- drop the include of a private devfreq header, that is not available to
+  external modules, and that is not used;
+- check and release the OPP in gc_df_target();
+- read the initial frequency from the clock, instead of using an
+  uninitialized variable;
+- do not use the error pointers returned on failure.
+
+Upstream: N/A [out-of-tree vendor driver, not submitted to the vendor]
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ hal/os/linux/kernel/gc_hal_kernel_device.c | 43 ++++++++++++++++------
+ 1 file changed, 31 insertions(+), 12 deletions(-)
+
+diff --git a/hal/os/linux/kernel/gc_hal_kernel_device.c b/hal/os/linux/kernel/gc_hal_kernel_device.c
+index 012da65..b08c13e 100644
+--- a/hal/os/linux/kernel/gc_hal_kernel_device.c
++++ b/hal/os/linux/kernel/gc_hal_kernel_device.c
+@@ -3087,8 +3087,7 @@ gceSTATUS gckGALDEVICE_Destroy(gckGALDEVICE gal_device)
+ 	return gcvSTATUS_OK;
+ }
+ 
+-#if gcdENABLE_DEVFREQ
+-#include <../drivers/devfreq/governor.h>
++#if gcdENABLE_DEVFREQ && defined(CONFIG_PM_DEVFREQ)
+ #include <linux/devfreq_cooling.h>
+ 
+ #define GC_MAX_FREQ    1000000000
+@@ -3101,7 +3100,11 @@ static int gc_df_target(struct device *dev, unsigned long *freq, u32 flags)
+ 	struct dev_pm_opp *opp;
+ 
+ 	opp = devfreq_recommended_opp(dev, freq, flags);
++	if (IS_ERR(opp))
++		return PTR_ERR(opp);
++
+ 	*freq = dev_pm_opp_get_freq(opp);
++	dev_pm_opp_put(opp);
+ 
+ 	if (cur_freq == *freq) {
+ 		return 0;
+@@ -3172,17 +3175,25 @@ static struct devfreq_dev_profile gc_df_profile = {
+ 
+ static gceSTATUS gc_df_init(gckGALDEVICE Device)
+ {
+-	gceSTATUS status	      = gcvSTATUS_OK;
+ 	gctINT32 err		      = 0;
+ 	struct device *galcore_device = Device->devices[0]->dev;
+ 	struct dev_pm_opp *opp;
+ 	unsigned long init_freq;
+ 
+-	/* initialize cur freq*/
++	df = NULL;
++
++	/* Without OPP table the clocks keep the rate set by the device tree. */
++	if (!of_find_property(galcore_device->of_node, "operating-points-v2", NULL))
++		return gcvSTATUS_OK;
++
+ 	err = devm_pm_opp_of_add_table(galcore_device);
+ 	if (err)
+ 		return err;
+ 
++	/* initialize cur freq*/
++	gc_df_get_cur_freq(galcore_device, &cur_freq);
++	init_freq = cur_freq;
++
+ 	opp = devfreq_recommended_opp(galcore_device, &init_freq, 0);
+ 	if (IS_ERR(opp))
+ 		return PTR_ERR(opp);
+@@ -3193,15 +3204,18 @@ static gceSTATUS gc_df_init(gckGALDEVICE Device)
+ 	df = devm_devfreq_add_device(galcore_device, &gc_df_profile, DEVFREQ_GOV_PERFORMANCE,
+ 				     NULL);
+ 	if (IS_ERR(df)) {
+-		gcmkPRINT("Error: init devfreq %lx, error %ld.\n", (unsigned long)galcore_device, (uintptr_t)df);
+-		status = gcvSTATUS_NOT_SUPPORTED;
++		gcmkPRINT("Error: init devfreq %lx, error %ld.\n", (unsigned long)galcore_device, PTR_ERR(df));
++		df = NULL;
++		return gcvSTATUS_NOT_SUPPORTED;
+ 	}
+ 
+ 	Device->cooling = of_devfreq_cooling_register(galcore_device->of_node, df);
+-	if (IS_ERR(Device->cooling))
++	if (IS_ERR(Device->cooling)) {
+ 		dev_info(galcore_device, "Failed to register cooling device\n");
++		Device->cooling = NULL;
++	}
+ 
+-	return status;
++	return gcvSTATUS_OK;
+ }
+ 
+ static gceSTATUS gc_df_exit(gckGALDEVICE Device)
+@@ -3214,7 +3228,10 @@ static gceSTATUS gc_df_exit(gckGALDEVICE Device)
+ 		Device->cooling = NULL;
+ 	}
+ 
+-	devm_devfreq_remove_device(galcore_device, df);
++	if (df) {
++		devm_devfreq_remove_device(galcore_device, df);
++		df = NULL;
++	}
+ 
+ 	return status;
+ }
+@@ -3288,8 +3305,10 @@ gceSTATUS gckGALDEVICE_Start(gckGALDEVICE Device)
+ 		}
+ 	}
+ 
+-#if gcdENABLE_DEVFREQ
+-	gcmkONERROR(gc_df_init(Device));
++#if gcdENABLE_DEVFREQ && defined(CONFIG_PM_DEVFREQ)
++	/* The GPU works at a fixed rate without it. */
++	if (gcmIS_ERROR(gc_df_init(Device)))
++		dev_warn(Device->devices[0]->dev, "devfreq is disabled\n");
+ #endif
+ 
+ OnError:
+@@ -3327,7 +3346,7 @@ gceSTATUS gckGALDEVICE_Stop(gckGALDEVICE Device)
+ 	gcmkHEADER_ARG("Device=%p", Device);
+ 
+ 	gcmkVERIFY_ARGUMENT(Device != NULL);
+-#if gcdENABLE_DEVFREQ
++#if gcdENABLE_DEVFREQ && defined(CONFIG_PM_DEVFREQ)
+ 	gcmkONERROR(gc_df_exit(Device));
+ #endif
+ 

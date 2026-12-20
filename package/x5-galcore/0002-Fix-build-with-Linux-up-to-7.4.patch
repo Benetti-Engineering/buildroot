@@ -1,0 +1,514 @@
+From 7600f5f2d3745a2bb56ed199fafcdfa5eba6b43d Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 20 Dec 2026 15:46:23 +0100
+Subject: [PATCH] Fix build with Linux up to 7.4
+
+The vendor only supports Linux 6.1. Follow the in-kernel API changes made
+since then, keeping the driver buildable with older kernels:
+
+- 6.3: vma->vm_flags is read-only, use vm_flags_set(); __GFP_ATOMIC is
+  gone;
+- 6.4: class_create() lost its first argument; MAX_ORDER became inclusive,
+  and was renamed to MAX_PAGE_ORDER in 6.8;
+- 6.5: pin_user_pages() lost its last argument; pte_offset_map_lock() can
+  not be used by modules any more. Use follow_pfnmap_start() or
+  follow_pte() to get the page frame number of VM_IO and VM_PFNMAP user
+  mappings, and get_user_pages_fast() for the other ones;
+- 6.6: the GEM PRIME helpers are the default of the DRM core, and they
+  were not exported for some releases;
+- 6.11: the remove callback of platform drivers returns void;
+- 6.12: no_llseek() is gone, and DRM requires FOP_UNSIGNED_OFFSET;
+- 6.13: MODULE_IMPORT_NS() takes a string;
+- 6.14: struct drm_driver lost its date;
+- 6.18: nth_page() is gone, as later in_irq() (6.19) and strncpy() (7.2);
+- virt_addr_valid() needs a pointer on arm64.
+
+Upstream: N/A [out-of-tree vendor driver, not submitted to the vendor]
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ .../default/gc_hal_kernel_allocator_dmabuf.c  |   4 +-
+ .../default/gc_hal_kernel_allocator_gfp.c     |   8 +-
+ .../gc_hal_kernel_allocator_reserved_mem.c    |   4 +-
+ .../gc_hal_kernel_allocator_user_memory.c     |   7 ++
+ hal/os/linux/kernel/gc_hal_kernel_driver.c    |  14 ++-
+ hal/os/linux/kernel/gc_hal_kernel_drm.c       |   9 +-
+ hal/os/linux/kernel/gc_hal_kernel_linux.h     |  29 +++++
+ hal/os/linux/kernel/gc_hal_kernel_os.c        | 104 +++++++++++++++---
+ hal/os/linux/kernel/gc_hal_kernel_sync.c      |   2 +-
+ 9 files changed, 155 insertions(+), 26 deletions(-)
+
+diff --git a/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_dmabuf.c b/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_dmabuf.c
+index 837f429..c400c36 100644
+--- a/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_dmabuf.c
++++ b/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_dmabuf.c
+@@ -71,7 +71,9 @@
+ 
+ #define _GC_OBJ_ZONE gcvZONE_OS
+ 
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 16, 0)
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
++MODULE_IMPORT_NS("DMA_BUF");
++#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 16, 0)
+ MODULE_IMPORT_NS(DMA_BUF);
+ #endif
+ 
+diff --git a/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_gfp.c b/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_gfp.c
+index 482f991..b4803ec 100644
+--- a/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_gfp.c
++++ b/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_gfp.c
+@@ -342,7 +342,7 @@ static gceSTATUS _NonContiguous1MPagesAlloc(struct gfp_mdl_priv *MdlPriv, gctSIZ
+ 		if (MdlPriv->Pages1M[i] == gcvNULL) {
+ 			int order = get_order(gcd1M_PAGE_SIZE);
+ 
+-			if (order >= MAX_ORDER)
++			if (order > gcdMAX_PAGE_ORDER)
+ 				gcmkONERROR(gcvSTATUS_OUT_OF_MEMORY);
+ 
+ 			MdlPriv->Pages1M[i] = alloc_pages(Gfp, order);
+@@ -376,7 +376,7 @@ static gceSTATUS _GFPAlloc(gckALLOCATOR Allocator, PLINUX_MDL Mdl, gctSIZE_T Num
+ 	gceSTATUS status;
+ 	gctSIZE_T i	   = 0;
+ 	gctBOOL contiguous = Flags & gcvALLOC_FLAG_CONTIGUOUS;
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 4, 0)
++#ifdef __GFP_ATOMIC
+ 	gfp_t normal_gfp = __GFP_HIGH | __GFP_ATOMIC | __GFP_NORETRY | gcdNOWARN;
+ #else
+ 	gfp_t normal_gfp = __GFP_HIGH | __GFP_NORETRY | gcdNOWARN;
+@@ -457,7 +457,7 @@ static gceSTATUS _GFPAlloc(gckALLOCATOR Allocator, PLINUX_MDL Mdl, gctSIZE_T Num
+ 		if (mdlPriv->contiguousPages == gcvNULL) {
+ 			int order = get_order(bytes);
+ 
+-			if (order >= MAX_ORDER) {
++			if (order > gcdMAX_PAGE_ORDER) {
+ 				status = gcvSTATUS_OUT_OF_MEMORY;
+ 				goto OnError;
+ 			}
+@@ -732,7 +732,7 @@ static gceSTATUS _GFPMmap(gckALLOCATOR Allocator, PLINUX_MDL Mdl, gctBOOL Cachea
+ 
+ 	gcmkHEADER_ARG("Allocator=%p Mdl=%p vma=%p", Allocator, Mdl, vma);
+ 
+-	vma->vm_flags |= gcdVM_FLAGS;
++	vm_flags_set(vma, gcdVM_FLAGS);
+ 
+ 	if (Cacheable == gcvFALSE) {
+ 		/* Make this mapping non-cached. */
+diff --git a/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_reserved_mem.c b/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_reserved_mem.c
+index 7beae54..8421916 100644
+--- a/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_reserved_mem.c
++++ b/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_reserved_mem.c
+@@ -154,7 +154,7 @@ static gceSTATUS reserved_mem_attach(gckALLOCATOR Allocator, gcsATTACH_DESC_PTR
+ 	res->start	    = Desc->reservedMem.start;
+ 	res->size	    = Desc->reservedMem.size;
+ 	res->offset_in_page = Desc->reservedMem.start & (PAGE_SIZE - 1);
+-	strncpy(res->name, Desc->reservedMem.name, sizeof(res->name) - 1);
++	strscpy(res->name, Desc->reservedMem.name, sizeof(res->name));
+ 	res->release = 0;
+ 	res->root    = Desc->reservedMem.root;
+ 
+@@ -221,7 +221,7 @@ static gceSTATUS reserved_mem_mmap(gckALLOCATOR Allocator, PLINUX_MDL Mdl, gctBO
+ 	pfn = (res->start >> PAGE_SHIFT) + skipPages;
+ 
+ 	/* Make this mapping non-cached. */
+-	vma->vm_flags |= gcdVM_FLAGS;
++	vm_flags_set(vma, gcdVM_FLAGS);
+ 
+ #if gcdENABLE_BUFFERABLE_VIDEO_MEMORY
+ 	vma->vm_page_prot = pgprot_writecombine(vma->vm_page_prot);
+diff --git a/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_user_memory.c b/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_user_memory.c
+index 44eecb8..c1a9046 100644
+--- a/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_user_memory.c
++++ b/hal/os/linux/kernel/allocator/default/gc_hal_kernel_allocator_user_memory.c
+@@ -237,7 +237,11 @@ static int import_page_map(gckOS Os, struct device *dev, struct um_desc *um, uns
+ #else
+ 			    (flags & VM_WRITE) ? 1 : 0, 0,
+ #endif
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 5, 0)
++				pages);
++#else
+ 				pages, NULL);
++#endif
+ 
+ 	up_read(&current_mm_mmap_sem);
+ 
+@@ -360,6 +364,9 @@ static int import_pfn_map(gckOS Os, struct device *dev, struct um_desc *um, unsi
+ 			up_read(&current_mm_mmap_sem);
+ 			goto err;
+ 		}
++#elif LINUX_VERSION_CODE >= KERNEL_VERSION(6, 5, 0)
++		if (_QueryUserPfn(addr, &pfns[i]))
++			goto err;
+ #else
+ 		/* protect pfns[i] */
+ 		spinlock_t *ptl;
+diff --git a/hal/os/linux/kernel/gc_hal_kernel_driver.c b/hal/os/linux/kernel/gc_hal_kernel_driver.c
+index 8bafa9f..db28c2a 100644
+--- a/hal/os/linux/kernel/gc_hal_kernel_driver.c
++++ b/hal/os/linux/kernel/gc_hal_kernel_driver.c
+@@ -69,7 +69,9 @@
+ 
+ MODULE_DESCRIPTION("Vivante Graphics Driver");
+ MODULE_LICENSE("Dual MIT/GPL");
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
++MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
++#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
+ MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
+ #endif
+ 
+@@ -968,7 +970,11 @@ gceSTATUS viv_device_node_create(uint32_t dev_index)
+ 			major = result;
+ 
+ 		/* Create the device class. */
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
++		gpu_class = class_create(CLASS_NAME);
++#else
+ 		gpu_class = class_create(THIS_MODULE, CLASS_NAME);
++#endif
+ 
+ 		if (IS_ERR(gpu_class)) {
+ 			gpu_class = gcvNULL;
+@@ -1251,7 +1257,9 @@ static int __devinit viv_dev_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 8, 0)
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 11, 0)
++static void viv_dev_remove(struct platform_device *pdev)
++#elif LINUX_VERSION_CODE >= KERNEL_VERSION(3, 8, 0)
+ static int viv_dev_remove(struct platform_device *pdev)
+ #else
+ static int __devexit viv_dev_remove(struct platform_device *pdev)
+@@ -1280,7 +1288,9 @@ static int __devexit viv_dev_remove(struct platform_device *pdev)
+ 	}
+ 
+ 	gcmkFOOTER_NO();
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 11, 0)
+ 	return 0;
++#endif
+ }
+ 
+ static void viv_dev_shutdown(struct platform_device *pdev)
+diff --git a/hal/os/linux/kernel/gc_hal_kernel_drm.c b/hal/os/linux/kernel/gc_hal_kernel_drm.c
+index 1b55570..fd4c5ce 100644
+--- a/hal/os/linux/kernel/gc_hal_kernel_drm.c
++++ b/hal/os/linux/kernel/gc_hal_kernel_drm.c
+@@ -788,7 +788,10 @@ static const struct file_operations viv_drm_fops = {
+ #endif
+ 	.poll	= drm_poll,
+ 	.read	= drm_read,
+-	.llseek = no_llseek,
++	.llseek = noop_llseek,
++#ifdef FOP_UNSIGNED_OFFSET
++	.fop_flags = FOP_UNSIGNED_OFFSET,
++#endif
+ };
+ 
+ static struct drm_driver viv_drm_driver = {
+@@ -806,8 +809,10 @@ static struct drm_driver viv_drm_driver = {
+ 	.gem_free_object = viv_gem_free_object,
+ #endif
+ #endif
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
+ 	.prime_handle_to_fd = drm_gem_prime_handle_to_fd,
+ 	.prime_fd_to_handle = drm_gem_prime_fd_to_handle,
++#endif
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 11, 0)
+ 	.gem_prime_export = viv_gem_prime_export,
+ #endif
+@@ -817,7 +822,9 @@ static struct drm_driver viv_drm_driver = {
+ 	.fops		  = &viv_drm_fops,
+ 	.name		  = "vivante",
+ 	.desc		  = "vivante DRM",
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 14, 0)
+ 	.date		  = "20170808",
++#endif
+ 	.major		  = 1,
+ 	.minor		  = 0,
+ };
+diff --git a/hal/os/linux/kernel/gc_hal_kernel_linux.h b/hal/os/linux/kernel/gc_hal_kernel_linux.h
+index 0adbbe7..14dd946 100644
+--- a/hal/os/linux/kernel/gc_hal_kernel_linux.h
++++ b/hal/os/linux/kernel/gc_hal_kernel_linux.h
+@@ -178,6 +178,31 @@
+ #define untagged_addr(addr) (addr)
+ #endif
+ 
++/* vma->vm_flags is read-only since Linux 6.3. */
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 3, 0)
++#define vm_flags_set(vma, flags) ((vma)->vm_flags |= (flags))
++#endif
++
++/*
++ * Highest order the page allocator can serve. MAX_ORDER used to be one more
++ * than that, became inclusive in Linux 6.4, and was renamed in Linux 6.8.
++ */
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 8, 0)
++#define gcdMAX_PAGE_ORDER MAX_PAGE_ORDER
++#elif LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
++#define gcdMAX_PAGE_ORDER MAX_ORDER
++#else
++#define gcdMAX_PAGE_ORDER (MAX_ORDER - 1)
++#endif
++
++#ifndef in_hardirq
++#define in_hardirq() in_irq()
++#endif
++
++#ifndef nth_page
++#define nth_page(page, n) pfn_to_page(page_to_pfn(page) + (n))
++#endif
++
+ #if (LINUX_VERSION_CODE > KERNEL_VERSION(4, 20, 17) && !defined(CONFIG_ARCH_NO_SG_CHAIN)) || \
+ 	(LINUX_VERSION_CODE >= KERNEL_VERSION(3, 6, 0) &&                                    \
+ 	 (defined(ARCH_HAS_SG_CHAIN) || defined(CONFIG_ARCH_HAS_SG_CHAIN)))
+@@ -324,6 +349,10 @@ gceSTATUS _ConvertLogical2Physical(gckOS Os, gctPOINTER Logical, gctUINT32 Proce
+ 
+ gctBOOL _QuerySignal(gckOS Os, gctSIGNAL Signal);
+ 
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 5, 0)
++int _QueryUserPfn(unsigned long addr, unsigned long *pfn);
++#endif
++
+ static inline gctINT _GetProcessID(void)
+ {
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 24)
+diff --git a/hal/os/linux/kernel/gc_hal_kernel_os.c b/hal/os/linux/kernel/gc_hal_kernel_os.c
+index 20a994a..d4b582f 100644
+--- a/hal/os/linux/kernel/gc_hal_kernel_os.c
++++ b/hal/os/linux/kernel/gc_hal_kernel_os.c
+@@ -275,7 +275,7 @@ static gceSTATUS _AllocateIntegerId(gcsINTEGER_DB_PTR Database, gctPOINTER Kerne
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 9, 0)
+ 	idr_preload(GFP_KERNEL | gcdNOWARN);
+ 
+-	if (in_irq())
++	if (in_hardirq())
+ 		spin_lock(&Database->lock);
+ 	else
+ 		spin_lock_irqsave(&Database->lock, flags);
+@@ -290,7 +290,7 @@ static gceSTATUS _AllocateIntegerId(gcsINTEGER_DB_PTR Database, gctPOINTER Kerne
+ 	if (result > 0)
+ 		Database->curr = *Id = result;
+ 
+-	if (in_irq())
++	if (in_hardirq())
+ 		spin_unlock(&Database->lock);
+ 	else
+ 		spin_unlock_irqrestore(&Database->lock, flags);
+@@ -304,7 +304,7 @@ again:
+ 	if (idr_pre_get(&Database->idr, GFP_KERNEL | gcdNOWARN) == 0)
+ 		return gcvSTATUS_OUT_OF_MEMORY;
+ 
+-	if (in_irq())
++	if (in_hardirq())
+ 		spin_lock(&Database->lock);
+ 	else
+ 		spin_lock_irqsave(&Database->lock, flags);
+@@ -317,7 +317,7 @@ again:
+ 	if (!result)
+ 		Database->curr = *Id;
+ 
+-	if (in_irq())
++	if (in_hardirq())
+ 		spin_unlock(&Database->lock);
+ 	else
+ 		spin_unlock_irqrestore(&Database->lock, flags);
+@@ -338,14 +338,14 @@ static gceSTATUS _QueryIntegerId(gcsINTEGER_DB_PTR Database, gctUINT32 Id,
+ 	gctPOINTER pointer;
+ 	unsigned long flags = 0;
+ 
+-	if (in_irq())
++	if (in_hardirq())
+ 		spin_lock(&Database->lock);
+ 	else
+ 		spin_lock_irqsave(&Database->lock, flags);
+ 
+ 	pointer = idr_find(&Database->idr, Id);
+ 
+-	if (in_irq())
++	if (in_hardirq())
+ 		spin_unlock(&Database->lock);
+ 	else
+ 		spin_unlock_irqrestore(&Database->lock, flags);
+@@ -365,14 +365,14 @@ static gceSTATUS _DestroyIntegerId(gcsINTEGER_DB_PTR Database, gctUINT32 Id)
+ {
+ 	unsigned long flags = 0;
+ 
+-	if (in_irq())
++	if (in_hardirq())
+ 		spin_lock(&Database->lock);
+ 	else
+ 		spin_lock_irqsave(&Database->lock, flags);
+ 
+ 	idr_remove(&Database->idr, Id);
+ 
+-	if (in_irq())
++	if (in_hardirq())
+ 		spin_unlock(&Database->lock);
+ 	else
+ 		spin_unlock_irqrestore(&Database->lock, flags);
+@@ -380,6 +380,70 @@ static gceSTATUS _DestroyIntegerId(gcsINTEGER_DB_PTR Database, gctUINT32 Id)
+ 	return gcvSTATUS_OK;
+ }
+ 
++#if !gcdUSING_PFN_FOLLOW && LINUX_VERSION_CODE >= KERNEL_VERSION(6, 5, 0)
++/*
++ * Modules can not use pte_offset_map_lock() since Linux 6.5: look up the page
++ * frame number behind a user address with the exported helpers instead.
++ */
++int _QueryUserPfn(unsigned long addr, unsigned long *pfn)
++{
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
++	struct follow_pfnmap_args args = { .address = addr };
++#else
++	spinlock_t *ptl;
++	pte_t *pte;
++#endif
++	struct vm_area_struct *vma;
++	int ret = -EFAULT;
++
++	down_read(&current_mm_mmap_sem);
++
++	vma = find_vma(current->mm, addr);
++	if (!vma || addr < vma->vm_start)
++		goto out;
++
++	if (!(vma->vm_flags & (VM_IO | VM_PFNMAP))) {
++		struct page *page;
++
++		up_read(&current_mm_mmap_sem);
++
++		ret = get_user_pages_fast(addr & PAGE_MASK, 1, 0, &page);
++		if (ret != 1)
++			return ret < 0 ? ret : -EFAULT;
++
++		*pfn = page_to_pfn(page);
++		put_page(page);
++		return 0;
++	}
++
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
++	args.vma = vma;
++	ret = follow_pfnmap_start(&args);
++	if (ret)
++		goto out;
++
++	*pfn = args.pfn;
++	follow_pfnmap_end(&args);
++#else
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 10, 0)
++	ret = follow_pte(vma, addr, &pte, &ptl);
++#else
++	ret = follow_pte(vma->vm_mm, addr, &pte, &ptl);
++#endif
++	if (ret)
++		goto out;
++
++	*pfn = pte_pfn(ptep_get(pte));
++	pte_unmap_unlock(pte, ptl);
++#endif
++
++out:
++	up_read(&current_mm_mmap_sem);
++
++	return ret;
++}
++#endif
++
+ static inline gceSTATUS _QueryProcessPageTable(gctPOINTER Logical, gctPHYS_ADDR_T *Address)
+ {
+ 	unsigned long logical = (unsigned long)Logical;
+@@ -389,7 +453,7 @@ static inline gceSTATUS _QueryProcessPageTable(gctPOINTER Logical, gctPHYS_ADDR_
+ 		/* vmalloc area. */
+ 		*Address = page_to_phys(vmalloc_to_page(Logical)) | offset;
+ 		return gcvSTATUS_OK;
+-	} else if (virt_addr_valid(logical)) {
++	} else if (virt_addr_valid(Logical)) {
+ 		/* Kernel logical address. */
+ 		*Address = virt_to_phys(Logical);
+ 		return gcvSTATUS_OK;
+@@ -414,6 +478,16 @@ static inline gceSTATUS _QueryProcessPageTable(gctPOINTER Logical, gctPHYS_ADDR_
+ 			return gcvSTATUS_OK;
+ 		}
+ 	}
++#elif LINUX_VERSION_CODE >= KERNEL_VERSION(6, 5, 0)
++	} else {
++		unsigned long pfn;
++
++		if (!current->mm || _QueryUserPfn(logical, &pfn))
++			return gcvSTATUS_NOT_FOUND;
++
++		*Address = ((gctPHYS_ADDR_T)pfn << PAGE_SHIFT) | offset;
++		return gcvSTATUS_OK;
++	}
+ #else
+ 	} else {
+ 		/* Try user VM area. */
+@@ -1627,7 +1701,7 @@ gceSTATUS gckOS_ReadRegisterEx(gckOS Os, gckKERNEL Kernel, gctUINT32 Address, gc
+ 	if (Address > device->registerSizes[Kernel->core] - 1)
+ 		return gcvSTATUS_INVALID_ARGUMENT;
+ 
+-	if (in_irq()) {
++	if (in_hardirq()) {
+ 		uint32_t data;
+ 
+ 		spin_lock(&Os->registerAccessLock);
+@@ -1706,7 +1780,7 @@ static gceSTATUS _WriteRegisterEx(gckOS Os, gckKERNEL Kernel, gctUINT32 Address,
+ 	if (Address > device->registerSizes[Kernel->core] - 1)
+ 		return gcvSTATUS_INVALID_ARGUMENT;
+ 
+-	if (in_irq()) {
++	if (in_hardirq()) {
+ 		spin_lock(&Os->registerAccessLock);
+ 
+ 		if (unlikely(Os->clockStates[device->id][Kernel->core] == gcvFALSE)) {
+@@ -5057,7 +5131,7 @@ gceSTATUS gckOS_DestroySignal(gckOS Os, gctSIGNAL Signal)
+ 	gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
+ 	gcmkVERIFY_ARGUMENT(Signal != gcvNULL);
+ 
+-	if (in_irq())
++	if (in_hardirq())
+ 		spin_lock(&Os->signalLock);
+ 	else
+ 		spin_lock_irqsave(&Os->signalLock, flags);
+@@ -5076,7 +5150,7 @@ gceSTATUS gckOS_DestroySignal(gckOS Os, gctSIGNAL Signal)
+ 		kfree(signal);
+ 	}
+ 
+-	if (in_irq())
++	if (in_hardirq())
+ 		spin_unlock(&Os->signalLock);
+ 	else
+ 		spin_unlock_irqrestore(&Os->signalLock, flags);
+@@ -5086,7 +5160,7 @@ gceSTATUS gckOS_DestroySignal(gckOS Os, gctSIGNAL Signal)
+ OnError:
+ 	if (acquired) {
+ 		/* Release the mutex. */
+-		if (in_irq())
++		if (in_hardirq())
+ 			spin_unlock(&Os->signalLock);
+ 		else
+ 			spin_unlock_irqrestore(&Os->signalLock, flags);
+@@ -5803,7 +5877,7 @@ gceSTATUS gckOS_GetProcessNameByPid(gctINT Pid, gctSIZE_T Length, gctUINT8_PTR S
+ 	task = FIND_TASK_BY_PID(Pid);
+ 	if (task)
+ 		/* Get name of process. */
+-		strncpy(String, task->comm, Length);
++		strscpy((char *)String, task->comm, Length);
+ 	else
+ 		status = gcvSTATUS_NOT_FOUND;
+ 
+diff --git a/hal/os/linux/kernel/gc_hal_kernel_sync.c b/hal/os/linux/kernel/gc_hal_kernel_sync.c
+index 0561810..463c680 100644
+--- a/hal/os/linux/kernel/gc_hal_kernel_sync.c
++++ b/hal/os/linux/kernel/gc_hal_kernel_sync.c
+@@ -222,7 +222,7 @@ struct viv_sync_timeline *viv_sync_timeline_create(const char *name, gckOS Os)
+ 	if (!timeline)
+ 		return NULL;
+ 
+-	strncpy(timeline->name, name, sizeof(timeline->name) - 1);
++	strscpy(timeline->name, name, sizeof(timeline->name));
+ 	timeline->context = dma_fence_context_alloc(1);
+ 	atomic64_set(&timeline->seqno, 0);
+ 	timeline->os = Os;

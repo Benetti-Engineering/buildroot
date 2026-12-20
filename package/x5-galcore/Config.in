@@ -1,0 +1,22 @@
+comment "x5-galcore needs a Linux kernel to be built"
+	depends on BR2_aarch64
+	depends on !BR2_LINUX_KERNEL
+
+config BR2_PACKAGE_X5_GALCORE
+	bool "x5-galcore"
+	depends on BR2_aarch64
+	depends on BR2_LINUX_KERNEL
+	help
+	  Vivante "galcore" kernel driver for the GC8000L GPU of the
+	  D-Robotics X5 (Sunrise 5) SoC, as used on the RDK X5 board.
+
+	  The GPU node of the device tree must use the mainline
+	  "vivante,gc" binding. The mainline etnaviv driver binds to
+	  the same node, so it gets disabled in the kernel
+	  configuration.
+
+	  The OpenGL ES, OpenCL and Vulkan libraries that use this
+	  driver are provided by the x5-gpu-blobs package. Both must
+	  come from the same Vivante release.
+
+	  https://github.com/D-Robotics/x5-kernel
