@@ -1330,6 +1330,7 @@ F:	board/freescale/imxrt1050evk/
 F:	board/mangopi/mq1rdw2/
 F:	board/olimex/a*
 F:	board/pine64/rockpro64
+F:	board/synaptics/coralboard-sl2619/
 F:	configs/amarula_vyasa_rk3288_defconfig
 F:	configs/asus_tinker_rk3288_defconfig
 F:	configs/bananapi_m2_berry_defconfig
@@ -1340,6 +1341,7 @@ F:	configs/imxrt1050-evk_defconfig
 F:	configs/mangopi_mq1rdw2_defconfig
 F:	configs/olimex_a*
 F:	configs/rockpro64_defconfig
+F:	configs/synaptics_coralboard_sl2619_defconfig
 F:	package/at/
 F:	package/bind/
 F:	package/binutils/
@@ -1380,6 +1382,7 @@ F:	package/rtl8821au/
 F:	package/rtl8821cu/
 F:	package/sunxi-mali-utgard/
 F:	package/sunxi-mali-utgard-driver/
+F:	package/synaptics-astra-tools/
 F:	package/sunxi-tools/
 F:	package/swugenerator/
 F:	package/swupdate/
