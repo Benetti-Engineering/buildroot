@@ -1,0 +1,86 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 22 Dec 2026 09:44:06 +0100
+Subject: [PATCH] library: fix build without the POSIX 2008 locale API
+
+procps_loadavg() and procps_uptime() use newlocale() and uselocale()
+to parse /proc with the C numeric locale. Some C libraries don't always
+provide that API, like uClibc-ng built without locale support, so the
+build fails:
+
+  library/sysinfo.c:96:5: error: unknown type name 'locale_t'; did you mean 'socklen_t'?
+
+Only switch locales when LC_GLOBAL_LOCALE is defined. Without that
+API, the C library has no locale support and parses numbers in the C
+locale anyway.
+
+Upstream: https://gitlab.com/procps-ng/procps/-/merge_requests/317
+Assisted-by: Claude Code
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ library/sysinfo.c | 6 ++++++
+ library/uptime.c  | 6 ++++++
+ 2 files changed, 12 insertions(+)
+
+diff --git a/library/sysinfo.c b/library/sysinfo.c
+index 35a9922..b9c0fa5 100644
+--- a/library/sysinfo.c
++++ b/library/sysinfo.c
+@@ -93,21 +93,27 @@ PROCPS_EXPORT int procps_loadavg(
+         double *restrict av15)
+ {
+     double avg_1=0, avg_5=0, avg_15=0;
++#ifdef LC_GLOBAL_LOCALE
+     locale_t tmplocale;
++#endif
+     int retval=0;
+     FILE *fp;
+ 
+     if ((fp = fopen(LOADAVG_FILE, "r")) == NULL)
+         return -errno;
+ 
++#ifdef LC_GLOBAL_LOCALE
+     tmplocale = newlocale(LC_NUMERIC_MASK, "C", (locale_t)0);
+     uselocale(tmplocale);
++#endif
+     if (fscanf(fp, "%lf %lf %lf", &avg_1, &avg_5, &avg_15) < 3)
+         retval = -ERANGE;
+ 
+     fclose(fp);
++#ifdef LC_GLOBAL_LOCALE
+     uselocale(LC_GLOBAL_LOCALE);
+     freelocale(tmplocale);
++#endif
+     SET_IF_DESIRED(av1,  avg_1);
+     SET_IF_DESIRED(av5,  avg_5);
+     SET_IF_DESIRED(av15, avg_15);
+diff --git a/library/uptime.c b/library/uptime.c
+index da94e78..0856456 100644
+--- a/library/uptime.c
++++ b/library/uptime.c
+@@ -127,19 +127,25 @@ PROCPS_EXPORT int procps_uptime(
+         double *restrict idle_secs)
+ {
+     double up=0, idle=0;
++#ifdef LC_GLOBAL_LOCALE
+     locale_t tmplocale;
++#endif
+     FILE *fp;
+     int rc;
+ 
+     if ((fp = fopen(UPTIME_FILE, "r")) == NULL)
+         return -errno;
+ 
++#ifdef LC_GLOBAL_LOCALE
+     tmplocale = newlocale(LC_NUMERIC_MASK, "C", (locale_t)0);
+     uselocale(tmplocale);
++#endif
+     rc = fscanf(fp, "%lf %lf", &up, &idle);
+     fclose(fp);
++#ifdef LC_GLOBAL_LOCALE
+     uselocale(LC_GLOBAL_LOCALE);
+     freelocale(tmplocale);
++#endif
+ 
+     if (uptime_secs)
+         *uptime_secs = up;
