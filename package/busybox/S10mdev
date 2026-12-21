@@ -14,7 +14,8 @@ start() {
 
 	# coldplug modules
 	find /sys/ -name modalias -print0 | \
-		xargs -0 sort -u | \
+		xargs -0 cat 2>/dev/null | \
+		sort -u | \
 		tr '\n' '\0' | \
 		xargs -0 modprobe -abq
 }
