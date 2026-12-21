@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 22 Dec 2026 00:40:05 +0100
+Subject: [PATCH] CMakeLists.txt: don't use -Werror
+
+Debug builds on Unix use -Werror, which turns any new warning from a
+newer compiler, or from a different optimization level, into a build
+failure. For example, building with optimization (see the previous
+patch) makes GCC report a false positive:
+
+  src/collections/string.c:208:5: error: 'strncpy' output truncated before terminating nul copying as many bytes from a string as its length [-Werror=stringop-truncation]
+
+Drop -Werror, so that warnings remain warnings.
+
+Upstream: N/A, Buildroot specific, upstream builds debug at -O0
+Assisted-by: Claude Code
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ CMakeLists.txt | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 81cffe8..3aa1ace 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -94,7 +94,7 @@ else()
+   if(CMAKE_SYSTEM_NAME MATCHES "PICO")
+     add_compile_options(-c -Wall -Wextra -Wno-unused -Wno-strict-prototypes -pipe -g)
+   elseif(UNIX)
+-    add_compile_options(-c -Wall -Wextra -Werror -Wshadow -Wunused -Wstrict-prototypes -pipe -g)
++    add_compile_options(-c -Wall -Wextra -Wshadow -Wunused -Wstrict-prototypes -pipe -g)
+     # C99 pedantic doesn't like struct anonymous in unix header
+     if (NOT CMAKE_C_STANDARD STREQUAL "99")
+       add_compile_options(-Wpedantic)
