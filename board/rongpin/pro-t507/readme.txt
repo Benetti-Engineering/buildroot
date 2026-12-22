@@ -42,10 +42,16 @@ runs the Mali-G31 with the Allwinner binary user-space library
 EGL can only render off-screen (pbuffer). The binary library needs a
 glibc toolchain with C++ support.
 
-Not supported yet: the AXP853T PMIC (U-Boot and Linux leave it at its
-power-on defaults, so CPU frequency scaling is off), HDMI and LVDS (no
-mainline support for the display outputs of this SoC), the AC107
-microphone codec, the touch panel.
+PMIC: several AXP853T outputs that the board needs are off at power-up.
+The U-Boot SPL switches them on, as Rongpin's SDK does: DCDC4 at 0.9V
+(VDD-GPU), BLDO1 at 1.8V (VCC-HDMI), BLDO4 at 1.8V (VCC-PE: 5V/3.3V
+enable, USB VBUS switches, USB hub reset, I2C2 of the RTC), CLDO2 at 1.8V
+(VCC-PG: Wi-Fi and Bluetooth) and CLDO3 at 3.3V (VCC-PI: gigabit
+Ethernet). The other outputs keep their power-up settings.
+
+Not supported yet: the AXP853T PMIC in Linux (so CPU and GPU frequency
+scaling are off), HDMI and LVDS (no mainline support for the display
+outputs of this SoC), the AC107 microphone codec, the touch panel.
 
 DRAM: the core board has LPDDR4. The U-Boot defconfig uses the settings
 of Rongpin's SDK (720 MHz) and DRAM PHY address map 1, the only LPDDR4

@@ -1,0 +1,275 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 21 Dec 2026 10:35:09 +0100
+Subject: [PATCH] power: axp: add AXP858 SPL support
+
+The AXP858, also sold as AXP853T, is used on T507 boards such as the
+Rongpin PRO-T507. It is reached on the R_I2C bus at address 0x36, like
+the AXP305 of other H616 boards, and its chip ID is 0x44 in register 3.
+
+Several of its outputs that a T507 board needs are off at power-up, so
+the SPL has to switch them on:
+- DCDC4, VDD-GPU: without it the GPU cannot be used;
+- BLDO1, VCC-HDMI in Allwinner's T507 reference design;
+- BLDO4, CLDO2 and CLDO3, which in that design supply the PE, PG and
+  PI GPIO banks (VCC-PE, VCC-PG, VCC-PI).
+
+Add the AXP858 to the generic SPL driver, with its DCDC1-DCDC5,
+BLDO1-BLDO5 and CLDO1-CLDO3 registers taken from the datasheet, and let
+the SPL program DCDC4 (0.9V by default), BLDO1, BLDO4, CLDO2 and CLDO3.
+The other regulators keep their power-up settings.
+
+Upstream: not yet submitted
+Assisted-by: Claude Opus 5.5
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ board/sunxi/board.c     |  9 +++++-
+ drivers/power/Kconfig   | 55 ++++++++++++++++++++++++++++++++++-
+ drivers/power/Makefile  |  1 +
+ drivers/power/axp_spl.c | 64 ++++++++++++++++++++++++++++++++++++-----
+ include/axp_pmic.h      |  2 ++
+ 5 files changed, 122 insertions(+), 9 deletions(-)
+
+diff --git a/board/sunxi/board.c b/board/sunxi/board.c
+index 3d1afec7..fa917103 100644
+--- a/board/sunxi/board.c
++++ b/board/sunxi/board.c
+@@ -586,7 +586,7 @@ void sunxi_board_init(void)
+ 	defined CONFIG_AXP221_POWER || defined CONFIG_AXP305_POWER || \
+ 	defined CONFIG_AXP809_POWER || defined CONFIG_AXP818_POWER || \
+ 	defined CONFIG_AXP313_POWER || defined CONFIG_AXP717_POWER || \
+-	defined CONFIG_AXP803_POWER
++	defined CONFIG_AXP803_POWER || defined CONFIG_AXP858_POWER
+ 	power_failed = axp_init();
+ 
+ 	if (IS_ENABLED(CONFIG_AXP_DISABLE_BOOT_ON_POWERON) && !power_failed) {
+@@ -648,6 +648,13 @@ void sunxi_board_init(void)
+ 	power_failed |= axp_set_fldo(3, CONFIG_AXP_FLDO3_VOLT);
+ #endif
+ 
++#ifdef CONFIG_AXP858_POWER
++	power_failed |= axp_set_bldo(1, CONFIG_AXP_BLDO1_VOLT);
++	power_failed |= axp_set_bldo(4, CONFIG_AXP_BLDO4_VOLT);
++	power_failed |= axp_set_cldo(2, CONFIG_AXP_CLDO2_VOLT);
++	power_failed |= axp_set_cldo(3, CONFIG_AXP_CLDO3_VOLT);
++#endif
++
+ #if defined CONFIG_AXP809_POWER || defined CONFIG_AXP818_POWER
+ 	power_failed |= axp_set_sw(IS_ENABLED(CONFIG_AXP_SW_ON));
+ #endif
+diff --git a/drivers/power/Kconfig b/drivers/power/Kconfig
+index 66c389d0..ad70a951 100644
+--- a/drivers/power/Kconfig
++++ b/drivers/power/Kconfig
+@@ -111,6 +111,15 @@ config AXP313_POWER
+ 	  Select this to enable support for the AXP313 PMIC found on some
+ 	  H616 boards.
+ 
++config AXP858_POWER
++	bool "axp858 pmic support"
++	depends on MACH_SUN50I_H616
++	select AXP_PMIC_BUS
++	select CMD_POWEROFF
++	help
++	  Select this to enable support for the AXP858 PMIC, also sold as
++	  AXP853T, found on some H616 and T507 boards.
++
+ config AXP717_POWER
+ 	bool "axp717 pmic support"
+ 	select AXP_PMIC_BUS
+@@ -163,6 +172,7 @@ config AXP_I2C_ADDRESS
+ 	depends on ARCH_SUNXI && !SUNXI_NO_PMIC
+ 	default 0x36 if AXP305_POWER
+ 	default 0x36 if AXP313_POWER
++	default 0x36 if AXP858_POWER
+ 	default 0x36 if AXP318W_POWER
+ 	default 0x30 if AXP152_POWER
+ 	default 0x34
+@@ -229,12 +239,13 @@ config AXP_DCDC3_VOLT
+ 
+ config AXP_DCDC4_VOLT
+ 	int "axp pmic dcdc4 voltage"
+-	depends on AXP152_POWER || AXP221_POWER || AXP809_POWER || AXP305_POWER
++	depends on AXP152_POWER || AXP221_POWER || AXP809_POWER || AXP305_POWER || AXP858_POWER
+ 	default 1250 if AXP152_POWER
+ 	default 1200 if MACH_SUN6I
+ 	default 0 if MACH_SUN8I
+ 	default 900 if MACH_SUN9I
+ 	default 1500 if AXP305_POWER
++	default 900 if AXP858_POWER
+ 	help
+ 	  Set the voltage (mV) to program the axp pmic dcdc4 at, set to 0 to
+ 	  disable dcdc4.
+@@ -244,6 +255,8 @@ config AXP_DCDC4_VOLT
+ 	  On A80 boards dcdc4 powers VDD-SYS, HDMI, USB OTG and should be 0.9V.
+ 	  On A83T boards dcdc4 is used for VDD-GPU.
+ 	  On H616 boards dcdcd is used for VCC-DRAM.
++	  On boards with an axp858 (axp853t) dcdc4 is usually VDD-GPU, which is
++	  off at power-up, and should be 0.9V.
+ 
+ config AXP_DCDC5_VOLT
+ 	int "axp pmic dcdc5 voltage"
+@@ -445,6 +458,46 @@ config AXP_FLDO3_VOLT
+ 	  Set the voltage (mV) to program the axp pmic fldo3 at, set to 0 to
+ 	  disable fldo3.
+ 
++config AXP_BLDO1_VOLT
++	int "axp pmic bldo1 voltage"
++	depends on AXP858_POWER
++	default 0
++	help
++	  Set the voltage (mV) to program the axp pmic bldo1 at, set to 0 to
++	  disable bldo1.
++	  On T507 boards following the Allwinner reference design, bldo1 is
++	  VCC-HDMI and should be 1.8V.
++
++config AXP_BLDO4_VOLT
++	int "axp pmic bldo4 voltage"
++	depends on AXP858_POWER
++	default 0
++	help
++	  Set the voltage (mV) to program the axp pmic bldo4 at, set to 0 to
++	  disable bldo4.
++	  On T507 boards following the Allwinner reference design, bldo4 is
++	  VCC-PE, the supply of the PE GPIO bank, and is usually 1.8V.
++
++config AXP_CLDO2_VOLT
++	int "axp pmic cldo2 voltage"
++	depends on AXP858_POWER
++	default 0
++	help
++	  Set the voltage (mV) to program the axp pmic cldo2 at, set to 0 to
++	  disable cldo2.
++	  On T507 boards following the Allwinner reference design, cldo2 is
++	  VCC-PG, the supply of the PG GPIO bank (SDIO Wi-Fi, UART1).
++
++config AXP_CLDO3_VOLT
++	int "axp pmic cldo3 voltage"
++	depends on AXP858_POWER
++	default 0
++	help
++	  Set the voltage (mV) to program the axp pmic cldo3 at, set to 0 to
++	  disable cldo3.
++	  On T507 boards following the Allwinner reference design, cldo3 is
++	  VCC-PI, the supply of the PI GPIO bank (RGMII Ethernet).
++
+ config AXP_SW_ON
+ 	bool "axp pmic sw on"
+ 	depends on AXP809_POWER || AXP818_POWER
+diff --git a/drivers/power/Makefile b/drivers/power/Makefile
+index 1a54898c..38e3e103 100644
+--- a/drivers/power/Makefile
++++ b/drivers/power/Makefile
+@@ -16,6 +16,7 @@ obj-$(CONFIG_AXP305_POWER)	+= axp_spl.o
+ obj-$(CONFIG_AXP313_POWER)	+= axp_spl.o
+ obj-$(CONFIG_AXP318W_POWER)	+= axp_spl.o
+ obj-$(CONFIG_AXP717_POWER)	+= axp_spl.o
++obj-$(CONFIG_AXP858_POWER)	+= axp_spl.o
+ obj-$(CONFIG_AXP809_POWER)	+= axp809.o
+ obj-$(CONFIG_AXP818_POWER)	+= axp818.o
+ obj-$(CONFIG_AXP803_POWER)	+= axp_spl.o
+diff --git a/drivers/power/axp_spl.c b/drivers/power/axp_spl.c
+index 0162ef5e..93501007 100644
+--- a/drivers/power/axp_spl.c
++++ b/drivers/power/axp_spl.c
+@@ -103,6 +103,36 @@ static const struct axp_reg_desc_spl axp_spl_dcdc_regulators[] = {
+ #define AXP_SHUTDOWN_REG	0x32
+ #define AXP_SHUTDOWN_MASK	BIT(7)
+ 
++#elif defined(CONFIG_AXP858_POWER)				/* AXP858 */
++
++static const struct axp_reg_desc_spl axp_spl_dcdc_regulators[] = {
++	{ 0x10, BIT(0), 0x13, 0x1f, 1500, 3400, 100, NA },
++	{ 0x10, BIT(1), 0x14, 0x7f,  500, 1540,  10, 70 },
++	{ 0x10, BIT(2), 0x15, 0x7f,  500, 1540,  10, 70 },
++	{ 0x10, BIT(3), 0x16, 0x7f,  500, 1540,  10, 70 },
++	{ 0x10, BIT(4), 0x17, 0x7f,  800, 1840,  10, 32 },
++};
++
++static const struct axp_reg_desc_spl axp_spl_bldo_regulators[] = {
++	{ 0x11, BIT(5), 0x24, 0x1f,  700, 3300, 100, NA },
++	{ 0x11, BIT(6), 0x25, 0x1f,  700, 3300, 100, NA },
++	{ 0x11, BIT(7), 0x26, 0x1f,  700, 3300, 100, NA },
++	{ 0x12, BIT(0), 0x27, 0x1f,  700, 3300, 100, NA },
++	{ 0x12, BIT(1), 0x28, 0x1f,  700, 3300, 100, NA },
++};
++
++static const struct axp_reg_desc_spl axp_spl_cldo_regulators[] = {
++	{ 0x12, BIT(2), 0x29, 0x1f,  700, 3300, 100, NA },
++	{ 0x12, BIT(3), 0x2a, 0x1f,  700, 3300, 100, NA },
++	{ 0x12, BIT(4), 0x2b, 0x1f,  700, 3300, 100, NA },
++};
++
++#define AXP_CHIP_VERSION	0x3
++#define AXP_CHIP_VERSION_MASK	0xcf
++#define AXP_CHIP_ID		0x44
++#define AXP_SHUTDOWN_REG	0x32
++#define AXP_SHUTDOWN_MASK	BIT(7)
++
+ #else
+ 
+ 	#error "Please define the regulator registers in axp_spl_regulators[]."
+@@ -127,16 +157,10 @@ static u8 axp_mvolt_to_cfg(int mvolt, const struct axp_reg_desc_spl *reg)
+ 	return reg->split + mvolt / (reg->step_mV * 2);
+ }
+ 
+-static int axp_set_dcdc(int dcdc_num, unsigned int mvolt)
++static int axp_set_reg(const struct axp_reg_desc_spl *reg, unsigned int mvolt)
+ {
+-	const struct axp_reg_desc_spl *reg;
+ 	int ret;
+ 
+-	if (dcdc_num < 1 || dcdc_num > ARRAY_SIZE(axp_spl_dcdc_regulators))
+-		return -EINVAL;
+-
+-	reg = &axp_spl_dcdc_regulators[dcdc_num - 1];
+-
+ 	if (mvolt == 0)
+ 		return pmic_bus_clrbits(reg->enable_reg, reg->enable_mask);
+ 
+@@ -147,6 +171,32 @@ static int axp_set_dcdc(int dcdc_num, unsigned int mvolt)
+ 	return pmic_bus_setbits(reg->enable_reg, reg->enable_mask);
+ }
+ 
++static int axp_set_dcdc(int dcdc_num, unsigned int mvolt)
++{
++	if (dcdc_num < 1 || dcdc_num > ARRAY_SIZE(axp_spl_dcdc_regulators))
++		return -EINVAL;
++
++	return axp_set_reg(&axp_spl_dcdc_regulators[dcdc_num - 1], mvolt);
++}
++
++#ifdef CONFIG_AXP858_POWER
++int axp_set_bldo(int bldo_num, unsigned int mvolt)
++{
++	if (bldo_num < 1 || bldo_num > ARRAY_SIZE(axp_spl_bldo_regulators))
++		return -EINVAL;
++
++	return axp_set_reg(&axp_spl_bldo_regulators[bldo_num - 1], mvolt);
++}
++
++int axp_set_cldo(int cldo_num, unsigned int mvolt)
++{
++	if (cldo_num < 1 || cldo_num > ARRAY_SIZE(axp_spl_cldo_regulators))
++		return -EINVAL;
++
++	return axp_set_reg(&axp_spl_cldo_regulators[cldo_num - 1], mvolt);
++}
++#endif
++
+ int axp_set_dcdc1(unsigned int mvolt)
+ {
+ 	return axp_set_dcdc(1, mvolt);
+diff --git a/include/axp_pmic.h b/include/axp_pmic.h
+index 2f547da7..f698e175 100644
+--- a/include/axp_pmic.h
++++ b/include/axp_pmic.h
+@@ -54,6 +54,8 @@ int axp_set_aldo4(unsigned int mvolt);
+ int axp_set_dldo(int dldo_num, unsigned int mvolt);
+ int axp_set_eldo(int eldo_num, unsigned int mvolt);
+ int axp_set_fldo(int fldo_num, unsigned int mvolt);
++int axp_set_bldo(int bldo_num, unsigned int mvolt);
++int axp_set_cldo(int cldo_num, unsigned int mvolt);
+ int axp_set_sw(bool on);
+ int axp_init(void);
+ int axp_get_sid(unsigned int *sid);

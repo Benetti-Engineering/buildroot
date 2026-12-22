@@ -1,4 +1,4 @@
-From 49c7c75075efc9ad5bbda89fced5f9b6a236df14 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Giulio Benetti <giulio.benetti@benettiengineering.com>
 Date: Wed, 16 Dec 2026 23:51:24 +0100
 Subject: [PATCH] sunxi: add Rongpin PRO-T507 board
@@ -12,24 +12,30 @@ section in Rongpin's SDK, which are also in the boot0 of its factory
 images. That boot0 always uses for LPDDR4 the DRAM PHY pin mapping that
 U-Boot calls address map 1.
 
-The AXP853T PMIC is not supported, so U-Boot leaves it at its power-on
-defaults.
+The board has an AXP853T PMIC on R_I2C. As Rongpin's SDK does, the SPL
+switches on the outputs that are off at power-up but that the board
+needs: DCDC4 at 0.9V (VDD-GPU), BLDO1 at 1.8V (VCC-HDMI), BLDO4 at
+1.8V (VCC-PE: the 5V/3.3V enable, USB VBUS switches, USB hub reset,
+I2C2), CLDO2 at 1.8V (VCC-PG: SDIO Wi-Fi and Bluetooth UART) and CLDO3
+at 3.3V (VCC-PI: RGMII). The other regulators keep their power-up
+settings.
 
 Upstream: not yet submitted
+Assisted-by: Claude Opus 5.5
 Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
 ---
- configs/rongpin_pro_t507_defconfig            | 19 ++++++
- .../sun50i-t507-rongpin-pro-t507.dts          | 314 ++++++++++++++++++++++++++++++++++++++++
- 2 files changed, 333 insertions(+)
+ configs/rongpin_pro_t507_defconfig            |  29 ++
+ .../sun50i-t507-rongpin-pro-t507.dts          | 314 ++++++++++++++++++
+ 2 files changed, 343 insertions(+)
  create mode 100644 configs/rongpin_pro_t507_defconfig
  create mode 100644 dts/upstream/src/arm64/allwinner/sun50i-t507-rongpin-pro-t507.dts
 
 diff --git a/configs/rongpin_pro_t507_defconfig b/configs/rongpin_pro_t507_defconfig
 new file mode 100644
-index 0000000..fe6013d
+index 00000000..423e7e14
 --- /dev/null
 +++ b/configs/rongpin_pro_t507_defconfig
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,29 @@
 +CONFIG_ARM=y
 +CONFIG_ARCH_SUNXI=y
 +CONFIG_DEFAULT_DEVICE_TREE="allwinner/sun50i-t507-rongpin-pro-t507"
@@ -47,11 +53,21 @@ index 0000000..fe6013d
 +CONFIG_MACH_SUN50I_H616=y
 +CONFIG_SUNXI_DRAM_H616_LPDDR4=y
 +CONFIG_MMC_SUNXI_SLOT_EXTRA=2
-+CONFIG_SUNXI_NO_PMIC=y
++CONFIG_R_I2C_ENABLE=y
 +# CONFIG_SYS_MALLOC_CLEAR_ON_INIT is not set
++CONFIG_SPL_I2C=y
++CONFIG_SPL_SYS_I2C_LEGACY=y
++CONFIG_SYS_I2C_MVTWSI=y
++CONFIG_SYS_I2C_SLAVE=0x7f
++CONFIG_SYS_I2C_SPEED=400000
++CONFIG_AXP858_POWER=y
++CONFIG_AXP_BLDO1_VOLT=1800
++CONFIG_AXP_BLDO4_VOLT=1800
++CONFIG_AXP_CLDO2_VOLT=1800
++CONFIG_AXP_CLDO3_VOLT=3300
 diff --git a/dts/upstream/src/arm64/allwinner/sun50i-t507-rongpin-pro-t507.dts b/dts/upstream/src/arm64/allwinner/sun50i-t507-rongpin-pro-t507.dts
 new file mode 100644
-index 0000000..7e8add2
+index 00000000..54fc5c33
 --- /dev/null
 +++ b/dts/upstream/src/arm64/allwinner/sun50i-t507-rongpin-pro-t507.dts
 @@ -0,0 +1,314 @@
@@ -369,6 +385,3 @@ index 0000000..7e8add2
 +	usb1_vbus-supply = <&reg_usb_hub_vbus>;
 +	status = "okay";
 +};
--- 
-2.47.3
-
