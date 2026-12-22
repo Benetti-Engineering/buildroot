@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-ARMBIAN_FIRMWARE_VERSION = 5d685ad233b4dfd03a4d025fa0061f6b0f850cb3
+ARMBIAN_FIRMWARE_VERSION = 23b70268dc07e13a7ed4a38c5bf4794443358dfd
 ARMBIAN_FIRMWARE_SITE = https://github.com/armbian/firmware
 ARMBIAN_FIRMWARE_SITE_METHOD = git
 
@@ -18,6 +18,7 @@ ifeq ($(BR2_PACKAGE_ARMBIAN_FIRMWARE_AP6256),y)
 ARMBIAN_FIRMWARE_FILES += \
 	brcm/BCM4345C5.hcd \
 	brcm/brcmfmac43456-sdio.bin \
+	brcm/brcmfmac43456-sdio.clm_blob \
 	brcm/brcmfmac43456-sdio.txt
 endif
 
