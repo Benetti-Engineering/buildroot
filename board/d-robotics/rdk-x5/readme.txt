@@ -9,12 +9,12 @@ The RDK X5 is a single board computer based on the D-Robotics X5
 This configuration builds mainline based U-Boot and Linux, and the
 Vivante kernel driver and libraries for the GPU:
 
- - U-Boot: serial console, GPIOs, microSD, I2C0, Ethernet, USB host
-   and USB mass storage gadget
+ - U-Boot: serial console, GPIOs, microSD, I2C0, Ethernet, USB host,
+   USB mass storage gadget and HDMI console
  - Linux: serial console, microSD, Ethernet, GPIOs, LED, power button,
-   GPU, I2C0, USB, CAN FD and audio
+   GPU, I2C0, USB, CAN FD, analog audio and HDMI video
 
-These drivers still need testing on hardware. HDMI, Wi-Fi, Bluetooth,
+These drivers still need testing on hardware. Wi-Fi, Bluetooth,
 cameras and the BPU (neural network accelerator) are not supported yet.
 
 I2C0 is configured for 3.3 V at 100 kHz. List the bus with "i2c bus"
@@ -39,13 +39,43 @@ Linux finds the second partition by its MBR PARTUUID (52444b35-02).
 If you change the disk signature in genimage.cfg, update extlinux.conf
 to match. Avoid attaching two copies of the image at boot.
 
-GPU
----
+HDMI and GPU
+------------
+
+Connect a 720p60 HDMI monitor before power-on. U-Boot mirrors the
+serial console to the display at that fixed mode. Linux reads EDID
+and sets up its own framebuffer console. The login prompt stays on
+serial. HDMI audio is not enabled.
 
 The GPU libraries (x5-gpu-blobs) are proprietary. They provide EGL (GBM
-platform only), OpenGL ES and GBM, and optionally OpenCL and Vulkan. As
-there is no display support yet, they can only be used for offscreen
-rendering and compute.
+platform only), OpenGL ES and GBM, and optionally OpenCL and Vulkan.
+
+The X5 BT.1120 driver handles scanout separately from galcore. It
+converts linear XRGB8888 updates to packed YUV on the CPU. High frame
+rates and tear-free presentation are not guaranteed.
+
+Check the connector and modes, then identify the X5 KMS device:
+
+  # modetest -M x5-bt1120 -c
+  # ls -l /sys/class/drm/card*/device/driver
+
+Try a modeset with the connector ID reported by modetest:
+
+  # modetest -M x5-bt1120 -s <id>:1280x720-60
+
+To test rendering independently of scanout, select the galcore render
+node (shown here as renderD128):
+
+  # kmscube -O -D /dev/dri/renderD128 -c 100
+
+Stop modetest before trying GLES with the X5 card number:
+
+  # kmscube -D /dev/dri/cardN
+
+This last test depends on Vivante GBM accepting the separate KMS
+device and providing a linear buffer. Verify the reported renderer
+and the image on the monitor. A successful modeset alone only tests
+the display driver.
 
 How to build
 ------------
