@@ -24,9 +24,9 @@ config BR2_PACKAGE_ARMBIAN_FIRMWARE_AP6255
 	  Firmware files for AP6255 WiFi/BT combo chip.
 
 config BR2_PACKAGE_ARMBIAN_FIRMWARE_AP6275S
-	bool "AP6275S WiFi"
+	bool "AP6275S WiFi/BT"
 	help
-	  WiFi firmware files for AP6275S WiFi/BT combo chip.
+	  Firmware files for AP6275S WiFi/BT combo chip.
 
 config BR2_PACKAGE_ARMBIAN_FIRMWARE_RTL8822CS
 	bool "Realtek 8822CS SDIO WiFi/BT"
