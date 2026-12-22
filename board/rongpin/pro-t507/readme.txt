@@ -31,19 +31,18 @@ Supported:
 - ADC inputs on J415 and the ADC key SW3
 - video decoding engine (cedrus, V4L2 stateless API)
 - USB: OTG port, the four ports of the GL850G hub, mini-PCIe modem slot
-- AP6212 Wi-Fi (SDIO) and Bluetooth (UART1)
+- AP6236 Wi-Fi (SDIO) and Bluetooth (UART1)
 - HYM8563 RTC (rtc0), IR receiver, user LED (heartbeat)
 - fan on PE10, switched on above 55 degrees C
 - line out to the speaker amplifier (internal audio codec)
 - Mali-G31 GPU
 - HDMI output (/dev/fb0)
 
-Wi-Fi and Bluetooth: the Wi-Fi firmware, its CLM blob and the AP6212
-NVRAM file come from linux-firmware. The rootfs overlay links the NVRAM
-file to brcmfmac43430-sdio.rongpin,pro-t507.txt, the board-specific
-name brcmfmac looks for. linux-firmware has no Bluetooth patch file for
-this chip: it comes from armbian-firmware (ap6212/bcm43438a1.hcd), linked
-to brcm/BCM43430A1.hcd, the name the hci_uart driver looks for.
+Wi-Fi and Bluetooth: the board has an AMPAK AP6236 module (BCM43436B0,
+which brcmfmac and btbcm call 43430b0). Its Wi-Fi firmware, NVRAM and
+Bluetooth patch file are AMPAK's AP6236 files from armbian-firmware.
+The Raspberry Pi firmware for the same chip doesn't fit this module:
+it receives but can't transmit.
 
 GPU: the Arm kbase kernel driver (mali-bifrost-driver, bifrost_kbase.ko)
 runs the Mali-G31 with the Allwinner binary user-space library
