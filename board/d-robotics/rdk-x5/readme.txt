@@ -9,12 +9,16 @@ The RDK X5 is a single board computer based on the D-Robotics X5
 This configuration builds mainline based U-Boot and Linux, and the
 Vivante kernel driver and libraries for the GPU:
 
- - U-Boot: serial console, GPIOs, microSD
+ - U-Boot: serial console, GPIOs, microSD, I2C0, Ethernet, USB host
+   and USB mass storage gadget
  - Linux: serial console, microSD, Ethernet, GPIOs, LED, power button,
-   GPU
+   GPU, I2C0, USB, CAN FD and audio
 
-USB, HDMI, Wi-Fi, Bluetooth, CAN, audio, cameras and the BPU (neural
-network accelerator) are not supported yet.
+These drivers still need testing on hardware. HDMI, Wi-Fi, Bluetooth,
+cameras and the BPU (neural network accelerator) are not supported yet.
+
+I2C0 is configured for 3.3 V at 100 kHz. List the bus with "i2c bus"
+in U-Boot or "i2cdetect -l" in Linux.
 
 Boot chain
 ----------
