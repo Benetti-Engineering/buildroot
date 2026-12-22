@@ -96,3 +96,15 @@ if needed. Enter the passphrase when prompted.
 Once wpa_state is COMPLETED, request an address with DHCP.
 
   # udhcpc -i wlan0
+
+Bluetooth
+---------
+The RTL8852BE uses USB for Bluetooth. With the module installed,
+check the controller and scan for nearby devices with bluetoothctl.
+
+  # bluetoothctl
+  [bluetooth]# list
+  [bluetooth]# power on
+  [bluetooth]# scan on
+  [bluetooth]# scan off
+  [bluetooth]# quit
