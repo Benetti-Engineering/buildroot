@@ -80,3 +80,19 @@ To test it on the HDMI output of the board:
 modetest, from the libdrm tests, shows the display pipeline:
 
   # modetest -M rockchip
+
+Wi-Fi
+-----
+The optional Realtek RTL8852BE M.2 module uses PCIe for Wi-Fi.
+Use 'iw dev' to check the interface name and replace wlan0 below
+if needed. Enter the passphrase when prompted.
+
+  # umask 077
+  # echo ctrl_interface=/var/run/wpa_supplicant > /run/wpa_supplicant.conf
+  # wpa_passphrase 'your-SSID' >> /run/wpa_supplicant.conf
+  # wpa_supplicant -B -i wlan0 -c /run/wpa_supplicant.conf
+  # wpa_cli -i wlan0 status
+
+Once wpa_state is COMPLETED, request an address with DHCP.
+
+  # udhcpc -i wlan0
