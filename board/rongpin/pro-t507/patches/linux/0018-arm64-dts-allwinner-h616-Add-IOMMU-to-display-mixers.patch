@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 21 Dec 2026 18:28:48 +0100
+Subject: [PATCH] arm64: dts: allwinner: h616: Add IOMMU to display mixers
+
+The display engine is master 0 of the H616 IOMMU, like on H6, but the
+mixer nodes don't reference it. When another master attaches to the
+IOMMU (e.g. the video engine), the driver turns off bypass for all
+masters. The mixers then read the framebuffer through the IOMMU with
+untranslated addresses, and the IOMMU reports a fault on every frame:
+
+  sun50i-iommu 30f0000.iommu: Page fault for 0x000000007dd00000 (master 0, dir rd)
+
+Add the IOMMU reference to both mixers, as sun50i-h6.dtsi does.
+
+Upstream: not yet submitted
+Assisted-by: Claude Opus 5.5
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi b/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
+index e6c75c4e9d26..531d63dea633 100644
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
+@@ -193,6 +193,7 @@ mixer0: mixer@280000 {
+ 					 <&display_clocks CLK_MIXER0>;
+ 				clock-names = "bus", "mod";
+ 				resets = <&display_clocks RST_MIXER0>;
++				iommus = <&iommu 0>;
+ 				allwinner,planes = <&planes>;
+ 
+ 				ports {
+@@ -218,6 +219,7 @@ mixer1: mixer@2a0000 {
+ 					 <&display_clocks CLK_MIXER1>;
+ 				clock-names = "bus", "mod";
+ 				resets = <&display_clocks RST_MIXER1>;
++				iommus = <&iommu 0>;
+ 				allwinner,planes = <&planes>;
+ 
+ 				ports {

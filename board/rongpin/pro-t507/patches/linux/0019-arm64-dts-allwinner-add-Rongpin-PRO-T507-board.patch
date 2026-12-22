@@ -1,4 +1,4 @@
-From a36003f355fd84367bc63c32d1a15697d389ca1a Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Giulio Benetti <giulio.benetti@benettiengineering.com>
 Date: Sat, 19 Dec 2026 17:54:51 +0100
 Subject: [PATCH] arm64: dts: allwinner: add Rongpin PRO-T507 board
@@ -12,19 +12,23 @@ the eMMC, the Mali-G31 GPU, the RTL8211F gigabit Ethernet PHY, the
 IP101GR 10/100 Ethernet PHY, the USB OTG port, the GL850G USB hub, the
 mini-PCIe modem slot, the AP6212 Wi-Fi and Bluetooth, the HYM8563 RTC,
 the IR receiver, the line out to the speaker amplifier, the ADC inputs
-and key, the user LED and the fan.
+and key, the user LED, the fan and the HDMI output.
 
-Not described yet: HDMI and LVDS, whose SoC blocks have no mainline
-support, the AC107 microphone codec and the touch panel. The AXP853T
-PMIC has no mainline driver, so the supplies are described as fixed
-always-on regulators.
+Not described yet: LVDS, the AC107 microphone codec and the touch
+panel. The AXP853T PMIC has no mainline driver, so the supplies are
+described as fixed always-on regulators; the bootloader switches on
+those that are off at power-up (VDD-GPU, VCC-HDMI and the PE, PG and PI
+GPIO bank supplies).
+
+The HDMI output needs the H616 display pipeline series, not merged yet.
 
 Upstream: not yet submitted
+Assisted-by: Claude Opus 5.5
 Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
 ---
  arch/arm64/boot/dts/allwinner/Makefile        |   1 +
- .../sun50i-t507-rongpin-pro-t507.dts          | 375 ++++++++++++++++++
- 2 files changed, 376 insertions(+)
+ .../sun50i-t507-rongpin-pro-t507.dts          | 453 ++++++++++++++++++
+ 2 files changed, 454 insertions(+)
  create mode 100644 arch/arm64/boot/dts/allwinner/sun50i-t507-rongpin-pro-t507.dts
 
 diff --git a/arch/arm64/boot/dts/allwinner/Makefile b/arch/arm64/boot/dts/allwinner/Makefile
@@ -41,10 +45,10 @@ index d1f768dd6461..845c899dbeae 100644
  dtb-$(CONFIG_ARCH_SUNXI) += sun55i-t527-avaota-a1.dtb
 diff --git a/arch/arm64/boot/dts/allwinner/sun50i-t507-rongpin-pro-t507.dts b/arch/arm64/boot/dts/allwinner/sun50i-t507-rongpin-pro-t507.dts
 new file mode 100644
-index 000000000000..9853c4f65b52
+index 000000000000..275e5432d7ee
 --- /dev/null
 +++ b/arch/arm64/boot/dts/allwinner/sun50i-t507-rongpin-pro-t507.dts
-@@ -0,0 +1,375 @@
+@@ -0,0 +1,453 @@
 +// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 +/*
 + * Rongpin PRO-T507 development board: a PRO-T507-C core board (T507,
@@ -53,9 +57,11 @@ index 000000000000..9853c4f65b52
 + * The Allwinner T507 is the industrial variant of the H616 die.
 + *
 + * The board's PMIC (AXP853T) has no mainline driver yet, so every supply
-+ * is described as a fixed, always-on regulator left at its power-on
-+ * default. Not described: HDMI and LVDS, whose SoC blocks have no
-+ * mainline support yet, the AC107 microphone codec, the touch panel and
++ * is described as a fixed, always-on regulator. The bootloader switches
++ * on the outputs that are off at power-up: DCDC4 (VDD-GPU), BLDO1
++ * (VCC-HDMI), BLDO4 (VCC-PE), CLDO2 (VCC-PG) and CLDO3 (VCC-PI).
++ *
++ * Not described: LVDS, the AC107 microphone codec, the touch panel and
 + * the CAN transceiver (not populated).
 + */
 +
@@ -89,6 +95,17 @@ index 000000000000..9853c4f65b52
 +		stdout-path = "serial0:115200n8";
 +	};
 +
++	connector {
++		compatible = "hdmi-connector";
++		type = "a";
++
++		port {
++			hdmi_con_in: endpoint {
++				remote-endpoint = <&hdmi_out_con>;
++			};
++		};
++	};
++
 +	fan: fan {
 +		compatible = "gpio-fan";
 +		gpios = <&pio 4 10 GPIO_ACTIVE_HIGH>;	/* PE10 */
@@ -105,6 +122,42 @@ index 000000000000..9853c4f65b52
 +			gpios = <&pio 4 17 GPIO_ACTIVE_HIGH>;	/* PE17 */
 +			linux,default-trigger = "heartbeat";
 +		};
++	};
++
++	reg_vcc_hdmi: regulator-vcc-hdmi {
++		/* PMIC BLDO1, switched on by the bootloader */
++		compatible = "regulator-fixed";
++		regulator-name = "vcc-hdmi";
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++		regulator-always-on;
++	};
++
++	reg_vcc_pe: regulator-vcc-pe {
++		/* PMIC BLDO4, switched on by the bootloader */
++		compatible = "regulator-fixed";
++		regulator-name = "vcc-pe";
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++		regulator-always-on;
++	};
++
++	reg_vcc_pg: regulator-vcc-pg {
++		/* PMIC CLDO2, switched on by the bootloader */
++		compatible = "regulator-fixed";
++		regulator-name = "vcc-pg";
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++		regulator-always-on;
++	};
++
++	reg_vcc_pi: regulator-vcc-pi {
++		/* PMIC CLDO3, switched on by the bootloader */
++		compatible = "regulator-fixed";
++		regulator-name = "vcc-pi";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		regulator-always-on;
 +	};
 +
 +	reg_vcc1v8: regulator-vcc1v8 {
@@ -203,13 +256,25 @@ index 000000000000..9853c4f65b52
 +};
 +
 +/* OTG port */
++&de {
++	status = "okay";
++};
++
 +&ehci0 {
 +	status = "okay";
 +};
 +
 +/* GL850G USB hub: two type-A ports and two headers */
 +&ehci1 {
++	#address-cells = <1>;
++	#size-cells = <0>;
 +	status = "okay";
++
++	hub@1 {
++		compatible = "usb5e3,608";
++		reg = <1>;
++		reset-gpios = <&pio 4 16 GPIO_ACTIVE_LOW>;	/* PE16 */
++	};
 +};
 +
 +/* mini-PCIe slot for a 3G/4G modem */
@@ -261,6 +326,17 @@ index 000000000000..9853c4f65b52
 +};
 +
 +/* RTC behind a level shifter, also on the I2C2 header */
++&hdmi {
++	hvcc-supply = <&reg_vcc_hdmi>;
++	status = "okay";
++};
++
++&hdmi_out {
++	hdmi_out_con: endpoint {
++		remote-endpoint = <&hdmi_con_in>;
++	};
++};
++
 +&i2c2 {
 +	pinctrl-names = "default";
 +	pinctrl-0 = <&i2c2_pe_pins>;
@@ -324,6 +400,7 @@ index 000000000000..9853c4f65b52
 +/* AP6212 Wi-Fi */
 +&mmc1 {
 +	vmmc-supply = <&reg_vcc3v3>;
++	vqmmc-supply = <&reg_vcc_pg>;
 +	mmc-pwrseq = <&wifi_pwrseq>;
 +	bus-width = <4>;
 +	non-removable;
@@ -360,6 +437,10 @@ index 000000000000..9853c4f65b52
 +};
 +
 +&pio {
++	vcc-pe-supply = <&reg_vcc_pe>;
++	vcc-pg-supply = <&reg_vcc_pg>;
++	vcc-pi-supply = <&reg_vcc_pi>;
++
 +	i2c2_pe_pins: i2c2-pe-pins {
 +		pins = "PE20", "PE21";
 +		function = "i2c2";
@@ -390,6 +471,7 @@ index 000000000000..9853c4f65b52
 +		clocks = <&rtc CLK_OSC32K_FANOUT>;
 +		clock-names = "lpo";
 +		vbat-supply = <&reg_vcc3v3>;
++		vddio-supply = <&reg_vcc_pg>;
 +		device-wakeup-gpios = <&pio 4 7 GPIO_ACTIVE_HIGH>;	/* PE7 */
 +		host-wakeup-gpios = <&pio 4 6 GPIO_ACTIVE_HIGH>;	/* PE6 */
 +		shutdown-gpios = <&pio 4 8 GPIO_ACTIVE_HIGH>;	/* PE8 */
