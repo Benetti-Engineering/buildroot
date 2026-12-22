@@ -13,6 +13,14 @@ ifeq ($(BR2_PACKAGE_ARMBIAN_FIRMWARE_AP6212),y)
 ARMBIAN_FIRMWARE_DIRS += ap6212
 endif
 
+# AP6236 WiFi/BT combo firmware
+ifeq ($(BR2_PACKAGE_ARMBIAN_FIRMWARE_AP6236),y)
+ARMBIAN_FIRMWARE_FILES += \
+	brcm/BCM43430B0.hcd \
+	brcm/brcmfmac43430b0-sdio.bin \
+	brcm/brcmfmac43430b0-sdio.txt
+endif
+
 # AP6256 WiFi/BT combo firmware
 ifeq ($(BR2_PACKAGE_ARMBIAN_FIRMWARE_AP6256),y)
 ARMBIAN_FIRMWARE_FILES += \
