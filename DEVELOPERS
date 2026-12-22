@@ -1344,6 +1344,7 @@ F:	configs/olimex_a*
 F:	configs/rockchip_px30_evb_defconfig
 F:	configs/rockpro64_defconfig
 F:	configs/rongpin_pro_t507_defconfig
+F:	package/armbian-firmware/
 F:	package/at/
 F:	package/bind/
 F:	package/binutils/
