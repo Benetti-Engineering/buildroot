@@ -25,8 +25,15 @@ three are only available as binaries, and are not built by Buildroot:
 the ones already programmed in the SPI NAND are used, and nothing is
 written there.
 
-The vendor U-Boot runs boot.scr from the microSD card, which starts the
-U-Boot built by Buildroot. This one boots Linux with extlinux.conf.
+The vendor U-Boot checks for an extlinux menu before running boot.scr.
+Keep the menu under /rdk-x5/extlinux/ so that the factory bootloader
+runs /boot.scr and starts the U-Boot built by Buildroot. Its control
+device tree limits the search to /rdk-x5/ to avoid running the same
+script again.
+
+Linux finds the second partition by its MBR PARTUUID (52444b35-02).
+If you change the disk signature in genimage.cfg, update extlinux.conf
+to match. Avoid attaching two copies of the image at boot.
 
 GPU
 ---
