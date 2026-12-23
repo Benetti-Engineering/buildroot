@@ -550,6 +550,7 @@ endmenu
 	source "package/lsuio/Config.in"
 	source "package/luksmeta/Config.in"
 	source "package/lvm2/Config.in"
+	source "package/mali-bifrost-driver/Config.in"
 	source "package/mali-driver/Config.in"
 	source "package/mali-midgard-driver/Config.in"
 	source "package/mali-t76x/Config.in"

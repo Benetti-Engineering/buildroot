@@ -1,0 +1,25 @@
+comment "mali-bifrost-driver needs a Linux kernel to be built"
+	depends on BR2_aarch64 || BR2_arm
+	depends on !BR2_LINUX_KERNEL
+
+config BR2_PACKAGE_MALI_BIFROST_DRIVER
+	bool "mali-bifrost-driver"
+	depends on BR2_aarch64 || BR2_arm
+	depends on BR2_LINUX_KERNEL
+	help
+	  This package builds and installs the Arm kbase Linux kernel
+	  driver for the Mali Bifrost GPUs (Mali-G31, G51, G52, G71,
+	  G72, G76), release g29p1, taken from the Rockchip kernel and
+	  modified to build against mainline kernels.
+
+	  It provides the 11.x (job manager) user/kernel interface,
+	  needed by recent proprietary Mali userspace libraries, for
+	  example the g24p0 libraries from rockchip-mali and the
+	  Mali-G31 libraries from sunxi-mali.
+
+	  The DRM_PANFROST driver of the kernel, which handles the
+	  same GPUs, is disabled.
+
+	  mali-bifrost-driver requires a Linux kernel >= 4.9.
+
+	  https://github.com/Benetti-Engineering/mali-bifrost-driver
