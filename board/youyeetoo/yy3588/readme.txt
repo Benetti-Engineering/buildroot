@@ -136,3 +136,26 @@ For HDMI playback, connect an audio-capable display to HDMI OUT,
 enable the display and turn down its volume before running the test.
 
   # speaker-test -D plughw:HDMI0,0 -c 2 -r 48000 -t wav -l 1
+
+HDMI input capture
+------------------
+Connect a video source to HDMI IN and select an unprotected signal,
+for example 1080p at 60 Hz. The receiver loads a default EDID at boot.
+
+  # v4l2-ctl --list-devices
+
+Use the /dev/videoN node listed under snps_hdmirx in place of
+/dev/video0 below. Wait for the receiver to detect the signal before
+applying the timings. Format index 0 selects the format reported by
+the receiver for the current input.
+
+  # dev=/dev/video0
+  # v4l2-ctl -d "$dev" --query-dv-timings
+  # v4l2-ctl -d "$dev" --set-dv-bt-timings=query
+  # v4l2-ctl -d "$dev" --set-fmt-video=pixelformat=0
+  # v4l2-ctl -d "$dev" --get-fmt-video
+
+Capture one raw video frame. Use the reported pixel format, dimensions
+and bytes per line to interpret the file.
+
+  # v4l2-ctl -d "$dev" --stream-mmap=4 --stream-count=1 --stream-to=/tmp/frame.raw
