@@ -62,48 +62,56 @@ Replace 0 with the card number for RDK X5 HDMI if necessary.
 The GPU libraries (x5-gpu-blobs) are proprietary. They provide EGL (GBM
 platform only), OpenGL ES and GBM, and optionally OpenCL and Vulkan.
 
-The X5 BT.1120 driver handles scanout separately from galcore. Linear
-YUYV buffers with an 8-byte aligned base and pitch equal to twice
-the active width are scanned directly from contiguous DMA memory.
-XRGB8888 (including the console and ordinary kmscube) still needs
-CPU conversion. Tiled buffers are not supported.
+RGB scanout and Vivante
+-----------------------
 
-Check the connector and modes, then identify the X5 KMS device:
+The DC8000 Nano reads linear XRGB8888, ARGB8888, XBGR8888, ABGR8888
+and RGB565 framebuffers. The BT.1120 transmitter converts the RGB
+stream to limited-range BT.601 YUV in hardware. Ordinary KMS clients
+can allocate dumb buffers or import contiguous DMA-BUFs. Use the
+returned pitch. RGB base and pitch must be 64-byte aligned. The
+display DMA range must fit below 4 GiB. Tiling is unsupported.
+
+Packed YUYV bypasses the DC and needs an 8-byte aligned base with
+pitch equal to twice the active width. Use the DTBs from this image.
+Older DTBs lack the DC resources and still use CPU conversion for RGB.
+
+Identify the BT.1120 card and galcore render node, then use the
+connector ID reported by modetest to check RGB scanout.
 
   # modetest -M x5-bt1120 -c
   # ls -l /sys/class/drm/card*/device/driver
+  # modetest -M x5-bt1120 -s <id>:1280x720-60@XR24
 
-Try a modeset with the connector ID reported by modetest:
+Exit modetest to release DRM master. Replace the device numbers in
+the following examples with those for your board.
 
-  # modetest -M x5-bt1120 -s <id>:1280x720-60
+  # kmscube -D /dev/dri/card0 -R /dev/dri/renderD128 -v 1280x720-60
 
-Exit modetest before taking DRM master with x5-scanout. Substitute
-the BT.1120 card and galcore render node for the examples below:
+The board patch adds -R for a separate render node. KMS allocates
+two linear XRGB8888 buffers. EGL imports each DMA-BUF as ARGB8888
+and GLES renders the cube into it. The display ignores alpha. After
+glFinish the legacy KMS page flip exchanges buffers at vblank.
+This path requires EGL DMA-BUF import and renderable linear textures.
+It uses no CPU copy, YUV shader or intermediate scanout allocation.
+Check the renderer, colour, motion and flip rate on the monitor.
+Profiling is needed to rule out internal Vivante driver copies.
 
+Compare the two scanout paths with the same shaded colour bars.
+
+  # x5-scanout /dev/dri/card0 /dev/dri/renderD128 --rgb
   # x5-scanout /dev/dri/card0 /dev/dri/renderD128
 
-Expect eight shaded bars for five seconds and then the prior display.
-The program exports a 1280x720 YUYV buffer from KMS, imports that
-DMA-BUF into EGL as 640x720 ARGB8888 and packs two pixels per GLES
-fragment. This is a shared allocation with no CPU pixel copy or
-readback. It requires the GPU driver to render to a linear imported
-texture. The test fails rather than falling back to an RGB copy.
-Check the renderer and the actual image. Internal driver resolves
-cannot be ruled out without profiling on hardware.
+Each test displays eight bars for five seconds and restores the
+previous mode. The RGB test renders a full 1280x720 frame. The
+second test imports a YUYV buffer as 640x720 ARGB8888 and packs two
+pixels per GLES fragment. Small rounding differences are expected.
 
-To test rendering independently of scanout, select the galcore render
-node (shown here as renderD128):
+To isolate rendering, or try standard GBM window surfaces if the
+Vivante library accepts the KMS card and supplies linear buffers, use
 
   # kmscube -O -D /dev/dri/renderD128 -c 100
-
-Stop modetest before trying GLES with the X5 card number:
-
-  # kmscube -D /dev/dri/cardN
-
-This last test depends on Vivante GBM accepting the separate KMS
-device and providing a linear buffer. Verify the reported renderer
-and the image on the monitor. A successful modeset alone only tests
-the display driver.
+  # kmscube -D /dev/dri/card0 -f XR24 -m 0 -v 1280x720-60
 
 How to build
 ------------
