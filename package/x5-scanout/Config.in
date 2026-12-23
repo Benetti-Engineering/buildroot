@@ -2,5 +2,5 @@ config BR2_PACKAGE_X5_SCANOUT
 	bool "x5-scanout"
 	depends on BR2_PACKAGE_X5_GPU_BLOBS
 	help
-	  Test direct YUYV presentation from the Vivante GPU on the X5
-	  BT.1120 controller. Requires a 720p HDMI sink.
+	  Test direct RGB and YUYV presentation from the Vivante GPU on
+	  the X5 BT.1120 controller. Requires a 720p HDMI sink.

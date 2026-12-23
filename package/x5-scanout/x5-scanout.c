@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,18 +53,20 @@ static void attach(GLuint program, GLenum type, const char *source)
 	glDeleteShader(shader);
 }
 
-/* ARGB8888 in little-endian memory is B G R A. Emit Y0 Cb Y1 Cr.
+/* In packed mode ARGB8888 in little-endian memory is B G R A. Emit Y0 Cb Y1 Cr.
  * One invocation produces two pixels, with no intermediate RGB image.
  */
-static void draw(void)
+static void draw(bool rgb)
 {
 	static const GLfloat vertices[] = { -1, -1, 3, -1, -1, 3 };
 	static const char fragment[] =
 		"precision highp float;\n"
+		"uniform bool rgb;\n"
 		"void main() {\n"
-		"  float i = floor(gl_FragCoord.x / 80.0);\n"
+		"  float i = floor(gl_FragCoord.x / (rgb ? 160.0 : 80.0));\n"
 		"  vec3 c = 1.0 - mod(floor(i / vec3(2.,4.,1.)), 2.0);\n"
 		"  c *= 1.0 - gl_FragCoord.y / 900.0;\n"
+		"  if (rgb) { gl_FragColor = vec4(c,1.); return; }\n"
 		"  float y = 16. + dot(c, vec3(65.481,128.553,24.966));\n"
 		"  float u = 128. + dot(c, vec3(-37.797,-74.203,112.));\n"
 		"  float v = 128. + dot(c, vec3(112.,-93.786,-18.214));\n"
@@ -81,7 +84,8 @@ static void draw(void)
 	if (!ok)
 		fail("Shader link failed");
 	glUseProgram(program);
-	glViewport(0, 0, WIDTH / 2, HEIGHT);
+	glUniform1i(glGetUniformLocation(program, "rgb"), rgb);
+	glViewport(0, 0, rgb ? WIDTH : WIDTH / 2, HEIGHT);
 	glDisable(GL_DITHER);
 	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, vertices);
 	glEnableVertexAttribArray(0);
@@ -93,7 +97,7 @@ static void draw(void)
 	glDeleteProgram(program);
 }
 
-static void render(int gpu, int dma, int pitch)
+static void render(int gpu, int dma, int pitch, bool rgb)
 {
 	static const EGLint config_attrs[] = {
 		EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
@@ -102,7 +106,7 @@ static void render(int gpu, int dma, int pitch)
 	static const EGLint ctx_attrs[] = { EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE };
 	static const EGLint surface_attrs[] = { EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE };
 	const EGLint image_attrs[] = {
-		EGL_WIDTH, WIDTH / 2, EGL_HEIGHT, HEIGHT,
+		EGL_WIDTH, rgb ? WIDTH : WIDTH / 2, EGL_HEIGHT, HEIGHT,
 		EGL_LINUX_DRM_FOURCC_EXT, DRM_FORMAT_ARGB8888,
 		EGL_DMA_BUF_PLANE0_FD_EXT, dma,
 		EGL_DMA_BUF_PLANE0_OFFSET_EXT, 0,
@@ -152,7 +156,7 @@ static void render(int gpu, int dma, int pitch)
 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
 	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
 		fail("Imported DMA-BUF is not renderable");
-	draw();
+	draw(rgb);
 	glDeleteFramebuffers(1, &fbo);
 	glDeleteTextures(1, &tex);
 	destroy_image(dpy, image);
@@ -178,9 +182,12 @@ int main(int argc, char **argv)
 	uint64_t size;
 	drmVersion *version;
 	int kms, gpu, dma, i, ret;
+	bool rgb = argc == 4 && !strcmp(argv[3], "--rgb");
+	unsigned int cpp = rgb ? 4 : 2;
+	uint32_t format = rgb ? DRM_FORMAT_XRGB8888 : DRM_FORMAT_YUYV;
 
-	if (argc != 3)
-		fail("Usage: x5-scanout /dev/dri/cardN /dev/dri/renderD128");
+	if (argc != 3 && !rgb)
+		fail("Usage: x5-scanout /dev/dri/cardN /dev/dri/renderD128 [--rgb]");
 	kms = open(argv[1], O_RDWR | O_CLOEXEC);
 	gpu = open(argv[2], O_RDWR | O_CLOEXEC);
 	if (kms < 0 || gpu < 0)
@@ -207,21 +214,22 @@ int main(int argc, char **argv)
 	}
 	if (!mode)
 		fail("No 720p mode at 74.25 MHz");
-	if (drmModeCreateDumbBuffer(kms, WIDTH, HEIGHT, 16, 0, handles, pitches, &size) ||
-	    pitches[0] != WIDTH * 2 || size < WIDTH * HEIGHT * 2)
-		fail("Cannot allocate tightly packed YUYV");
+	if (drmModeCreateDumbBuffer(kms, WIDTH, HEIGHT, cpp * 8, 0, handles, pitches, &size) ||
+	    pitches[0] != WIDTH * cpp || size < WIDTH * HEIGHT * cpp)
+		fail("Cannot allocate linear scanout buffer");
 	if (drmPrimeHandleToFD(kms, handles[0], DRM_CLOEXEC | DRM_RDWR, &dma))
 		fail("Cannot export KMS buffer");
-	render(gpu, dma, pitches[0]);
+	render(gpu, dma, pitches[0], rgb);
 	close(dma);
-	if (drmModeAddFB2(kms, WIDTH, HEIGHT, DRM_FORMAT_YUYV, handles,
+	if (drmModeAddFB2(kms, WIDTH, HEIGHT, format, handles,
 			  pitches, offsets, &fb, 0))
-		fail("Cannot register YUYV framebuffer");
+		fail("Cannot register scanout framebuffer");
 	signal(SIGINT, interrupted);
 	signal(SIGTERM, interrupted);
 	if (drmModeSetCrtc(kms, old->crtc_id, fb, 0, 0, &conn->connector_id, 1, mode))
 		fail("Cannot set mode (check DRM master ownership)");
-	puts("Displaying eight shaded colour bars for five seconds");
+	printf("Displaying eight shaded colour bars in %s for five seconds\n",
+	       rgb ? "XRGB8888" : "YUYV");
 	sleep(5);
 	if (old->mode_valid)
 		ret = drmModeSetCrtc(kms, old->crtc_id, old->buffer_id, old->x, old->y,
