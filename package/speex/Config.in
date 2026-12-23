@@ -8,7 +8,9 @@ config BR2_PACKAGE_SPEEX
 
 	  http://www.speex.org/
 
-if BR2_PACKAGE_SPEEX
+# Both ARM implementations use inner_prod() from ltp_arm4.h, which
+# runs out of registers without optimization.
+if BR2_PACKAGE_SPEEX && !BR2_OPTIMIZE_0
 
 config BR2_PACKAGE_SPEEX_ARM4
 	bool
