@@ -16,7 +16,11 @@ LIBKCAPI_CONF_ENV = \
 	ac_cv_path_DB2PS="" \
 	ac_cv_path_XMLTO=""
 LIBKCAPI_CONF_OPTS = --disable-werror
-LIBKCAPI_MAKE_OPTS = CPPFLAGS="$(TARGET_CPPFLAGS)"
+# AX_PROG_CC_FOR_BUILD reuses the target compiler's cached C standard
+# option, which the host compiler may not support (e.g. -std=gnu23).
+LIBKCAPI_MAKE_OPTS = \
+	CC_FOR_BUILD="$(HOSTCC)" \
+	CPPFLAGS="$(TARGET_CPPFLAGS)"
 
 ifeq ($(BR2_PACKAGE_LIBKCAPI_ASYM),y)
 LIBKCAPI_CONF_OPTS += --enable-lib-asym
