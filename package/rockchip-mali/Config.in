@@ -2,7 +2,8 @@ config BR2_PACKAGE_ROCKCHIP_MALI
 	bool "rockchip-mali"
 	depends on BR2_INSTALL_LIBSTDCPP
 	depends on BR2_TOOLCHAIN_USES_GLIBC
-	depends on BR2_ARM_EABIHF || BR2_aarch64
+	# The arm libraries need NEON, and some of them ARMv8
+	depends on (BR2_ARM_EABIHF && BR2_ARM_CPU_HAS_NEON) || BR2_aarch64
 	# lidbrm. This would normally need a Config.in comment, but
 	# these blobs are linked against glibc, so we are sure to have
 	# thread support, so don't bother.
@@ -12,12 +13,17 @@ config BR2_PACKAGE_ROCKCHIP_MALI
 	select BR2_PACKAGE_HAS_LIBGBM
 	select BR2_PACKAGE_LIBGBM_HAS_FEATURE_DMA_BUF
 	select BR2_PACKAGE_LIBDRM
-	select BR2_PACKAGE_MALI_DRIVER if BR2_LINUX_KERNEL
+	select BR2_PACKAGE_MESA3D_HEADERS
+	select BR2_PACKAGE_MESA3D_HEADERS_GLES3 if !BR2_PACKAGE_ROCKCHIP_MALI_UTGARD
 	help
 	  Install the binary user-space libraries for the ARM Mali GPU
-	  suitable for Rockchip platforms. This package requires a
-	  kernel with the ARM Mali GPU kernel driver enabled, as found
-	  in the 'mali-driver' package.
+	  suitable for Rockchip platforms.
+
+	  Each library needs a Mali kernel driver that provides the
+	  same user/kernel interface: see the help of each library
+	  version.
+
+	  https://github.com/JeffyCN/mirrors/tree/libmali
 
 if BR2_PACKAGE_ROCKCHIP_MALI
 
@@ -30,9 +36,394 @@ config BR2_PACKAGE_PROVIDES_LIBGLES
 config BR2_PACKAGE_PROVIDES_LIBGBM
 	default "rockchip-mali"
 
+choice
+	prompt "GPU"
+	default BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G31
+	help
+	  Select the Mali GPU of the Rockchip SoC.
+
+	  On arm, the Bifrost and Valhall libraries are built for an
+	  ARMv8 CPU running in AArch32 state.
+
+config BR2_PACKAGE_ROCKCHIP_MALI_UTGARD_400
+	bool "Mali-400 (RK3036, RK312x, PX3SE)"
+	depends on BR2_arm
+
+config BR2_PACKAGE_ROCKCHIP_MALI_UTGARD_450
+	bool "Mali-450 (RK3328, RK3528)"
+	help
+	  Utgard r7p0 library.
+
+	  It needs a Utgard kernel driver with API version 900, such
+	  as the one of the mali-utgard-driver package.
+
+config BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_T76X
+	bool "Mali-T760 (RK3288)"
+	depends on BR2_arm
+
+config BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_T86X
+	bool "Mali-T860 (RK3399)"
+
+config BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G31
+	bool "Mali-G31 (PX30, RK3326)"
+	depends on BR2_aarch64 || BR2_ARM_CPU_ARMV8A # ARMv8 code
+
+config BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52
+	bool "Mali-G52 (RK3562, RK356x, RK3576)"
+	depends on BR2_aarch64 || BR2_ARM_CPU_ARMV8A # ARMv8 code
+
+config BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G310
+	bool "Mali-G310 (RK3572)"
+	depends on BR2_aarch64 || BR2_ARM_CPU_ARMV8A # ARMv8 code
+	help
+	  Valhall g29p1 library, with Vulkan support.
+
+	  It needs a kbase kernel driver with the 1.x (CSF) user/kernel
+	  interface, such as the one of the mali-valhall-driver
+	  package, and its CSF firmware, which is not provided.
+
+config BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G610
+	bool "Mali-G610 (RK3588)"
+	depends on BR2_aarch64 || BR2_ARM_CPU_ARMV8A # ARMv8 code
+	help
+	  The CSF firmware of the libmali repository, from DDK
+	  g21p0-01eac0, is installed as /lib/firmware/mali_csffw.bin
+	  and, with mali-valhall-driver, under the name that driver
+	  loads. Rockchip requires a kbase driver of the same DDK
+	  release as the firmware.
+
+endchoice
+
+if BR2_PACKAGE_ROCKCHIP_MALI_UTGARD_400
+
+choice
+	prompt "Mali-400 revision"
+	default BR2_PACKAGE_ROCKCHIP_MALI_UTGARD_400_R1P1
+	help
+	  Select the revision of the Mali-400 GPU.
+
+	  The libraries need a Utgard kernel driver with API version
+	  900, such as the one of the mali-utgard-driver package.
+
+config BR2_PACKAGE_ROCKCHIP_MALI_UTGARD_400_R1P1
+	bool "r1p1 (RK3036, RK312x)"
+	help
+	  Utgard r7p0 library for the r1p1 GPU.
+
+config BR2_PACKAGE_ROCKCHIP_MALI_UTGARD_400_R3P0
+	bool "r3p0 (PX3SE)"
+	depends on BR2_PACKAGE_WAYLAND
+	select BR2_PACKAGE_OPENSSL
+	help
+	  Utgard r7p0 library for the r3p0 GPU, only available for
+	  Wayland.
+
+endchoice
+
+comment "Mali-400 r3p0 needs Wayland"
+	depends on !BR2_PACKAGE_WAYLAND
+
+endif
+
+if BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_T76X || \
+	BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_T86X
+
+choice
+	prompt "Midgard library version"
+	default BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_R18P0
+	help
+	  Both versions of the Midgard libraries need the
+	  mali-midgard-driver kernel driver: their 10.x user/kernel
+	  interface has a different job layout from the one of the
+	  mali-driver package.
+
+config BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_R18P0
+	bool "r18p0"
+
+config BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_R14P0
+	bool "r14p0"
+	help
+	  From the last libmali revision that provides it.
+
+endchoice
+
+endif
+
+if BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_T76X
+
+choice
+	prompt "Mali-T760 revision"
+	default BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_T76X_R0P0
+	help
+	  Select the revision of the Mali-T760 GPU, as reported by
+	  the kernel driver.
+
+config BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_T76X_R0P0
+	bool "r0p0"
+
+config BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_T76X_R1P0
+	bool "r1p0 (RK3288W)"
+
+endchoice
+
+endif
+
+if BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G31
+
+choice
+	prompt "Mali-G31 library version"
+	default BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G31_RXP0
+
+config BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G31_RXP0
+	bool "rxp0 (r6p0)"
+	help
+	  Bifrost r6p0 library, from the last libmali revision that
+	  provides it.
+
+	  It needs a kbase kernel driver with the 10.x user/kernel
+	  interface, such as the one of the mali-driver package.
+
+config BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G31_G2P0
+	bool "g2p0"
+	help
+	  Bifrost g2p0 library, from the last libmali revision that
+	  provides it.
+
+	  It needs a kbase kernel driver with the 11.x (job manager)
+	  user/kernel interface, such as the one of the
+	  mali-bifrost-driver package.
+
+config BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G31_G24P0
+	bool "g24p0"
+	help
+	  Bifrost g24p0 library.
+
+	  It needs a kbase kernel driver with the 11.x (job manager)
+	  user/kernel interface, such as the one of the
+	  mali-bifrost-driver package.
+
+endchoice
+
+endif
+
+if BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52
+
+choice
+	prompt "Mali-G52 library version"
+	default BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52_G24P0
+	help
+	  The Mali-G52 libraries need a kbase kernel driver with the
+	  11.x (job manager) user/kernel interface, such as the one of
+	  the mali-bifrost-driver package.
+
+config BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52_G24P0
+	bool "g24p0"
+
+config BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52_G13P0
+	bool "g13p0"
+	depends on BR2_aarch64
+	help
+	  Only available as an offscreen library, without X11 or
+	  Wayland.
+
+config BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52_G2P0
+	bool "g2p0"
+	help
+	  From the last libmali revision that provides it.
+
+config BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52_R25P0
+	bool "r25p0"
+	depends on BR2_aarch64
+	depends on BR2_PACKAGE_WAYLAND || BR2_PACKAGE_XORG7
+	help
+	  From the last libmali revision that provides it. Only
+	  available for Wayland or X11.
+
+endchoice
+
+comment "Mali-G52 r25p0 needs Wayland or X11"
+	depends on BR2_aarch64
+	depends on !BR2_PACKAGE_WAYLAND && !BR2_PACKAGE_XORG7
+
+endif
+
+if BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G610
+
+choice
+	prompt "Mali-G610 library version"
+	default BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G610_G24P0
+	help
+	  The Mali-G610 libraries need a kbase kernel driver with the
+	  1.x (CSF) user/kernel interface, such as the one of the
+	  mali-valhall-driver package.
+
+config BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G610_G24P0
+	bool "g24p0"
+	help
+	  With Vulkan support.
+
+config BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G610_G6P0
+	bool "g6p0"
+	depends on BR2_aarch64
+	help
+	  From the last libmali revision that provides it.
+
+endchoice
+
+endif
+
+config BR2_PACKAGE_ROCKCHIP_MALI_UTGARD
+	bool
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_UTGARD_400
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_UTGARD_450
+	select BR2_PACKAGE_MALI_UTGARD_DRIVER if BR2_LINUX_KERNEL
+
+# Libraries for the kbase 10.x user/kernel interface of mali-driver
+config BR2_PACKAGE_ROCKCHIP_MALI_KBASE_10
+	bool
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G31_RXP0
+	select BR2_PACKAGE_MALI_DRIVER if BR2_LINUX_KERNEL
+
+# The Midgard libraries need the Rockchip variant of the kbase 10.6
+# interface (its job layout), which mali-driver does not provide
+config BR2_PACKAGE_ROCKCHIP_MALI_KBASE_MIDGARD_RK
+	bool
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_T76X
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_MIDGARD_T86X
+	select BR2_PACKAGE_MALI_MIDGARD_DRIVER if BR2_LINUX_KERNEL
+
+# Libraries for the kbase 11.x (job manager) user/kernel interface
+config BR2_PACKAGE_ROCKCHIP_MALI_KBASE_11
+	bool
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G31_G2P0
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G31_G24P0
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52
+	select BR2_PACKAGE_MALI_BIFROST_DRIVER if BR2_LINUX_KERNEL
+
+# Libraries for the kbase 1.x (CSF) user/kernel interface
+config BR2_PACKAGE_ROCKCHIP_MALI_KBASE_CSF
+	bool
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G310
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G610
+	select BR2_PACKAGE_MALI_VALHALL_DRIVER if BR2_LINUX_KERNEL
+
+# Libraries that provide gbm_device_get_format_modifier_plane_count()
+config BR2_PACKAGE_ROCKCHIP_MALI_GBM_PLANE_COUNT
+	bool
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_UTGARD_400_R1P1
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_UTGARD_450
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G31_G2P0
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G31_G24P0
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G310
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G610
+	select BR2_PACKAGE_LIBGBM_HAS_FEATURE_FORMAT_MODIFIER_PLANE_COUNT
+
+# Libraries that provide the GBM 21.3 API
+config BR2_PACKAGE_ROCKCHIP_MALI_GBM_21
+	bool
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G31_G24P0
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52_G24P0
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G310
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G610_G24P0
+	select BR2_PACKAGE_LIBGBM_HAS_FEATURE_FD_FOR_PLANE
+
+# Window systems provided by the selected library
+config BR2_PACKAGE_ROCKCHIP_MALI_HAS_X11
+	bool
+	default y if !BR2_PACKAGE_ROCKCHIP_MALI_UTGARD_400_R3P0 && \
+		!BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52_G13P0
+
+config BR2_PACKAGE_ROCKCHIP_MALI_HAS_DUMMY
+	bool
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52 && \
+		!BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52_R25P0
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G310
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G610
+
+# The X11 + Wayland and offscreen + Wayland libraries
+config BR2_PACKAGE_ROCKCHIP_MALI_HAS_MORE_PLATFORMS
+	bool
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52_G24P0
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G310
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G610_G24P0
+
+config BR2_PACKAGE_ROCKCHIP_MALI_OFFSCREEN
+	bool "offscreen library"
+	depends on BR2_PACKAGE_ROCKCHIP_MALI_HAS_DUMMY
+	depends on !BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52_G13P0
+	depends on !BR2_PACKAGE_WAYLAND || \
+		BR2_PACKAGE_ROCKCHIP_MALI_HAS_MORE_PLATFORMS
+	help
+	  Use the library whose default EGL display is offscreen
+	  instead of X11, for offscreen rendering. It also supports
+	  GBM, and Wayland if enabled.
+
+# The window system of the library follows the ones that are enabled:
+# Wayland, X11 (Xorg), or both if the library supports them together,
+# else GBM only, which all the libraries support.
+config BR2_PACKAGE_ROCKCHIP_MALI_DUMMY_WAYLAND
+	bool
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_HAS_MORE_PLATFORMS && \
+		BR2_PACKAGE_WAYLAND && BR2_PACKAGE_ROCKCHIP_MALI_OFFSCREEN
+
+config BR2_PACKAGE_ROCKCHIP_MALI_X11_WAYLAND
+	bool
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_HAS_MORE_PLATFORMS && \
+		BR2_PACKAGE_WAYLAND && BR2_PACKAGE_XORG7 && \
+		!BR2_PACKAGE_ROCKCHIP_MALI_OFFSCREEN
+	select BR2_PACKAGE_LIBXCB
+	select BR2_PACKAGE_XLIB_LIBX11
+
+config BR2_PACKAGE_ROCKCHIP_MALI_WAYLAND
+	bool
+	default y if BR2_PACKAGE_WAYLAND && \
+		!BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52_G13P0 && \
+		!BR2_PACKAGE_ROCKCHIP_MALI_DUMMY_WAYLAND && \
+		!BR2_PACKAGE_ROCKCHIP_MALI_X11_WAYLAND
+
+# The library of the Mali-G52 g13p0 is only offscreen
+config BR2_PACKAGE_ROCKCHIP_MALI_DUMMY
+	bool
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_OFFSCREEN && \
+		!BR2_PACKAGE_WAYLAND
+	default y if BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52_G13P0
+
+config BR2_PACKAGE_ROCKCHIP_MALI_X11
+	bool
+	default y if BR2_PACKAGE_XORG7 && !BR2_PACKAGE_WAYLAND && \
+		BR2_PACKAGE_ROCKCHIP_MALI_HAS_X11 && \
+		!BR2_PACKAGE_ROCKCHIP_MALI_OFFSCREEN
+	select BR2_PACKAGE_LIBXCB
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXAU if BR2_PACKAGE_ROCKCHIP_MALI_UTGARD
+	select BR2_PACKAGE_XLIB_LIBXDAMAGE if BR2_PACKAGE_ROCKCHIP_MALI_UTGARD
+	select BR2_PACKAGE_XLIB_LIBXDMCP if BR2_PACKAGE_ROCKCHIP_MALI_UTGARD
+	select BR2_PACKAGE_XLIB_LIBXEXT if BR2_PACKAGE_ROCKCHIP_MALI_UTGARD
+	select BR2_PACKAGE_XLIB_LIBXFIXES if BR2_PACKAGE_ROCKCHIP_MALI_UTGARD
+
+config BR2_PACKAGE_ROCKCHIP_MALI_NO_OPENCL
+	bool "library without OpenCL"
+	depends on (BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G31 && \
+		BR2_PACKAGE_ROCKCHIP_MALI_WAYLAND) || \
+		((BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52_G24P0 || \
+		  BR2_PACKAGE_ROCKCHIP_MALI_BIFROST_G52_G2P0) && \
+		 BR2_PACKAGE_ROCKCHIP_MALI_DUMMY)
+	help
+	  Use the variant of the library that does not include the
+	  OpenCL driver, which is about half the size.
+
+config BR2_PACKAGE_ROCKCHIP_MALI_VULKAN
+	bool "Vulkan ICD"
+	depends on BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G310 || \
+		BR2_PACKAGE_ROCKCHIP_MALI_VALHALL_G610_G24P0
+	help
+	  Install the Vulkan ICD manifest, so that the Vulkan loader
+	  (vulkan-loader package) can use the Mali Vulkan driver.
+
 endif
 
 comment "rockchip-mali needs a glibc toolchain w/ C++, threads"
-	depends on BR2_ARM_EABIHF || BR2_aarch64
+	depends on (BR2_ARM_EABIHF && BR2_ARM_CPU_HAS_NEON) || BR2_aarch64
 	depends on !BR2_INSTALL_LIBSTDCPP || \
 		!BR2_TOOLCHAIN_USES_GLIBC || !BR2_TOOLCHAIN_HAS_THREADS
