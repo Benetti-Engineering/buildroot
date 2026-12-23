@@ -1363,6 +1363,7 @@ F:	package/mali-bifrost-driver/
 F:	package/mali-driver/
 F:	package/mali-midgard-driver/
 F:	package/mali-utgard-driver/
+F:	package/mali-valhall-driver/
 F:	package/minicom/
 F:	package/mongoose/
 F:	package/mmc-utils/
