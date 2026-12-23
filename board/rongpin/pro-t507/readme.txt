@@ -61,7 +61,15 @@ Ethernet). The other outputs keep their power-up settings.
 Linux patches 0020 to 0023 add regulator support for the AXP853T at
 address 0x36 on R_I2C. Linux keeps the four I/O supplies above on and
 uses DCDC2 for the CPUs and DCDC4 for the GPU. Other rails retain their
-firmware settings. PMIC interrupts and power key support are not enabled.
+firmware settings.
+
+The AXP853T interrupt is active low on NMI input 0. The axp20x-pek
+input device reports KEY_POWER on press and release. Run evtest, select
+axp20x-pek and briefly press the power key. Expect KEY_POWER value 1
+followed by value 0. Check /proc/interrupts for the parent interrupt
+and the axp20x-pek-dbf and axp20x-pek-dbr counters. The shared IRQ
+driver uses the name axp15060. The image leaves short-press policy to
+userspace and preserves the PMIC long-press settings.
 
 The H616 CPU frequency driver selects the shared Cortex-A53 operating
 points from the SoC speed bin. The Mali devfreq driver starts at 600 MHz

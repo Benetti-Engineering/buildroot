@@ -4,15 +4,19 @@ Date: Wed, 23 Dec 2026 00:27:00 +0100
 Subject: [PATCH] mfd: axp20x: support AXP853T over I2C
 
 Verify the masked IC type used by the T507 SPL before exposing the
-regulator cell. Register 0x32 bit 7 implements the usual power-off
-command. Leave interrupt handling to a future extension.
+regulator and input cells. Register 0x32 bit 7 implements power-off.
+
+The AXP853T v1.1 interrupt enable and status registers at 0x40/41
+and 0x48/49 share the AXP15060 layout. POK timing at 0x36 matches
+the AXP221. Reuse the IRQ chip and power key resources, retaining
+the regulator-only fallback when the interrupt is absent.
 
 Upstream: not yet submitted
 ---
  drivers/mfd/axp20x-i2c.c   |  2 ++
- drivers/mfd/axp20x.c       | 17 +++++++++++++++++
+ drivers/mfd/axp20x.c       | 13 +++++++++++++
  include/linux/mfd/axp20x.h |  1 +
- 3 files changed, 20 insertions(+)
+ 3 files changed, 16 insertions(+)
 
 diff --git a/drivers/mfd/axp20x-i2c.c b/drivers/mfd/axp20x-i2c.c
 index 9ddc73b..0635ef9 100644
@@ -35,7 +39,7 @@ index 9ddc73b..0635ef9 100644
  	{ }
  };
 diff --git a/drivers/mfd/axp20x.c b/drivers/mfd/axp20x.c
-index 50df66d..b2966f0 100644
+index 50df66d..9a5bee5 100644
 --- a/drivers/mfd/axp20x.c
 +++ b/drivers/mfd/axp20x.c
 @@ -48,6 +48,7 @@ static const char * const axp20x_model_names[] = {
@@ -46,19 +50,15 @@ index 50df66d..b2966f0 100644
  	[AXP15060_ID] = "AXP15060",
  };
  
-@@ -1368,6 +1369,11 @@ int axp20x_match_device(struct axp20x_dev *axp20x)
+@@ -1368,6 +1369,7 @@ int axp20x_match_device(struct axp20x_dev *axp20x)
  		 */
  		axp20x->regmap_irq_chip = &axp803_regmap_irq_chip;
  		break;
 +	case AXP853T_ID:
-+		/* Only the regulator and power-off registers are used. */
-+		axp20x->irq = 0;
-+		axp20x->regmap_cfg = &axp15060_regmap_config;
-+		break;
  	case AXP15060_ID:
  		axp20x->nr_cells = ARRAY_SIZE(axp15060_cells);
  		axp20x->cells = axp15060_cells;
-@@ -1406,6 +1412,17 @@ int axp20x_device_probe(struct axp20x_dev *axp20x)
+@@ -1406,6 +1408,17 @@ int axp20x_device_probe(struct axp20x_dev *axp20x)
  {
  	int ret;
  
