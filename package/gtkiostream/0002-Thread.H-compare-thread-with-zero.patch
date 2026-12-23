@@ -1,0 +1,27 @@
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Subject: [PATCH] Thread.H: compare the thread handle with zero
+
+In C++ musl defines NULL as nullptr. Casting it to int fails on
+64-bit targets when building the JACK backend.
+
+The pthread code already clears the thread handle by assigning zero.
+Use the same comparison as the GLib implementation.
+
+Upstream: https://github.com/flatmax/gtkiostream/pull/26
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+diff --git a/include/Thread.H b/include/Thread.H
+--- a/include/Thread.H
++++ b/include/Thread.H
+@@ -255,11 +255,7 @@
+     \return true if running, false if stopped.
+     */
+     bool running() {
+-#ifndef USE_GLIB_THREADS
+-        return thread!=(int)NULL;
+-#else
+         return thread!=0;
+-#endif
+     }
+ };
+ 
