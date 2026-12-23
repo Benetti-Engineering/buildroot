@@ -38,8 +38,10 @@ endif
 LUVI_LUAJIT_MAJVER = `$(PKG_CONFIG_HOST_BINARY) --variable=majver luajit`
 LUVI_LUAJIT_MINVER = `$(PKG_CONFIG_HOST_BINARY) --variable=minver luajit`
 
-# Bundled lua bindings have to be linked statically into the luvi executable
+# Link bundled Lua bindings statically into the luvi executable.
+# luvi_compat.c calls floor() when built without optimization.
 LUVI_CONF_OPTS = \
+	-DEXTRA_LIBS=m \
 	-DBUILD_SHARED_LIBS=OFF \
 	-DWithSharedLibluv=ON \
 	-DTARGET_ARCH=$(LUVI_TARGET_ARCH) \
