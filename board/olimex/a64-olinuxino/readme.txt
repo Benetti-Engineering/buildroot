@@ -22,6 +22,15 @@ How to build
 Note: you will need access to the internet to download the required
 sources.
 
+eMMC variants
+=============
+
+The A64-OLinuXino eMMC variants (-1Ge16GW, -2Ge16G-IND, -2Ge8G-IND)
+need the U-Boot configuration for the eMMC variant, which also selects
+the matching device tree from /boot:
+
+    BR2_TARGET_UBOOT_BOARD_DEFCONFIG="a64-olinuxino-emmc"
+
 How to write the SD card
 ========================
 

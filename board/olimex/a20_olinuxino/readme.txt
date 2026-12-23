@@ -48,11 +48,23 @@ After building, you should get a tree like this:
     +-- sdcard.img
     +-- sun7i-a20-olinuxino-lime.dtb (lime, mainline)
     +-- sun7i-a20-olinuxino-lime2.dtb (lime2, mainline)
+    +-- sun7i-a20-olinuxino-lime2-emmc.dtb (lime2 eMMC, mainline)
     +-- sun7i-a20-olinuxino-micro.dtb (micro, mainline)
+    +-- sun7i-a20-olinuxino-micro-emmc.dtb (micro eMMC, mainline)
     +-- u-boot.bin
     +-- u-boot-sunxi-with-spl.bin
     `-- zImage
 
+
+eMMC variants
+=============
+
+The A20-OLinuXino-LIME2 and A20-OLinuXino-MICRO eMMC variants (-e4G,
+-e16G) need the U-Boot configuration for the eMMC variant, which also
+selects the matching device tree from /boot:
+
+ - A20-OLinuXino-LIME2: BR2_TARGET_UBOOT_BOARD_DEFCONFIG="A20-OLinuXino-Lime2-eMMC"
+ - A20-OLinuXino-MICRO: BR2_TARGET_UBOOT_BOARD_DEFCONFIG="A20-OLinuXino_MICRO-eMMC"
 
 How to write the SD card
 ========================
