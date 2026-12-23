@@ -21,6 +21,14 @@ LIBMEMCACHED_CONF_OPTS += \
 	-DCMAKE_C_FLAGS="$(TARGET_CFLAGS) -std=c99" \
 	-DCMAKE_SKIP_RPATH=ON
 
+# FindBacktrace also accepts libbacktrace, which does not provide
+# the execinfo.h API used by libmemcached.
+ifeq ($(BR2_PACKAGE_LIBEXECINFO),y)
+LIBMEMCACHED_DEPENDENCIES += libexecinfo
+else ifneq ($(BR2_TOOLCHAIN_USES_GLIBC),y)
+LIBMEMCACHED_CONF_OPTS += -DCMAKE_DISABLE_FIND_PACKAGE_Backtrace=ON
+endif
+
 ifeq ($(BR2_PACKAGE_LIBEVENT),y)
 LIBMEMCACHED_DEPENDENCIES += libevent
 LIBMEMCACHED_CONF_OPTS += -DENABLE_MEMASLAP=ON
