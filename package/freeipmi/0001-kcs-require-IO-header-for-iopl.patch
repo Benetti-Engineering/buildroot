@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Wed, 23 Dec 2026 22:20:23 +0100
+Subject: [PATCH] KCS: require an I/O header before calling iopl
+
+On MicroBlaze with uClibc-ng the linker finds iopl, but neither
+sys/io.h nor asm/io.h is available to declare it. Use the existing
+error path when neither header is present.
+
+Upstream: sent to freeipmi-devel@gnu.org on 2026-12-23, Message-Id <20261223214903.1819421-1-giulio.benetti@benettiengineering.com>
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ libfreeipmi/driver/ipmi-kcs-driver.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/libfreeipmi/driver/ipmi-kcs-driver.c b/libfreeipmi/driver/ipmi-kcs-driver.c
+index a9d4b2e..1959c77 100644
+--- a/libfreeipmi/driver/ipmi-kcs-driver.c
++++ b/libfreeipmi/driver/ipmi-kcs-driver.c
+@@ -509,17 +509,17 @@ ipmi_kcs_ctx_io_init (ipmi_kcs_ctx_t ctx)
+     }
+ #endif /* !USE_IOPERM */
+ #else  /* !__FreeBSD__ */
+-#if HAVE_IOPL
++#if HAVE_IOPL && (defined(HAVE_SYS_IO_H) || defined(HAVE_ASM_IO_H))
+   if (iopl (3) < 0)
+     {
+       KCS_ERRNO_TO_KCS_ERRNUM (ctx, errno);
+       return (-1);
+     }
+-#else /* !HAVE_IOPL */
++#else
+   /* otherwise, we always return a system error */
+   KCS_SET_ERRNUM (ctx, IPMI_KCS_ERR_SYSTEM_ERROR);
+   return (-1);
+-#endif /* !HAVE_IOPL */
++#endif
+ #endif /* !__FreeBSD__ */
+ 
+   ctx->io_init = 1;
+-- 
+2.47.3
+
