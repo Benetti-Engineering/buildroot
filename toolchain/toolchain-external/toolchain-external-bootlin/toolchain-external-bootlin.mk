@@ -1314,4 +1314,27 @@ TOOLCHAIN_EXTERNAL_BOOTLIN_SOURCE = xtensa-lx60--uclibc--stable-$(TOOLCHAIN_EXTE
 TOOLCHAIN_EXTERNAL_BOOTLIN_SITE = https://toolchains.bootlin.com/downloads/releases/toolchains/xtensa-lx60/tarballs
 endif
 
+# The toolchain sysroot contains the (non-wide-char) ncurses and the
+# readline libraries, built as dependencies of the target gdb. They are
+# not part of the toolchain and conflict with the ncurses and readline
+# packages: with per-package directories, the toolchain directory is
+# rsynced after the ncurses one, so its curses.h replaces the wide-char
+# one installed by ncurses. Remove them from staging.
+define TOOLCHAIN_EXTERNAL_BOOTLIN_REMOVE_GDB_DEPENDENCIES
+	rm -rf $(STAGING_DIR)/usr/bin/ncurses6-config \
+		$(addprefix $(STAGING_DIR)/usr/include/, \
+			curses.h eti.h form.h menu.h ncurses.h ncurses_dll.h \
+			panel.h term.h termcap.h unctrl.h readline) \
+		$(patsubst %,$(STAGING_DIR)/usr/lib/lib%.so*, \
+			curses form history menu ncurses panel readline) \
+		$(patsubst %,$(STAGING_DIR)/usr/lib/pkgconfig/%.pc, \
+			form history menu ncurses panel readline) \
+		$(STAGING_DIR)/usr/lib/terminfo \
+		$(STAGING_DIR)/usr/share/doc/readline \
+		$(STAGING_DIR)/usr/share/tabset \
+		$(STAGING_DIR)/usr/share/terminfo
+endef
+TOOLCHAIN_EXTERNAL_BOOTLIN_POST_INSTALL_STAGING_HOOKS += \
+	TOOLCHAIN_EXTERNAL_BOOTLIN_REMOVE_GDB_DEPENDENCIES
+
 $(eval $(toolchain-external-package))
