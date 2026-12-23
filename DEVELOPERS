@@ -1394,6 +1394,7 @@ F:	package/wilc-driver/
 F:	package/wireshark/
 F:	package/x5-galcore/
 F:	package/x5-gpu-blobs/
+F:	package/x5-scanout/
 F:	package/zlib-ng/
 F:	support/testing/tests/package/test_swugenerator.py
 F:	support/testing/tests/package/test_swupdate.py
