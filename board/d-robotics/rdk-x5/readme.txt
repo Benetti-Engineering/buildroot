@@ -45,14 +45,28 @@ HDMI and GPU
 Connect a 720p60 HDMI monitor before power-on. U-Boot mirrors the
 serial console to the display at that fixed mode. Linux reads EDID
 and sets up its own framebuffer console. The login prompt stays on
-serial. HDMI audio is not enabled.
+serial. The default menu entry keeps the analog ES8326 audio path.
+
+The optional HDMI audio entry requires I2S0 MCLK, SCLK, WS and DO
+wired to the SiI9022 MCLK, SCK, WS and SD0 inputs. The public RDK X5
+connector drawing does not confirm this wiring. Check your board
+before using this option. It replaces the analog sound card for
+that boot. With a monitor advertising stereo LPCM, check the card
+number with aplay and test each channel at low volume:
+
+  # aplay -l
+  # speaker-test -D plughw:0,0 -c 2 -r 48000 -t sine -l 1
+
+Replace 0 with the card number for RDK X5 HDMI if necessary.
 
 The GPU libraries (x5-gpu-blobs) are proprietary. They provide EGL (GBM
 platform only), OpenGL ES and GBM, and optionally OpenCL and Vulkan.
 
-The X5 BT.1120 driver handles scanout separately from galcore. It
-converts linear XRGB8888 updates to packed YUV on the CPU. High frame
-rates and tear-free presentation are not guaranteed.
+The X5 BT.1120 driver handles scanout separately from galcore. Linear
+YUYV buffers with an 8-byte aligned base and pitch equal to twice
+the active width are scanned directly from contiguous DMA memory.
+XRGB8888 (including the console and ordinary kmscube) still needs
+CPU conversion. Tiled buffers are not supported.
 
 Check the connector and modes, then identify the X5 KMS device:
 
@@ -62,6 +76,20 @@ Check the connector and modes, then identify the X5 KMS device:
 Try a modeset with the connector ID reported by modetest:
 
   # modetest -M x5-bt1120 -s <id>:1280x720-60
+
+Exit modetest before taking DRM master with x5-scanout. Substitute
+the BT.1120 card and galcore render node for the examples below:
+
+  # x5-scanout /dev/dri/card0 /dev/dri/renderD128
+
+Expect eight shaded bars for five seconds and then the prior display.
+The program exports a 1280x720 YUYV buffer from KMS, imports that
+DMA-BUF into EGL as 640x720 ARGB8888 and packs two pixels per GLES
+fragment. This is a shared allocation with no CPU pixel copy or
+readback. It requires the GPU driver to render to a linear imported
+texture. The test fails rather than falling back to an RGB copy.
+Check the renderer and the actual image. Internal driver resolves
+cannot be ruled out without profiling on hardware.
 
 To test rendering independently of scanout, select the galcore render
 node (shown here as renderD128):
