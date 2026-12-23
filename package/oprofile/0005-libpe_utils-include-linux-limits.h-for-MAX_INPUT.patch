@@ -1,0 +1,21 @@
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Subject: [PATCH] libpe_utils: include linux/limits.h for MAX_INPUT
+
+The PowerPC64 event parser uses MAX_INPUT for its line buffer.
+Include the Linux header that defines it instead of relying on
+indirect includes, which do not provide it with musl.
+
+Upstream: sent to oprofile-list@lists.sf.net on 2026-12-23, Message-Id <20261223225736.971592-1-giulio.benetti@benettiengineering.com>
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+diff --git a/libpe_utils/op_pe_utils.cpp b/libpe_utils/op_pe_utils.cpp
+--- a/libpe_utils/op_pe_utils.cpp
++++ b/libpe_utils/op_pe_utils.cpp
+@@ -11,6 +11,7 @@
+  *
+  */
+ 
++#include <linux/limits.h>
+ #include <linux/perf_event.h>
+ #include <dirent.h>
+ #include <stdio.h>
