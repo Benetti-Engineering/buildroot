@@ -19,6 +19,8 @@ config BR2_PACKAGE_LIBNETCONF2_SSH_TLS
 	depends on BR2_USE_MMU # libssh
 	depends on !BR2_STATIC_LIBS # libssh
 	depends on BR2_TOOLCHAIN_HAS_THREADS # libssh
+	# LibreSSL does not provide the required OpenSSL 3 API.
+	select BR2_PACKAGE_OPENSSL_FORCE_LIBOPENSSL if !BR2_PACKAGE_MBEDTLS
 	select BR2_PACKAGE_OPENSSL if !BR2_PACKAGE_MBEDTLS
 	select BR2_PACKAGE_LIBCURL
 	select BR2_PACKAGE_LIBSSH
