@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Wed, 23 Dec 2026 22:10:15 +0100
+Subject: [PATCH] loop: include common.h before system headers
+
+The configuration header defines _GNU_SOURCE. If pthread.h is
+included first, the C library has already processed its feature
+test macros. On uClibc-ng this leaves off_t undefined when unistd.h
+declares copy_file_range().
+
+Upstream: https://github.com/tinyproxy/tinyproxy/pull/675
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ src/loop.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/loop.c b/src/loop.c
+index d696760..f77f0d8 100644
+--- a/src/loop.c
++++ b/src/loop.c
+@@ -1,3 +1,4 @@
++#include "common.h"
+ #include <pthread.h>
+ #include <time.h>
+ #include "loop.h"
+-- 
+2.47.3
+
