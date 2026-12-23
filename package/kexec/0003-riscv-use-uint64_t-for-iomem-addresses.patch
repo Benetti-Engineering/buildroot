@@ -1,0 +1,27 @@
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Subject: [PATCH] riscv: use uint64_t for iomem addresses
+
+parse_iomem_single() writes uint64_t values. On RV32, unsigned long
+is only 32 bits, so passing its address causes a compiler error and
+would let the function write past the end of the variable.
+
+Upstream replaced these calls when reworking crash memory ranges.
+Keep the change local to the two variables for this release.
+
+Upstream: N/A, fixed differently by https://git.kernel.org/pub/scm/utils/kernel/kexec/kexec-tools.git/commit/?id=bbcce8a3d4efc0818fe5b8b8753ae8b28309f466
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+diff --git a/kexec/arch/riscv/crashdump-riscv.c b/kexec/arch/riscv/crashdump-riscv.c
+--- a/kexec/arch/riscv/crashdump-riscv.c
++++ b/kexec/arch/riscv/crashdump-riscv.c
+@@ -38,8 +38,8 @@
+ {
+ 	struct memory_range crashkern_range = {0};
+ 	struct memory_range *ranges = NULL;
+-	unsigned long start = 0;
+-	unsigned long end = 0;
++	uint64_t start = 0;
++	uint64_t end = 0;
+ 	unsigned long buf_size = 0;
+ 	unsigned long elfcorehdr_addr = 0;
+ 	void* buf = NULL;
