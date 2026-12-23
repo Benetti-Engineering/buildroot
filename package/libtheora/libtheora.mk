@@ -20,6 +20,11 @@ LIBTHEORA_CONF_OPTS = \
 	--disable-examples \
 	--disable-spec
 
+# GCC 15 on RISC-V reports a false positive in oc_idct8x8_3().
+ifeq ($(BR2_riscv),y)
+LIBTHEORA_CONF_ENV += CFLAGS="$(TARGET_CFLAGS) -Wno-error=maybe-uninitialized"
+endif
+
 # assembly code on arm is broken:
 # https://gitlab.xiph.org/xiph/theora/-/merge_requests/53
 ifeq ($(BR2_arm)$(BR2_armeb),y)
