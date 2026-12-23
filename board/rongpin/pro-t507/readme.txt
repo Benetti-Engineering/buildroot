@@ -58,8 +58,31 @@ enable, USB VBUS switches, USB hub reset, I2C2 of the RTC), CLDO2 at 1.8V
 (VCC-PG: Wi-Fi and Bluetooth) and CLDO3 at 3.3V (VCC-PI: gigabit
 Ethernet). The other outputs keep their power-up settings.
 
-Not supported yet: the AXP853T PMIC in Linux (so CPU and GPU frequency
-scaling are off), LVDS, the AC107 microphone codec, the touch panel.
+Linux patches 0020 to 0023 add regulator support for the AXP853T at
+address 0x36 on R_I2C. Linux keeps the four I/O supplies above on and
+uses DCDC2 for the CPUs and DCDC4 for the GPU. Other rails retain their
+firmware settings. PMIC interrupts and power key support are not enabled.
+
+The H616 CPU frequency driver selects the shared Cortex-A53 operating
+points from the SoC speed bin. The Mali devfreq driver starts at 600 MHz
+and 900 mV. Its table uses the 420 to 648 MHz points from Rongpin's
+T507 Linux SDK (demo2.0 and evb), above the 400 MHz bypass clock used
+when changing the GPU PLL. The fan trip remains at 55 degrees C. The CPU
+and GPU have passive cooling maps at 70 degrees C.
+
+Check frequency scaling on the serial console after boot:
+
+    dmesg | grep -Ei 'axp853t|speed bin|cpufreq|mali|devfreq'
+    cd /sys/devices/system/cpu/cpufreq/policy0
+    cat scaling_governor scaling_available_frequencies scaling_cur_freq
+    cd /sys/class/devfreq/*1800000.gpu*
+    cat governor available_frequencies cur_freq
+
+CPU frequencies are in kHz and GPU frequencies in Hz. Compare idle and
+loaded readings and check the regulator voltages in the debugfs
+regulator_summary during CPU and GPU load tests.
+
+Not supported yet: LVDS, the AC107 microphone codec, the touch panel.
 
 DRAM: the core board has LPDDR4. The U-Boot defconfig uses the settings
 of Rongpin's SDK (720 MHz) and DRAM PHY address map 1, the only LPDDR4

@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Wed, 23 Dec 2026 00:27:00 +0100
+Subject: [PATCH] dt-bindings: mfd: x-powers: describe the AXP853T
+
+Allow the AXP853T to be used without an interrupt for regulator-only
+operation on T507 systems.
+
+Upstream: not yet submitted
+---
+ Documentation/devicetree/bindings/mfd/x-powers,axp152.yaml | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/mfd/x-powers,axp152.yaml b/Documentation/devicetree/bindings/mfd/x-powers,axp152.yaml
+index 45f015d..2b93d83 100644
+--- a/Documentation/devicetree/bindings/mfd/x-powers,axp152.yaml
++++ b/Documentation/devicetree/bindings/mfd/x-powers,axp152.yaml
+@@ -68,6 +68,7 @@ allOf:
+           compatible:
+             contains:
+               enum:
++                - x-powers,axp853t
+                 - x-powers,axp15060
+                 - x-powers,axp305
+                 - x-powers,axp313a
+@@ -84,6 +85,7 @@ allOf:
+             enum:
+               - x-powers,axp313a
+               - x-powers,axp323
++              - x-powers,axp853t
+               - x-powers,axp15060
+               - x-powers,axp717
+ 
+@@ -108,6 +110,7 @@ properties:
+           - x-powers,axp806
+           - x-powers,axp809
+           - x-powers,axp813
++          - x-powers,axp853t
+           - x-powers,axp15060
+       - items:
+           - const: x-powers,axp228

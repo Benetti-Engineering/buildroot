@@ -1,0 +1,90 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Wed, 23 Dec 2026 00:27:00 +0100
+Subject: [PATCH] mfd: axp20x: support AXP853T over I2C
+
+Verify the masked IC type used by the T507 SPL before exposing the
+regulator cell. Register 0x32 bit 7 implements the usual power-off
+command. Leave interrupt handling to a future extension.
+
+Upstream: not yet submitted
+---
+ drivers/mfd/axp20x-i2c.c   |  2 ++
+ drivers/mfd/axp20x.c       | 17 +++++++++++++++++
+ include/linux/mfd/axp20x.h |  1 +
+ 3 files changed, 20 insertions(+)
+
+diff --git a/drivers/mfd/axp20x-i2c.c b/drivers/mfd/axp20x-i2c.c
+index 9ddc73b..0635ef9 100644
+--- a/drivers/mfd/axp20x-i2c.c
++++ b/drivers/mfd/axp20x-i2c.c
+@@ -69,6 +69,7 @@ static const struct of_device_id axp20x_i2c_of_match[] = {
+ 	{ .compatible = "x-powers,axp717", .data = (void *)AXP717_ID },
+ 	{ .compatible = "x-powers,axp803", .data = (void *)AXP803_ID },
+ 	{ .compatible = "x-powers,axp806", .data = (void *)AXP806_ID },
++	{ .compatible = "x-powers,axp853t", .data = (void *)AXP853T_ID },
+ 	{ .compatible = "x-powers,axp15060", .data = (void *)AXP15060_ID },
+ 	{ },
+ };
+@@ -86,6 +87,7 @@ static const struct i2c_device_id axp20x_i2c_id[] = {
+ 	{ "axp717" },
+ 	{ "axp803" },
+ 	{ "axp806" },
++	{ "axp853t" },
+ 	{ "axp15060" },
+ 	{ }
+ };
+diff --git a/drivers/mfd/axp20x.c b/drivers/mfd/axp20x.c
+index 50df66d..b2966f0 100644
+--- a/drivers/mfd/axp20x.c
++++ b/drivers/mfd/axp20x.c
+@@ -48,6 +48,7 @@ static const char * const axp20x_model_names[] = {
+ 	[AXP806_ID] = "AXP806",
+ 	[AXP809_ID] = "AXP809",
+ 	[AXP813_ID] = "AXP813",
++	[AXP853T_ID] = "AXP853T",
+ 	[AXP15060_ID] = "AXP15060",
+ };
+ 
+@@ -1368,6 +1369,11 @@ int axp20x_match_device(struct axp20x_dev *axp20x)
+ 		 */
+ 		axp20x->regmap_irq_chip = &axp803_regmap_irq_chip;
+ 		break;
++	case AXP853T_ID:
++		/* Only the regulator and power-off registers are used. */
++		axp20x->irq = 0;
++		axp20x->regmap_cfg = &axp15060_regmap_config;
++		break;
+ 	case AXP15060_ID:
+ 		axp20x->nr_cells = ARRAY_SIZE(axp15060_cells);
+ 		axp20x->cells = axp15060_cells;
+@@ -1406,6 +1412,17 @@ int axp20x_device_probe(struct axp20x_dev *axp20x)
+ {
+ 	int ret;
+ 
++	if (axp20x->variant == AXP853T_ID) {
++		unsigned int id;
++
++		ret = regmap_read(axp20x->regmap, 0x03, &id);
++		if (ret)
++			return ret;
++		if ((id & 0xcf) != 0x44)
++			return dev_err_probe(axp20x->dev, -ENODEV,
++					     "Unexpected AXP853T ID %#x\n", id);
++	}
++
+ 	/*
+ 	 * The AXP806 supports either master/standalone or slave mode.
+ 	 * Slave mode allows sharing the serial bus, even with multiple
+diff --git a/include/linux/mfd/axp20x.h b/include/linux/mfd/axp20x.h
+index b352661..22f2243 100644
+--- a/include/linux/mfd/axp20x.h
++++ b/include/linux/mfd/axp20x.h
+@@ -25,6 +25,7 @@ enum axp20x_variants {
+ 	AXP806_ID,
+ 	AXP809_ID,
+ 	AXP813_ID,
++	AXP853T_ID,
+ 	AXP15060_ID,
+ 	NR_AXP20X_VARIANTS,
+ };
