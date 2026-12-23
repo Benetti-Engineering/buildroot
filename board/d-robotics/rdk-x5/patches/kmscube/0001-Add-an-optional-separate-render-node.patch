@@ -1,0 +1,322 @@
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Wed, 23 Dec 2026 11:40:11 +0100
+Subject: [PATCH] Add an optional separate render node for linear scanout
+
+Let the display device allocate and export the two scanout buffers
+and render to them with EGL on a separate GPU. This allows legacy
+KMS page flips without a CPU copy when GBM cannot allocate scanout
+buffers on the display device. Restrict this path to linear XR24.
+
+Upstream: Pending [needs testing on the X5 with Vivante GBM]
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+--- a/common.h
++++ b/common.h
+@@ -98,7 +98,14 @@
+ 
+ #define NUM_BUFFERS 2
+ 
++struct scanout {
++	int fd;
++	uint32_t pitch, fb_id;
++};
++
+ struct gbm {
++	bool split;
++	struct scanout scanout[NUM_BUFFERS];
+ 	struct gbm_device *dev;
+ 	struct gbm_surface *surface;
+ 	struct gbm_bo *bos[NUM_BUFFERS];    /* for the surfaceless case */
+@@ -106,6 +113,7 @@
+ 	int width, height;
+ };
+ 
++const struct gbm *init_split(int kms, const char *node, int w, int h);
+ const struct gbm * init_gbm(int drm_fd, int w, int h, uint32_t format, uint64_t modifier, bool surfaceless);
+ 
+ struct framebuffer {
+--- a/common.c
++++ b/common.c
+@@ -32,9 +32,45 @@
+ #include <time.h>
+ #include <unistd.h>
+ 
++#include <xf86drm.h>
++#include <xf86drmMode.h>
+ #include "common.h"
+ 
+ static struct gbm gbm;
++
++/* KMS owns the allocations for the lifetime of the display fd. */
++const struct gbm *init_split(int kms, const char *node, int w, int h)
++{
++	int gpu = open(node, O_RDWR | O_CLOEXEC);
++
++	if (gpu < 0)
++		return NULL;
++	gbm.dev = gbm_create_device(gpu);
++	if (!gbm.dev) {
++		close(gpu);
++		return NULL;
++	}
++
++	gbm.width = w;
++	gbm.height = h;
++	gbm.format = DRM_FORMAT_XRGB8888;
++	gbm.split = true;
++	for (unsigned i = 0; i < NUM_BUFFERS; i++) {
++		struct scanout *buf = &gbm.scanout[i];
++		uint32_t handles[4] = {0}, pitches[4] = {0}, offsets[4] = {0};
++		uint64_t size;
++
++		if (drmModeCreateDumbBuffer(kms, w, h, 32, 0, handles, pitches, &size) ||
++		    drmModeAddFB2(kms, w, h, gbm.format, handles, pitches, offsets,
++				  &buf->fb_id, 0) ||
++		    drmPrimeHandleToFD(kms, handles[0], DRM_CLOEXEC | DRM_RDWR, &buf->fd)) {
++			perror("KMS buffer export");
++			return NULL;
++		}
++		buf->pitch = pitches[0];
++	}
++	return &gbm;
++}
+ 
+ WEAK struct gbm_surface *
+ gbm_surface_create_with_modifiers(struct gbm_device *gbm,
+@@ -226,32 +262,34 @@
+ }
+ 
+ static bool
+-create_framebuffer(const struct egl *egl, struct gbm_bo *bo,
++create_framebuffer(const struct egl *egl, unsigned i,
+ 		struct framebuffer *fb) {
++	struct gbm_bo *bo = gbm.bos[i];
++	const struct scanout *buf = &gbm.scanout[i];
+ 	assert(egl->eglCreateImageKHR);
+-	assert(bo);
++	assert(gbm.split || bo);
+ 	assert(fb);
+ 
+ 	// 1. Create EGLImage.
+-	int fd = gbm_bo_get_fd(bo);
++	int fd = gbm.split ? buf->fd : gbm_bo_get_fd(bo);
+ 	if (fd < 0) {
+ 		printf("failed to get fd for bo: %d\n", fd);
+ 		return false;
+ 	}
+ 
+ 	EGLint khr_image_attrs[17] = {
+-		EGL_WIDTH, gbm_bo_get_width(bo),
+-		EGL_HEIGHT, gbm_bo_get_height(bo),
+-		EGL_LINUX_DRM_FOURCC_EXT, (int)gbm_bo_get_format(bo),
++		EGL_WIDTH, gbm.split ? (uint32_t)gbm.width : gbm_bo_get_width(bo),
++		EGL_HEIGHT, gbm.split ? (uint32_t)gbm.height : gbm_bo_get_height(bo),
++		EGL_LINUX_DRM_FOURCC_EXT, gbm.split ? DRM_FORMAT_ARGB8888 : gbm_bo_get_format(bo),
+ 		EGL_DMA_BUF_PLANE0_FD_EXT, fd,
+ 		EGL_DMA_BUF_PLANE0_OFFSET_EXT, 0,
+-		EGL_DMA_BUF_PLANE0_PITCH_EXT, gbm_bo_get_stride(bo),
++		EGL_DMA_BUF_PLANE0_PITCH_EXT, gbm.split ? buf->pitch : gbm_bo_get_stride(bo),
+ 		EGL_NONE, EGL_NONE,	/* modifier lo */
+ 		EGL_NONE, EGL_NONE,	/* modifier hi */
+ 		EGL_NONE,
+ 	};
+ 
+-	if (egl->modifiers_supported) {
++	if (!gbm.split && egl->modifiers_supported) {
+ 		const uint64_t modifier = gbm_bo_get_modifier(bo);
+ 		if (modifier != DRM_FORMAT_MOD_LINEAR) {
+ 			size_t attrs_index = 12;
+@@ -268,22 +306,20 @@
+ 			EGL_LINUX_DMA_BUF_EXT, NULL /* no client buffer */,
+ 			khr_image_attrs);
+ 
++	close(fd);
+ 	if (fb->image == EGL_NO_IMAGE_KHR) {
+ 		printf("failed to make image from buffer object\n");
+ 		return false;
+ 	}
+-
+-	// EGLImage takes the fd ownership.
+-	close(fd);
+ 
+ 	// 2. Create GL texture and framebuffer.
+ 	glGenTextures(1, &fb->tex);
+ 	glBindTexture(GL_TEXTURE_2D, fb->tex);
+ 	egl->glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, fb->image);
+-	glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+-	glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+-	glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+-	glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+ 	glBindTexture(GL_TEXTURE_2D, 0);
+ 
+ 	glGenFramebuffers(1, &fb->fb);
+@@ -311,7 +347,7 @@
+ 	};
+ 
+ 	const EGLint config_attribs[] = {
+-		EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
++		EGL_SURFACE_TYPE, gbm->split ? EGL_PBUFFER_BIT : EGL_WINDOW_BIT,
+ 		EGL_RED_SIZE, 1,
+ 		EGL_GREEN_SIZE, 1,
+ 		EGL_BLUE_SIZE, 1,
+@@ -379,7 +415,7 @@
+ 		return -1;
+ 	}
+ 
+-	if (!egl_choose_config(egl->display, config_attribs, gbm->format,
++	if (!egl_choose_config(egl->display, config_attribs, gbm->split ? 0 : gbm->format,
+                                &egl->config)) {
+ 		printf("failed to choose config\n");
+ 		return -1;
+@@ -392,7 +428,13 @@
+ 		return -1;
+ 	}
+ 
+-	if (!gbm->surface) {
++	if (gbm->split) {
++		const EGLint attrs[] = { EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE };
++
++		egl->surface = eglCreatePbufferSurface(egl->display, egl->config, attrs);
++		if (egl->surface == EGL_NO_SURFACE)
++			return -1;
++	} else if (!gbm->surface) {
+ 		egl->surface = EGL_NO_SURFACE;
+ 	} else {
+ 		egl->surface = eglCreateWindowSurface(egl->display, egl->config,
+@@ -404,7 +446,8 @@
+ 	}
+ 
+ 	/* connect the context to the surface */
+-	eglMakeCurrent(egl->display, egl->surface, egl->surface, egl->context);
++	if (!eglMakeCurrent(egl->display, egl->surface, egl->surface, egl->context))
++		return -1;
+ 
+ 	gl_exts = (char *) glGetString(GL_EXTENSIONS);
+ 	printf("OpenGL ES 2.x information:\n");
+@@ -430,8 +473,13 @@
+ 	get_proc_gl(GL_AMD_performance_monitor, glGetPerfMonitorCounterDataAMD);
+ 
+ 	if (!gbm->surface) {
++		if (!egl->eglCreateImageKHR || !egl->glEGLImageTargetTexture2DOES ||
++		    !has_ext(egl_exts_dpy, "EGL_EXT_image_dma_buf_import")) {
++			fprintf(stderr, "DMA-BUF texture import unavailable\n");
++			return -1;
++		}
+ 		for (unsigned i = 0; i < ARRAY_SIZE(gbm->bos); i++) {
+-			if (!create_framebuffer(egl, gbm->bos[i], &egl->fbs[i])) {
++			if (!create_framebuffer(egl, i, &egl->fbs[i])) {
+ 				printf("failed to create framebuffer\n");
+ 				return -1;
+ 			}
+--- a/drm-legacy.c
++++ b/drm-legacy.c
+@@ -49,7 +49,7 @@
+ 			.page_flip_handler = page_flip_handler,
+ 	};
+ 	struct gbm_bo *bo;
+-	struct drm_fb *fb;
++	struct drm_fb scanout = {0}, *fb;
+ 	uint32_t i = 0;
+ 	int64_t start_time, report_time, cur_time;
+ 	int ret;
+@@ -60,7 +60,13 @@
+ 	} else {
+ 		bo = gbm->bos[0];
+ 	}
+-	fb = drm_fb_get_from_bo(bo);
++	if (gbm->split) {
++		/* Start on the other buffer so frame zero is off screen. */
++		scanout.fb_id = gbm->scanout[NUM_BUFFERS - 1].fb_id;
++		fb = &scanout;
++	} else {
++		fb = drm_fb_get_from_bo(bo);
++	}
+ 	if (!fb) {
+ 		fprintf(stderr, "Failed to get a new framebuffer BO\n");
+ 		return -1;
+@@ -101,7 +107,10 @@
+ 			glFinish();
+ 			next_bo = gbm->bos[frame % NUM_BUFFERS];
+ 		}
+-		fb = drm_fb_get_from_bo(next_bo);
++		if (gbm->split)
++			scanout.fb_id = gbm->scanout[frame % NUM_BUFFERS].fb_id;
++		else
++			fb = drm_fb_get_from_bo(next_bo);
+ 		if (!fb) {
+ 			fprintf(stderr, "Failed to get a new framebuffer BO\n");
+ 			return -1;
+--- a/kmscube.c
++++ b/kmscube.c
+@@ -41,11 +41,12 @@
+ static const struct gbm *gbm;
+ static const struct drm *drm;
+ 
+-static const char *shortopts = "Ac:D:f:M:m:n:Op:S:s:V:v:x";
++static const char *shortopts = "Ac:D:R:f:M:m:n:Op:S:s:V:v:x";
+ 
+ static const struct option longopts[] = {
+ 	{"atomic", no_argument,       0, 'A'},
+ 	{"count",  required_argument, 0, 'c'},
++	{"render-node", required_argument, 0, 'R'},
+ 	{"device", required_argument, 0, 'D'},
+ 	{"format", required_argument, 0, 'f'},
+ 	{"mode",   required_argument, 0, 'M'},
+@@ -67,6 +68,7 @@
+ 			"options:\n"
+ 			"    -A, --atomic             use atomic modesetting and fencing\n"
+ 			"    -c, --count=N            run for the specified number of frames\n"
++			"    -R, --render-node=PATH   render to linear KMS buffers on a separate GPU\n"
+ 			"    -D, --device=DEVICE      use the given device\n"
+ 			"    -f, --format=FOURCC      framebuffer format\n"
+ 			"    -M, --mode=MODE          specify mode, one of:\n"
+@@ -92,7 +94,7 @@
+ 
+ int main(int argc, char *argv[])
+ {
+-	const char *device = NULL;
++	const char *device = NULL, *render_node = NULL;
+ 	const char *video = NULL;
+ 	const char *shadertoy = NULL;
+ 	const char *perfcntr = NULL;
+@@ -193,6 +195,9 @@
+ 			strncpy(mode_str, optarg, len);
+ 			mode_str[len] = '\0';
+ 			break;
++		case 'R':
++			render_node = optarg;
++			break;
+ 		case 'x':
+ 			surfaceless = true;
+ 			break;
+@@ -200,6 +205,12 @@
+ 			usage(argv[0]);
+ 			return -1;
+ 		}
++	}
++
++	if (render_node && (atomic || offscreen || format != DRM_FORMAT_XRGB8888 ||
++			    modifier != DRM_FORMAT_MOD_LINEAR)) {
++		fprintf(stderr, "-R requires legacy KMS and linear XR24\n");
++		return -1;
+ 	}
+ 
+ 	if (offscreen && atomic) {
+@@ -220,8 +231,11 @@
+ 		return -1;
+ 	}
+ 
+-	gbm = init_gbm(drm->fd, drm->mode->hdisplay, drm->mode->vdisplay,
+-			format, modifier, surfaceless);
++	if (render_node)
++		gbm = init_split(drm->fd, render_node, drm->mode->hdisplay, drm->mode->vdisplay);
++	else
++		gbm = init_gbm(drm->fd, drm->mode->hdisplay, drm->mode->vdisplay,
++			       format, modifier, surfaceless);
+ 	if (!gbm) {
+ 		printf("failed to initialize GBM\n");
+ 		return -1;
