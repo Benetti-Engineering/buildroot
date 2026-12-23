@@ -22,6 +22,8 @@ config BR2_PACKAGE_LIBABSEIL_CPP_ARCH_SUPPORTS
 	# with mmap2 for the o32 ABI on MIPS, and its 64-bit fallback
 	# fails to build with the n32 ABI, where long is 32-bit
 	depends on !BR2_MIPS_NABI32
+	# absl::base_internal::ThreadIdentity requires lock-free byte atomics.
+	depends on BR2_TOOLCHAIN_HAS_SYNC_1
 
 config BR2_PACKAGE_LIBABSEIL_CPP
 	bool "libabseil-cpp"
