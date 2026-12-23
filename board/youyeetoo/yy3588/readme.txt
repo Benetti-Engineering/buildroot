@@ -108,3 +108,31 @@ check the controller and scan for nearby devices with bluetoothctl.
   [bluetooth]# scan on
   [bluetooth]# scan off
   [bluetooth]# quit
+
+ALSA audio
+----------
+Use 'aplay -l' and 'arecord -l' to list playback and capture devices.
+The examples use ALSA card IDs because card numbers can change at boot.
+
+The ES8388 drives the speaker through Output 1 and the headphone jack
+through Output 2. Start with low levels and use 'alsamixer -c rockchipes8388'
+to adjust them.
+
+  # amixer -c rockchipes8388 cset name='PCM Volume' 160,160
+  # amixer -c rockchipes8388 cset name='Output 1 Playback Volume' 15,15
+  # amixer -c rockchipes8388 cset name='Output 2 Playback Volume' 15,15
+  # speaker-test -D plughw:rockchipes8388,0 -c 2 -r 48000 -t wav -l 1
+
+To record five seconds from the onboard microphone and play it back,
+select Line 2. Use Line 1 instead for the microphone jack.
+
+  # amixer -c rockchipes8388 cset name='Left PGA Mux' 'Line 2'
+  # amixer -c rockchipes8388 cset name='Right PGA Mux' 'Line 2'
+  # amixer -c rockchipes8388 cset name='Capture Digital Volume' 192,192
+  # arecord -D plughw:rockchipes8388,0 -f S16_LE -r 48000 -c 2 -d 5 /tmp/mic.wav
+  # aplay -D plughw:rockchipes8388,0 /tmp/mic.wav
+
+For HDMI playback, connect an audio-capable display to HDMI OUT,
+enable the display and turn down its volume before running the test.
+
+  # speaker-test -D plughw:HDMI0,0 -c 2 -r 48000 -t wav -l 1
