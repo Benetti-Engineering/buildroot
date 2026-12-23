@@ -1,0 +1,15 @@
+# Peripherals of the A64-OLinuXino that the arm64 defconfig leaves
+# disabled
+
+# AXP803: power button, AC and battery power supplies, ADC, GPIOs
+CONFIG_INPUT_AXP20X_PEK=m
+CONFIG_CHARGER_AXP20X=m
+CONFIG_BATTERY_AXP20X=m
+CONFIG_AXP20X_ADC=m
+CONFIG_PINCTRL_AXP209=m
+
+# Video engine (Cedrus), deinterlacer and rotation engine
+CONFIG_VIDEO_SUNXI=y
+CONFIG_VIDEO_SUNXI_CEDRUS=m
+CONFIG_VIDEO_SUN8I_DEINTERLACE=m
+CONFIG_VIDEO_SUN8I_ROTATE=m
