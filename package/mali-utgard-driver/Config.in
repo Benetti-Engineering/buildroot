@@ -1,0 +1,22 @@
+comment "mali-utgard-driver needs a Linux kernel to be built"
+	depends on BR2_aarch64 || BR2_arm
+	depends on !BR2_LINUX_KERNEL
+
+config BR2_PACKAGE_MALI_UTGARD_DRIVER
+	bool "mali-utgard-driver"
+	depends on BR2_aarch64 || BR2_arm
+	depends on BR2_LINUX_KERNEL
+	help
+	  This package builds and installs the Arm Linux kernel driver
+	  for the Mali Utgard GPUs (Mali-400 and Mali-450), release
+	  r5p0 with the Rockchip changes, taken from the Rockchip
+	  kernel and modified to build against mainline kernels.
+
+	  It provides the Utgard user/kernel interface version 900,
+	  needed by the Utgard libraries from rockchip-mali (r7p0)
+	  and the Mali-400 libraries from sunxi-mali (r8p1).
+
+	  The DRM_LIMA driver of the kernel, which handles the same
+	  GPUs, is disabled.
+
+	  https://github.com/Benetti-Engineering/mali-utgard-driver
