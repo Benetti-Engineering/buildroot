@@ -1,0 +1,28 @@
+# Peripherals of the Olimex Allwinner OLinuXino boards that
+# sunxi_defconfig leaves disabled
+
+# fbdev emulation and console on HDMI/VGA/LCD
+CONFIG_FB=y
+CONFIG_DRM_FBDEV_EMULATION=y
+CONFIG_FRAMEBUFFER_CONSOLE=y
+
+# hdmi-connector and vga-connector nodes: without it the
+# dumb-vga-dac bridge of the A13 never probes
+CONFIG_DRM_DISPLAY_CONNECTOR=y
+
+# 24c16 board EEPROM (A10/A20 boards)
+CONFIG_EEPROM_AT24=y
+
+# AXP209/AXP223 GPIOs, PMIC and SoC temperature sensors
+CONFIG_PINCTRL_AXP209=y
+CONFIG_SUN4I_GPADC=y
+CONFIG_SENSORS_IIO_HWMON=y
+
+# simple-audio-card sound node (A33 codec)
+CONFIG_SND_SIMPLE_CARD=y
+
+# Security System crypto engine
+CONFIG_CRYPTO=y
+CONFIG_CRYPTO_HW=y
+CONFIG_CRYPTO_DEV_ALLWINNER=y
+CONFIG_CRYPTO_DEV_SUN4I_SS=y
