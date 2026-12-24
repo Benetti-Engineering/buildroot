@@ -21,6 +21,11 @@ endif
 
 ifeq ($(BR2_PACKAGE_ARGP_STANDALONE),y)
 CRUN_DEPENDENCIES += argp-standalone
+# configure clears LIBS before checking for argp_parse. With NLS enabled,
+# the static libargp also needs libintl.
+ifeq ($(BR2_SYSTEM_ENABLE_NLS),y)
+CRUN_CONF_ENV += ac_cv_search_argp_parse="-largp $(TARGET_NLS_LIBS)"
+endif
 endif
 
 ifeq ($(BR2_PACKAGE_LIBCAP),y)
