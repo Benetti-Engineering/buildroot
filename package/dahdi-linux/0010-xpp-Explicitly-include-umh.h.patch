@@ -1,0 +1,32 @@
+From cc46223c834a9567cff69cefb7bc19bb0d02c530 Mon Sep 17 00:00:00 2001
+From: InterLinked1 <24227567+InterLinked1@users.noreply.github.com>
+Date: Sun, 27 Sep 2026 16:47:46 -0400
+Subject: [PATCH] xpp: Explicitly include umh.h
+
+Kernel commit d6bfb4a05affc8083a45feefe0bbf715968e0d9e
+removed many includes from kmod.h, including umh.h,
+which was originally split off in c1f3fa2a4fde2818623b42e3f749bd478be5dec7.
+
+Explicitly include the header ourselves to ensure we
+can build on newer kernels.
+
+Resolves: #113
+
+Upstream: https://github.com/asterisk/dahdi-linux/pull/114
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/dahdi/xpp/card_global.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/dahdi/xpp/card_global.c b/drivers/dahdi/xpp/card_global.c
+index 064edbb3..852d8973 100644
+--- a/drivers/dahdi/xpp/card_global.c
++++ b/drivers/dahdi/xpp/card_global.c
+@@ -23,6 +23,7 @@
+ #include <linux/module.h>
+ #include <linux/delay.h>
+ #include <linux/kmod.h>
++#include <linux/umh.h>
+ #include "xdefs.h"
+ #include "xpd.h"
+ #include "xpp_dahdi.h"
