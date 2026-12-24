@@ -13,6 +13,10 @@ LIBWPE_LICENSE = BSD-2-Clause
 LIBWPE_LICENSE_FILES = COPYING
 LIBWPE_DEPENDENCIES = libegl libxkbcommon
 
+# In "both" mode Meson uses the static loader for the shared library
+# too, leaving _wpe_loader_interface undefined.
+LIBWPE_CONF_OPTS = --default-library=shared
+
 LIBWPE_CFLAGS = $(TARGET_CFLAGS)
 LIBWPE_CXXFLAGS = $(TARGET_CXXFLAGS)
 
