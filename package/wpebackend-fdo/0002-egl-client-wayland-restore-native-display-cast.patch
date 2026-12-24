@@ -1,0 +1,28 @@
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Subject: [PATCH] egl-client-wayland: restore the native display cast
+
+Commit 1123b61f49da explicitly converted the Wayland display to
+EGLNativeDisplayType. The EGLClient refactoring lost that conversion.
+
+Rockchip Mali supports Wayland and GBM with the same library but
+defines EGLNativeDisplayType as a gbm_device pointer. The implicit
+conversion from wl_display * fails in C++. Restore the explicit cast,
+as already done for the native window.
+
+Fixes: 0ef4cec63aed ("WS::EGLClient interface (#129)")
+
+Upstream: https://github.com/Igalia/WPEBackend-fdo/pull/210
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+diff --git a/src/egl-client-wayland.cpp b/src/egl-client-wayland.cpp
+--- a/src/egl-client-wayland.cpp
++++ b/src/egl-client-wayland.cpp
+@@ -41,7 +41,7 @@
+ 
+ EGLNativeDisplayType BackendWayland::nativeDisplay() const
+ {
+-    return m_base.display();
++    return EGLNativeDisplayType(m_base.display());
+ }
+ 
+ uint32_t BackendWayland::platform() const
