@@ -4,11 +4,12 @@
 #
 ################################################################################
 
-KEYUTILS_VERSION = 1.6.3
-KEYUTILS_SITE = https://git.kernel.org/pub/scm/linux/kernel/git/dhowells/keyutils.git/snapshot
+KEYUTILS_VERSION = v1.6.3
+KEYUTILS_SITE = https://git.kernel.org/pub/scm/linux/kernel/git/dhowells/keyutils.git
+KEYUTILS_SITE_METHOD = git
 KEYUTILS_LICENSE = GPL-2.0+, LGPL-2.1+
 KEYUTILS_LICENSE_FILES = LICENCE.GPL LICENCE.LGPL
-KEYUTILS_CPE_ID_VALID = YES
+KEYUTILS_CPE_ID_VERSION = $(subst v,,$(KEYUTILS_VERSION))
 KEYUTILS_INSTALL_STAGING = YES
 
 KEYUTILS_MAKE_PARAMS = \
