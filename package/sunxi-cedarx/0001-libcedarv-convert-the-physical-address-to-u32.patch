@@ -1,0 +1,37 @@
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Subject: [PATCH] libcedarv: convert the physical address to u32
+
+av_heap_physic_addr returns a void pointer but mem_get_phy_addr
+returns a 32-bit physical address. Make the conversion explicit
+on both 32-bit ARM ABIs to avoid an error with GCC 14.
+
+Fixes: f277c1c729f2 ("linux-armhf: import lib for ubuntu armhf/neon/thumb2")
+Fixes: c863404d21f7 ("libcedarv: Add new linux-armel sources This version is dated on 2013-05-20.")
+
+Upstream: https://github.com/linux-sunxi/cedarx-libs/pull/9
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+diff --git a/libcedarv/linux-armel2/adapter/os_adapter.c b/libcedarv/linux-armel2/adapter/os_adapter.c
+--- a/libcedarv/linux-armel2/adapter/os_adapter.c
++++ b/libcedarv/linux-armel2/adapter/os_adapter.c
+@@ -68,7 +68,7 @@
+ 
+ u32 mem_get_phy_addr(u32 virtual_addr)
+ {
+-	return av_heap_physic_addr((void*)virtual_addr);
++	return (u32)av_heap_physic_addr((void*)virtual_addr);
+ }
+ 
+ //*******************************************************//
+diff --git a/libcedarv/linux-armhf/adapter/os_adapter.c b/libcedarv/linux-armhf/adapter/os_adapter.c
+--- a/libcedarv/linux-armhf/adapter/os_adapter.c
++++ b/libcedarv/linux-armhf/adapter/os_adapter.c
+@@ -68,7 +68,7 @@
+ 
+ u32 mem_get_phy_addr(u32 virtual_addr)
+ {
+-	return av_heap_physic_addr((void*)virtual_addr);
++	return (u32)av_heap_physic_addr((void*)virtual_addr);
+ }
+ 
+ //*******************************************************//
