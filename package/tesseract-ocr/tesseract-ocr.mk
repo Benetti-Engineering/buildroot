@@ -24,7 +24,7 @@ TESSERACT_OCR_CONF_ENV = \
 TESSERACT_OCR_CONF_OPTS = \
 	--disable-opencl
 
-ifeq ($(BR2_ARM_CPU_HAS_NEON),y)
+ifeq ($(BR2_ARM_CPU_HAS_NEON):$(BR2_ARM_SOFT_FLOAT),y:)
 TESSERACT_OCR_CONF_ENV += ax_cv_check_cxxflags__mfpu_neon=yes
 else
 TESSERACT_OCR_CONF_ENV += ax_cv_check_cxxflags__mfpu_neon=no
