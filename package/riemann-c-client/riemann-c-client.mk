@@ -4,8 +4,9 @@
 #
 ################################################################################
 
-RIEMANN_C_CLIENT_VERSION = 2.2.2
-RIEMANN_C_CLIENT_SITE = https://git.madhouse-project.org/algernon/riemann-c-client/archive
+RIEMANN_C_CLIENT_VERSION = riemann-c-client-2.2.2
+RIEMANN_C_CLIENT_SITE = https://git.madhouse-project.org/algernon/riemann-c-client.git
+RIEMANN_C_CLIENT_SITE_METHOD = git
 RIEMANN_C_CLIENT_LICENSE = \
 	Apache-2.0 (lib/riemann/proto/), \
 	EUPL-1.2
