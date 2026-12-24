@@ -5,7 +5,8 @@
 ################################################################################
 
 SUNXI_CEDARX_VERSION = b8f52d913f73720e50d8f1b2f8610467b575dc45
-SUNXI_CEDARX_SITE = $(call github,linux-sunxi,cedarx-libs,$(SUNXI_CEDARX_VERSION))
+SUNXI_CEDARX_SITE = https://github.com/linux-sunxi/cedarx-libs.git
+SUNXI_CEDARX_SITE_METHOD = git
 
 SUNXI_CEDARX_INSTALL_STAGING = YES
 
