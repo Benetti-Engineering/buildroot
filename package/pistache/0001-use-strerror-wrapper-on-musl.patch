@@ -1,0 +1,57 @@
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Subject: [PATCH] Use the strerror_r wrapper on musl
+
+Linux alone does not imply the GNU strerror_r interface. On musl
+strerror_r returns an int, which cannot initialize the std::string
+in http.cc. Use the existing XSI wrapper and share the decision
+between the caller, declaration and implementation.
+
+Fixes: cbb826ab621e ("Fix: Updates in Response to @kiplingw Feedback")
+
+Upstream: https://github.com/pistacheio/pistache/pull/1368
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+diff --git a/include/pistache/winornix.h b/include/pistache/winornix.h
+--- a/include/pistache/winornix.h
++++ b/include/pistache/winornix.h
+@@ -181,11 +181,13 @@
+ // Use #include PST_STRERROR_R_HDR
+ // mingw gcc doesn't define strerror_r (Oct/2024)
+ // gcc on macOS does define strerror_r, but the XSI version not the POSIX one
+-#if defined(__linux__) || (defined(__GNUC__) && (!defined(__MINGW32__)) && \
++#if (defined(__linux__) && defined(__GLIBC__)) || \
++    (!defined(__linux__) && defined(__GNUC__) && (!defined(__MINGW32__)) && \
+       (!defined(__clang__)) && (!defined(__NetBSD__)) && (!defined(__APPLE__)))
+ #define PST_STRERROR_R_HDR "string.h"
+ #define PST_STRERROR_R strerror_r // returns char *
+ #else
++#define PST_USE_STRERROR_R_WRAPPER
+ #define PST_STRERROR_R_HDR "pistache/pist_strerror_r.h"
+ #define PST_STRERROR_R pist_strerror_r // returns char *
+ #endif
+diff --git a/include/pistache/pist_strerror_r.h b/include/pistache/pist_strerror_r.h
+--- a/include/pistache/pist_strerror_r.h
++++ b/include/pistache/pist_strerror_r.h
+@@ -15,8 +15,7 @@
+ 
+ /* ------------------------------------------------------------------------- */
+ 
+-#if !defined(__linux__) && ((!defined(__GNUC__)) || (defined(__MINGW32__)) \
+-      || (defined(__clang__)) || (defined(__NetBSD__)) || (defined(__APPLE__)))
++#if defined(PST_USE_STRERROR_R_WRAPPER)
+ 
+ /* ------------------------------------------------------------------------- */
+ // Note: We provide the GNU-specific/POSIX style (which returns char *), not
+diff --git a/src/common/pist_strerror_r.cc b/src/common/pist_strerror_r.cc
+--- a/src/common/pist_strerror_r.cc
++++ b/src/common/pist_strerror_r.cc
+@@ -260,8 +260,7 @@
+ 
+ /* ------------------------------------------------------------------------- */
+ 
+-#elif !defined(__linux__) && ((!defined(__GNUC__)) || (defined(__MINGW32__)) \
+-      || (defined(__clang__)) || (defined(__NetBSD__)) || (defined(__APPLE__)))
++#elif defined(PST_USE_STRERROR_R_WRAPPER)
+ 
+ #include <pistache/ps_strl.h>
+ 
