@@ -1,0 +1,41 @@
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Subject: [PATCH] meson: check that C11 atomic operations link
+
+On SPARC v8 the compiler provides stdatomic.h, but atomic_fetch_add()
+needs a call to __atomic_fetch_add_4 from libatomic. Check that the
+operation links before enabling C11 atomics so that the existing
+fallbacks are used if necessary.
+
+Fixes: 88b57499846a ("sysdeps: Use C11 stdatomic.h where possible")
+
+Upstream: https://gitlab.freedesktop.org/dbus/dbus/-/merge_requests/620
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+diff --git a/meson.build b/meson.build
+--- a/meson.build
++++ b/meson.build
+@@ -757,7 +757,6 @@
+     'linux/magic.h',
+     'locale.h',
+     'signal.h',
+-    'stdatomic.h',
+     'syslog.h',
+     'sys/prctl.h',
+     'sys/random.h',
+@@ -779,6 +778,16 @@
+     and cc.has_function('backtrace', dependencies: execinfo, args: compile_args_c)
+ )
+ config.set('HAVE_BACKTRACE', have_backtrace)
++
++have_stdatomic = cc.links('''
++    #include <stdatomic.h>
++    int main(void)
++    {
++      atomic_int a = 0;
++      return atomic_fetch_add (&a, 1);
++    }
++    ''', args: compile_args_c, name: 'C11 atomic operations')
++config.set('HAVE_STDATOMIC_H', have_stdatomic ? 1 : false)
+ 
+ # Can't use cc.has_function here because atomic operations are not
+ # exactly functions
