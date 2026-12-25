@@ -81,6 +81,12 @@ endif
 
 MPG123_CONF_OPTS += --with-audio=$(subst $(space),$(comma),$(MPG123_AUDIO))
 
+# The audio buffer runs in a separate process. The configure check
+# for fork() only gates network support.
+ifeq ($(BR2_USE_MMU),)
+MPG123_CONF_OPTS += --disable-buffer
+endif
+
 # output modules are loaded with dlopen()
 ifeq ($(BR2_STATIC_LIBS),y)
 MPG123_CONF_OPTS += --disable-modules
