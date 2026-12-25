@@ -1,0 +1,24 @@
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Subject: [PATCH] config: disable thread naming with uClibc LinuxThreads
+
+uClibc only provides pthread_setname_np() with NPTL. Leave thread
+naming disabled with LinuxThreads, so platform_util.cpp builds there.
+
+Fixes: 9fc7f9975dd0 ("set thread names on posix")
+
+Upstream: https://github.com/arvidn/libtorrent/pull/9473
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+diff --git a/include/libtorrent/config.hpp b/include/libtorrent/config.hpp
+--- a/include/libtorrent/config.hpp
++++ b/include/libtorrent/config.hpp
+@@ -181,7 +181,9 @@
+ #define TORRENT_HAS_COPY_FILE_RANGE 1
+ #endif
+ 
++#if !defined(__UCLIBC_HAS_LINUXTHREADS__)
+ #define TORRENT_HAS_PTHREAD_SET_NAME 1
++#endif
+ #define TORRENT_HAS_SYMLINK 1
+ #define TORRENT_USE_MADVISE 1
+ #define TORRENT_USE_NETLINK 1
