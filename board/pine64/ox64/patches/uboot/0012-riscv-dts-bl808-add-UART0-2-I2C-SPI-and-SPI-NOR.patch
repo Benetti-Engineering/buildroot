@@ -1,0 +1,231 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:40:07 +0100
+Subject: [PATCH] riscv: dts: bl808: add UART0-2, I2C, SPI and SPI NOR
+
+Sync the device trees and their headers with the Linux ones.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/dts/bl808-pine64-ox64.dts         |  11 ++
+ arch/riscv/dts/bl808.dtsi                    | 110 ++++++++++++++++++-
+ include/dt-bindings/clock/bflb,bl808-clk.h   |  14 +++
+ include/dt-bindings/reset/bflb,bl808-reset.h |   9 ++
+ 4 files changed, 143 insertions(+), 1 deletion(-)
+
+diff --git a/arch/riscv/dts/bl808-pine64-ox64.dts b/arch/riscv/dts/bl808-pine64-ox64.dts
+index 9e56bbd253c..f2b98639fd2 100644
+--- a/arch/riscv/dts/bl808-pine64-ox64.dts
++++ b/arch/riscv/dts/bl808-pine64-ox64.dts
+@@ -65,6 +65,17 @@
+ 	status = "okay";
+ };
+ 
++/* 16 MiB, U-Boot and OpenSBI are at the start */
++&sflash {
++	status = "okay";
++
++	flash@0 {
++		compatible = "jedec,spi-nor";
++		reg = <0>;
++		spi-max-frequency = <40000000>;
++	};
++};
++
+ &uart3 {
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&uart3_pins>;
+diff --git a/arch/riscv/dts/bl808.dtsi b/arch/riscv/dts/bl808.dtsi
+index b1c04169bc2..0df1d1a46f5 100644
+--- a/arch/riscv/dts/bl808.dtsi
++++ b/arch/riscv/dts/bl808.dtsi
+@@ -81,7 +81,7 @@
+ 
+ 			pinctrl: pinctrl@8c4 {
+ 				compatible = "bflb,bl808-pinctrl";
+-				reg = <0x8c4 0xb8>;
++				reg = <0x8c4 0xb8>, <0x154 0x8>;
+ 				interrupt-parent = <&mcu_intc>;
+ 				interrupts = <44>;
+ 				gpio-controller;
+@@ -92,6 +92,81 @@
+ 			};
+ 		};
+ 
++		uart0: serial@2000a000 {
++			compatible = "bflb,bl808-uart";
++			reg = <0x2000a000 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <28>;
++			clocks = <&glb CLK_GLB_UART0>;
++			resets = <&glb RST_GLB_UART0>;
++			status = "disabled";
++		};
++
++		uart1: serial@2000a100 {
++			compatible = "bflb,bl808-uart";
++			reg = <0x2000a100 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <29>;
++			clocks = <&glb CLK_GLB_UART1>;
++			resets = <&glb RST_GLB_UART1>;
++			status = "disabled";
++		};
++
++		spi0: spi@2000a200 {
++			compatible = "bflb,bl808-spi";
++			reg = <0x2000a200 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <27>;
++			clocks = <&glb CLK_GLB_SPI0>;
++			resets = <&glb RST_GLB_SPI0>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
++		i2c0: i2c@2000a300 {
++			compatible = "bflb,bl808-i2c";
++			reg = <0x2000a300 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <32>;
++			clocks = <&glb CLK_GLB_I2C0>;
++			resets = <&glb RST_GLB_I2C0>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
++		i2c1: i2c@2000a900 {
++			compatible = "bflb,bl808-i2c";
++			reg = <0x2000a900 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <39>;
++			clocks = <&glb CLK_GLB_I2C1>;
++			resets = <&glb RST_GLB_I2C1>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
++		uart2: serial@2000aa00 {
++			compatible = "bflb,bl808-uart";
++			reg = <0x2000aa00 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <30>;
++			clocks = <&glb CLK_GLB_UART2>;
++			resets = <&glb RST_GLB_UART2>;
++			status = "disabled";
++		};
++
++		sflash: spi@2000b000 {
++			compatible = "bflb,bl808-sflash";
++			reg = <0x2000b000 0x1000>;
++			clocks = <&glb CLK_GLB_SFLASH>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
+ 		usb2_phy: phy@2000e500 {
+ 			compatible = "bflb,bl808-usb2-phy";
+ 			reg = <0x2000e500 0x8>;
+@@ -144,6 +219,28 @@
+ 			status = "disabled";
+ 		};
+ 
++		i2c2: i2c@30003000 {
++			compatible = "bflb,bl808-i2c";
++			reg = <0x30003000 0x1000>;
++			interrupts = <21 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&mm_glb CLK_MM_I2C0>;
++			resets = <&mm_glb RST_MM_I2C0>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
++		i2c3: i2c@30004000 {
++			compatible = "bflb,bl808-i2c";
++			reg = <0x30004000 0x1000>;
++			interrupts = <22 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&mm_glb CLK_MM_I2C1>;
++			resets = <&mm_glb RST_MM_I2C1>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
+ 		mm_glb: clock-controller@30007000 {
+ 			compatible = "bflb,bl808-mm-glb";
+ 			reg = <0x30007000 0x1000>;
+@@ -152,6 +249,17 @@
+ 			#reset-cells = <1>;
+ 		};
+ 
++		spi1: spi@30008000 {
++			compatible = "bflb,bl808-spi";
++			reg = <0x30008000 0x1000>;
++			interrupts = <23 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&mm_glb CLK_MM_SPI>;
++			resets = <&mm_glb RST_MM_SPI>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
+ 		plic: interrupt-controller@e0000000 {
+ 			compatible = "bflb,bl808-plic", "thead,c900-plic";
+ 			reg = <0xe0000000 0x4000000>;
+diff --git a/include/dt-bindings/clock/bflb,bl808-clk.h b/include/dt-bindings/clock/bflb,bl808-clk.h
+index 8188b1f204f..072fac1cab3 100644
+--- a/include/dt-bindings/clock/bflb,bl808-clk.h
++++ b/include/dt-bindings/clock/bflb,bl808-clk.h
+@@ -15,10 +15,24 @@
+ #define CLK_GLB_SDH_AHB		3
+ #define CLK_GLB_USB_AHB		4
+ #define CLK_GLB_EMAC_AHB	5
++#define CLK_GLB_WIFIPLL_DIV6	6
++#define CLK_GLB_UART		7
++#define CLK_GLB_UART0		8
++#define CLK_GLB_UART1		9
++#define CLK_GLB_UART2		10
++#define CLK_GLB_I2C		11
++#define CLK_GLB_I2C0		12
++#define CLK_GLB_I2C1		13
++#define CLK_GLB_SPI		14
++#define CLK_GLB_SPI0		15
++#define CLK_GLB_SFLASH		16
+ 
+ /* MM_GLB: clocks of the multimedia domain */
+ #define CLK_MM_XCLK		0
+ #define CLK_MM_UART		1
+ #define CLK_MM_UART0		2
++#define CLK_MM_I2C0		3
++#define CLK_MM_I2C1		4
++#define CLK_MM_SPI		5
+ 
+ #endif
+diff --git a/include/dt-bindings/reset/bflb,bl808-reset.h b/include/dt-bindings/reset/bflb,bl808-reset.h
+index 02bc09153ae..5132d2a3191 100644
+--- a/include/dt-bindings/reset/bflb,bl808-reset.h
++++ b/include/dt-bindings/reset/bflb,bl808-reset.h
+@@ -12,8 +12,17 @@
+ #define RST_GLB_SDH		0
+ #define RST_GLB_USB		1
+ #define RST_GLB_EMAC		2
++#define RST_GLB_UART0		3
++#define RST_GLB_UART1		4
++#define RST_GLB_UART2		5
++#define RST_GLB_I2C0		6
++#define RST_GLB_I2C1		7
++#define RST_GLB_SPI0		8
+ 
+ /* MM_GLB: resets of the multimedia domain */
+ #define RST_MM_UART0		0
++#define RST_MM_I2C0		1
++#define RST_MM_I2C1		2
++#define RST_MM_SPI		3
+ 
+ #endif

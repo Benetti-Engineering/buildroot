@@ -1,0 +1,179 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:10:03 +0100
+Subject: [PATCH] riscv: dts: bouffalolab: add Ethernet and USB to BL808 and
+ Pine64 Ox64
+
+Add the Ethernet MAC, the USB controller and its PHY to BL808.
+
+The Type-C port of Pine64 Ox64 has pull-downs on the CC pins, so enable
+it as a USB device. Add an overlay to use it as a host: VBUS is shared
+with the micro-USB port, that can power both the board and the port.
+
+There is no Ethernet PHY on the board, but all the RMII pins are on the
+header. Add an overlay for a PHY wired there.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/boot/dts/bouffalolab/Makefile      | 10 ++++++
+ .../bl808-pine64-ox64-ethernet.dtso           | 35 +++++++++++++++++++
+ .../bl808-pine64-ox64-usb-host.dtso           | 16 +++++++++
+ .../dts/bouffalolab/bl808-pine64-ox64.dts     | 14 ++++++++
+ arch/riscv/boot/dts/bouffalolab/bl808.dtsi    | 32 +++++++++++++++++
+ 5 files changed, 107 insertions(+)
+ create mode 100644 arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64-ethernet.dtso
+ create mode 100644 arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64-usb-host.dtso
+
+diff --git a/arch/riscv/boot/dts/bouffalolab/Makefile b/arch/riscv/boot/dts/bouffalolab/Makefile
+index 25aa07957390..f21d7381f39c 100644
+--- a/arch/riscv/boot/dts/bouffalolab/Makefile
++++ b/arch/riscv/boot/dts/bouffalolab/Makefile
+@@ -1,2 +1,12 @@
+ # SPDX-License-Identifier: GPL-2.0
+ dtb-$(CONFIG_ARCH_BOUFFALOLAB) += bl808-pine64-ox64.dtb
++dtb-$(CONFIG_ARCH_BOUFFALOLAB) += bl808-pine64-ox64-ethernet.dtbo
++dtb-$(CONFIG_ARCH_BOUFFALOLAB) += bl808-pine64-ox64-usb-host.dtbo
++
++bl808-pine64-ox64-ethernet-dtbs := bl808-pine64-ox64.dtb \
++	bl808-pine64-ox64-ethernet.dtbo
++dtb-$(CONFIG_ARCH_BOUFFALOLAB) += bl808-pine64-ox64-ethernet.dtb
++
++bl808-pine64-ox64-usb-host-dtbs := bl808-pine64-ox64.dtb \
++	bl808-pine64-ox64-usb-host.dtbo
++dtb-$(CONFIG_ARCH_BOUFFALOLAB) += bl808-pine64-ox64-usb-host.dtb
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64-ethernet.dtso b/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64-ethernet.dtso
+new file mode 100644
+index 000000000000..122e77eb2259
+--- /dev/null
++++ b/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64-ethernet.dtso
+@@ -0,0 +1,35 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * Ethernet on Pine64 Ox64 with an RMII PHY wired to the header
++ *
++ * GPIO24 REF_CLK (pin 17), driven by the PHY at 50 MHz
++ * GPIO25 TXD0 (pin 16), GPIO26 TXD1 (pin 20), GPIO30 TX_EN (pin 25)
++ * GPIO27 RXD0 (pin 19), GPIO28 RXD1 (pin 22), GPIO31 CRS_DV (pin 24)
++ * GPIO29 RX_ER (pin 21), GPIO32 MDC (pin 10), GPIO33 MDIO (pin 9)
++ *
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++/dts-v1/;
++/plugin/;
++
++&{/aliases} {
++	ethernet0 = "/soc/ethernet@20070000";
++};
++
++&emac {
++	pinctrl-names = "default";
++	pinctrl-0 = <&emac_pins>;
++	status = "okay";
++};
++
++&pinctrl {
++	emac_pins: emac-pins {
++		pins = "gpio24", "gpio25", "gpio26", "gpio27", "gpio28",
++		       "gpio29", "gpio30", "gpio31", "gpio32", "gpio33";
++		function = "emac";
++		bias-pull-up;
++		drive-strength = <1>;
++		input-schmitt-enable;
++	};
++};
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64-usb-host.dtso b/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64-usb-host.dtso
+new file mode 100644
+index 000000000000..8ace37f1f798
+--- /dev/null
++++ b/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64-usb-host.dtso
+@@ -0,0 +1,16 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * USB host on the Type-C port of Pine64 Ox64
++ *
++ * The board can't switch VBUS: it's shared with the micro-USB port and with
++ * pin 40, so power the board from one of them.
++ *
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++/dts-v1/;
++/plugin/;
++
++&usb {
++	dr_mode = "host";
++};
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64.dts b/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64.dts
+index d147ea5a706a..9e56bbd253c5 100644
+--- a/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64.dts
++++ b/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64.dts
+@@ -70,3 +70,17 @@ &uart3 {
+ 	pinctrl-0 = <&uart3_pins>;
+ 	status = "okay";
+ };
++
++/*
++ * The Type-C port has pull-downs on the CC pins, so it's wired as a device.
++ * See bl808-pine64-ox64-usb-host.dtso to use it as a host.
++ */
++&usb {
++	dr_mode = "peripheral";
++	status = "okay";
++};
++
++&usb2_phy {
++	phy-supply = <&vcc_3v3>;
++	status = "okay";
++};
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+index b77780c27fb1..b1c04169bc2c 100644
+--- a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
++++ b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+@@ -92,6 +92,14 @@ pinctrl: pinctrl@8c4 {
+ 			};
+ 		};
+ 
++		usb2_phy: phy@2000e500 {
++			compatible = "bflb,bl808-usb2-phy";
++			reg = <0x2000e500 0x8>;
++			clocks = <&xtal>;
++			#phy-cells = <0>;
++			status = "disabled";
++		};
++
+ 		sdhci: mmc@20060000 {
+ 			compatible = "bflb,bl808-sdhci";
+ 			reg = <0x20060000 0x200>;
+@@ -103,6 +111,30 @@ sdhci: mmc@20060000 {
+ 			status = "disabled";
+ 		};
+ 
++		emac: ethernet@20070000 {
++			compatible = "bflb,bl808-emac";
++			reg = <0x20070000 0x1000>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <24>;
++			clocks = <&glb CLK_GLB_EMAC_AHB>;
++			resets = <&glb RST_GLB_EMAC>;
++			phy-mode = "rmii";
++			status = "disabled";
++		};
++
++		usb: usb@20072000 {
++			compatible = "bflb,bl808-usb", "faraday,fotg210";
++			reg = <0x20072000 0x1000>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <21>;
++			clocks = <&glb CLK_GLB_USB_AHB>;
++			clock-names = "PCLK";
++			resets = <&glb RST_GLB_USB>;
++			phys = <&usb2_phy>;
++			phy-names = "usb2-phy";
++			status = "disabled";
++		};
++
+ 		uart3: serial@30002000 {
+ 			compatible = "bflb,bl808-uart";
+ 			reg = <0x30002000 0x1000>;

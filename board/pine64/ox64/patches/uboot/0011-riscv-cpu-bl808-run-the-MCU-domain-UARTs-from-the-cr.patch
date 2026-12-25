@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:40:07 +0100
+Subject: [PATCH] riscv: cpu: bl808: run the MCU domain UARTs from the crystal
+ oscillator
+
+U-Boot doesn't use them, but Linux can't select their clock, as that is done
+in the always-on domain.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/cpu/bl808/clock.c                 | 9 +++++++++
+ arch/riscv/include/asm/arch-bl808/hardware.h | 1 +
+ 2 files changed, 10 insertions(+)
+
+diff --git a/arch/riscv/cpu/bl808/clock.c b/arch/riscv/cpu/bl808/clock.c
+index 8088cbe6d3f..bdcbb6742b6 100644
+--- a/arch/riscv/cpu/bl808/clock.c
++++ b/arch/riscv/cpu/bl808/clock.c
+@@ -66,6 +66,11 @@
+ #define WIFIPLL_BASE			((void __iomem *)BL808_GLB_BASE + 0x810)
+ #define CPUPLL_BASE			((void __iomem *)BL808_CCI_BASE + 0x7d0)
+ 
++/* In the always-on domain */
++#define HBN_GLB				0x30
++#define  HBN_GLB_UART_CLK_SEL_XCLK	BIT(15)
++#define  HBN_GLB_XCLK_SEL_XTAL		BIT(0)
++
+ /* MM_GLB_CLK_CTRL_CPU */
+ #define CLK_CTRL_CPU_BCLK2X_PROT_DONE	BIT(20)
+ #define CLK_CTRL_CPU_BCLK2X_ACT_PULSE	BIT(18)
+@@ -277,4 +282,8 @@ void bl808_clock_init(void)
+ 	clrsetbits_le32(base + MM_GLB_CLK_CTRL_CPU, CLK_CTRL_CPU_UART_CLK_SEL,
+ 			FIELD_PREP(CLK_CTRL_CPU_UART_CLK_SEL,
+ 				   UART_CLK_SEL_XCLK));
++
++	/* The same for the ones of the MCU domain, for the operating system */
++	setbits_le32((void __iomem *)BL808_HBN_BASE + HBN_GLB,
++		     HBN_GLB_UART_CLK_SEL_XCLK | HBN_GLB_XCLK_SEL_XTAL);
+ }
+diff --git a/arch/riscv/include/asm/arch-bl808/hardware.h b/arch/riscv/include/asm/arch-bl808/hardware.h
+index d426d9f7c73..ab995d526f0 100644
+--- a/arch/riscv/include/asm/arch-bl808/hardware.h
++++ b/arch/riscv/include/asm/arch-bl808/hardware.h
+@@ -18,6 +18,7 @@
+ #define BL808_TZC_SEC_BASE		0x20005000
+ #define BL808_CCI_BASE			0x20008000
+ #define BL808_PDS_BASE			0x2000e000
++#define BL808_HBN_BASE			0x2000f000
+ #define BL808_MM_MISC_BASE		0x30000000
+ #define BL808_MM_GLB_BASE		0x30007000
+ #define BL808_PSRAM_UHS_BASE		0x3000f000

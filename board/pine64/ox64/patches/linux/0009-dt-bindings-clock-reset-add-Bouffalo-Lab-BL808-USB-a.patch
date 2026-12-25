@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Fri, 25 Dec 2026 23:59:15 +0100
+Subject: [PATCH] dt-bindings: clock, reset: add Bouffalo Lab BL808 USB and
+ EMAC
+
+Add the IDs of the bus clocks and of the resets of the USB controller and
+of the Ethernet MAC.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ include/dt-bindings/clock/bflb,bl808-clk.h   | 2 ++
+ include/dt-bindings/reset/bflb,bl808-reset.h | 2 ++
+ 2 files changed, 4 insertions(+)
+
+diff --git a/include/dt-bindings/clock/bflb,bl808-clk.h b/include/dt-bindings/clock/bflb,bl808-clk.h
+index f1c67626b43a..8188b1f204f4 100644
+--- a/include/dt-bindings/clock/bflb,bl808-clk.h
++++ b/include/dt-bindings/clock/bflb,bl808-clk.h
+@@ -13,6 +13,8 @@
+ #define CLK_GLB_WIFIPLL_DIV10	1
+ #define CLK_GLB_SDH		2
+ #define CLK_GLB_SDH_AHB		3
++#define CLK_GLB_USB_AHB		4
++#define CLK_GLB_EMAC_AHB	5
+ 
+ /* MM_GLB: clocks of the multimedia domain */
+ #define CLK_MM_XCLK		0
+diff --git a/include/dt-bindings/reset/bflb,bl808-reset.h b/include/dt-bindings/reset/bflb,bl808-reset.h
+index 3d0eace63667..02bc09153ae9 100644
+--- a/include/dt-bindings/reset/bflb,bl808-reset.h
++++ b/include/dt-bindings/reset/bflb,bl808-reset.h
+@@ -10,6 +10,8 @@
+ 
+ /* GLB: resets of the MCU domain */
+ #define RST_GLB_SDH		0
++#define RST_GLB_USB		1
++#define RST_GLB_EMAC		2
+ 
+ /* MM_GLB: resets of the multimedia domain */
+ #define RST_MM_UART0		0

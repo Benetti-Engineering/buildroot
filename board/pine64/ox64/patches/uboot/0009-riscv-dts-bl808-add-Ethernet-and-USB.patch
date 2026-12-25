@@ -1,0 +1,114 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:15:36 +0100
+Subject: [PATCH] riscv: dts: bl808: add Ethernet and USB
+
+Sync the device trees and their headers with the Linux ones.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/dts/bl808-pine64-ox64.dts         | 14 +++++++++
+ arch/riscv/dts/bl808.dtsi                    | 32 ++++++++++++++++++++
+ include/dt-bindings/clock/bflb,bl808-clk.h   |  2 ++
+ include/dt-bindings/reset/bflb,bl808-reset.h |  2 ++
+ 4 files changed, 50 insertions(+)
+
+diff --git a/arch/riscv/dts/bl808-pine64-ox64.dts b/arch/riscv/dts/bl808-pine64-ox64.dts
+index d147ea5a706..9e56bbd253c 100644
+--- a/arch/riscv/dts/bl808-pine64-ox64.dts
++++ b/arch/riscv/dts/bl808-pine64-ox64.dts
+@@ -70,3 +70,17 @@
+ 	pinctrl-0 = <&uart3_pins>;
+ 	status = "okay";
+ };
++
++/*
++ * The Type-C port has pull-downs on the CC pins, so it's wired as a device.
++ * See bl808-pine64-ox64-usb-host.dtso to use it as a host.
++ */
++&usb {
++	dr_mode = "peripheral";
++	status = "okay";
++};
++
++&usb2_phy {
++	phy-supply = <&vcc_3v3>;
++	status = "okay";
++};
+diff --git a/arch/riscv/dts/bl808.dtsi b/arch/riscv/dts/bl808.dtsi
+index b77780c27fb..b1c04169bc2 100644
+--- a/arch/riscv/dts/bl808.dtsi
++++ b/arch/riscv/dts/bl808.dtsi
+@@ -92,6 +92,14 @@
+ 			};
+ 		};
+ 
++		usb2_phy: phy@2000e500 {
++			compatible = "bflb,bl808-usb2-phy";
++			reg = <0x2000e500 0x8>;
++			clocks = <&xtal>;
++			#phy-cells = <0>;
++			status = "disabled";
++		};
++
+ 		sdhci: mmc@20060000 {
+ 			compatible = "bflb,bl808-sdhci";
+ 			reg = <0x20060000 0x200>;
+@@ -103,6 +111,30 @@
+ 			status = "disabled";
+ 		};
+ 
++		emac: ethernet@20070000 {
++			compatible = "bflb,bl808-emac";
++			reg = <0x20070000 0x1000>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <24>;
++			clocks = <&glb CLK_GLB_EMAC_AHB>;
++			resets = <&glb RST_GLB_EMAC>;
++			phy-mode = "rmii";
++			status = "disabled";
++		};
++
++		usb: usb@20072000 {
++			compatible = "bflb,bl808-usb", "faraday,fotg210";
++			reg = <0x20072000 0x1000>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <21>;
++			clocks = <&glb CLK_GLB_USB_AHB>;
++			clock-names = "PCLK";
++			resets = <&glb RST_GLB_USB>;
++			phys = <&usb2_phy>;
++			phy-names = "usb2-phy";
++			status = "disabled";
++		};
++
+ 		uart3: serial@30002000 {
+ 			compatible = "bflb,bl808-uart";
+ 			reg = <0x30002000 0x1000>;
+diff --git a/include/dt-bindings/clock/bflb,bl808-clk.h b/include/dt-bindings/clock/bflb,bl808-clk.h
+index f1c67626b43..8188b1f204f 100644
+--- a/include/dt-bindings/clock/bflb,bl808-clk.h
++++ b/include/dt-bindings/clock/bflb,bl808-clk.h
+@@ -13,6 +13,8 @@
+ #define CLK_GLB_WIFIPLL_DIV10	1
+ #define CLK_GLB_SDH		2
+ #define CLK_GLB_SDH_AHB		3
++#define CLK_GLB_USB_AHB		4
++#define CLK_GLB_EMAC_AHB	5
+ 
+ /* MM_GLB: clocks of the multimedia domain */
+ #define CLK_MM_XCLK		0
+diff --git a/include/dt-bindings/reset/bflb,bl808-reset.h b/include/dt-bindings/reset/bflb,bl808-reset.h
+index 3d0eace6366..02bc09153ae 100644
+--- a/include/dt-bindings/reset/bflb,bl808-reset.h
++++ b/include/dt-bindings/reset/bflb,bl808-reset.h
+@@ -10,6 +10,8 @@
+ 
+ /* GLB: resets of the MCU domain */
+ #define RST_GLB_SDH		0
++#define RST_GLB_USB		1
++#define RST_GLB_EMAC		2
+ 
+ /* MM_GLB: resets of the multimedia domain */
+ #define RST_MM_UART0		0

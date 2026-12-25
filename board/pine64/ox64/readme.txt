@@ -48,3 +48,47 @@ How to boot
 Connect a 3.3 V UART adapter that supports 2000000 baud to pin 32 (GPIO16, TX of
 the board), pin 31 (GPIO17, RX of the board) and GND, and open it at 2000000
 8N1. Insert the microSD card and power the board.
+
+How to use USB
+==============
+
+The Type-C port is a USB device: once connected to a PC it shows up as a serial
+port, that is /dev/ttyGS0 on the board.
+
+To use it as a host, add this line to /boot/extlinux/extlinux.conf:
+
+  fdtoverlays /boot/bl808-pine64-ox64-usb-host.dtbo
+
+The board can't switch the 5 V of the port, that is shared with the micro-USB
+port and with pin 40. Power the board from one of them, and don't connect
+another host to the Type-C port.
+
+How to use Ethernet
+===================
+
+The board has no Ethernet PHY. An RMII one, that also gives the 50 MHz reference
+clock, can be connected to the header:
+
+  REF_CLK pin 17    TXD0  pin 16    RXD0   pin 19    MDC  pin 10
+  TX_EN   pin 25    TXD1  pin 20    RXD1   pin 22    MDIO pin 9
+                    RX_ER pin 21    CRS_DV pin 24
+
+Then add this line to /boot/extlinux/extlinux.conf:
+
+  fdtoverlays /boot/bl808-pine64-ox64-ethernet.dtbo
+
+and get an address with:
+
+  # udhcpc -i eth0
+
+To use both, put the two overlays on the same line, separated by a space.
+
+How to use UART, I2C and SPI
+============================
+
+UART0-2, I2C0-3 and SPI0-1 are supported but disabled, as their pins depend on
+what is connected to the header. Enable them with a device tree overlay that
+sets the pins too, and add it to the fdtoverlays line above. The chip selects of
+SPI must be GPIOs.
+
+The SPI NOR flash is /dev/mtd0. U-Boot and OpenSBI are at its start.

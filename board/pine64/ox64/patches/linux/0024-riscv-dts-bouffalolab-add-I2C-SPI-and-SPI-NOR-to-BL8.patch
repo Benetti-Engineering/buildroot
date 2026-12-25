@@ -1,0 +1,148 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:40:02 +0100
+Subject: [PATCH] riscv: dts: bouffalolab: add I2C, SPI and SPI NOR to BL808
+ and Pine64 Ox64
+
+I2C and SPI are only on the pin headers of Pine64 Ox64, so leave them
+disabled.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ .../dts/bouffalolab/bl808-pine64-ox64.dts     | 11 +++
+ arch/riscv/boot/dts/bouffalolab/bl808.dtsi    | 78 +++++++++++++++++++
+ 2 files changed, 89 insertions(+)
+
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64.dts b/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64.dts
+index 9e56bbd253c5..f2b98639fd25 100644
+--- a/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64.dts
++++ b/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64.dts
+@@ -65,6 +65,17 @@ &sdhci {
+ 	status = "okay";
+ };
+ 
++/* 16 MiB, U-Boot and OpenSBI are at the start */
++&sflash {
++	status = "okay";
++
++	flash@0 {
++		compatible = "jedec,spi-nor";
++		reg = <0>;
++		spi-max-frequency = <40000000>;
++	};
++};
++
+ &uart3 {
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&uart3_pins>;
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+index cb9547eb8714..0df1d1a46f53 100644
+--- a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
++++ b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+@@ -112,6 +112,42 @@ uart1: serial@2000a100 {
+ 			status = "disabled";
+ 		};
+ 
++		spi0: spi@2000a200 {
++			compatible = "bflb,bl808-spi";
++			reg = <0x2000a200 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <27>;
++			clocks = <&glb CLK_GLB_SPI0>;
++			resets = <&glb RST_GLB_SPI0>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
++		i2c0: i2c@2000a300 {
++			compatible = "bflb,bl808-i2c";
++			reg = <0x2000a300 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <32>;
++			clocks = <&glb CLK_GLB_I2C0>;
++			resets = <&glb RST_GLB_I2C0>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
++		i2c1: i2c@2000a900 {
++			compatible = "bflb,bl808-i2c";
++			reg = <0x2000a900 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <39>;
++			clocks = <&glb CLK_GLB_I2C1>;
++			resets = <&glb RST_GLB_I2C1>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
+ 		uart2: serial@2000aa00 {
+ 			compatible = "bflb,bl808-uart";
+ 			reg = <0x2000aa00 0x100>;
+@@ -122,6 +158,15 @@ uart2: serial@2000aa00 {
+ 			status = "disabled";
+ 		};
+ 
++		sflash: spi@2000b000 {
++			compatible = "bflb,bl808-sflash";
++			reg = <0x2000b000 0x1000>;
++			clocks = <&glb CLK_GLB_SFLASH>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
+ 		usb2_phy: phy@2000e500 {
+ 			compatible = "bflb,bl808-usb2-phy";
+ 			reg = <0x2000e500 0x8>;
+@@ -174,6 +219,28 @@ uart3: serial@30002000 {
+ 			status = "disabled";
+ 		};
+ 
++		i2c2: i2c@30003000 {
++			compatible = "bflb,bl808-i2c";
++			reg = <0x30003000 0x1000>;
++			interrupts = <21 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&mm_glb CLK_MM_I2C0>;
++			resets = <&mm_glb RST_MM_I2C0>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
++		i2c3: i2c@30004000 {
++			compatible = "bflb,bl808-i2c";
++			reg = <0x30004000 0x1000>;
++			interrupts = <22 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&mm_glb CLK_MM_I2C1>;
++			resets = <&mm_glb RST_MM_I2C1>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
+ 		mm_glb: clock-controller@30007000 {
+ 			compatible = "bflb,bl808-mm-glb";
+ 			reg = <0x30007000 0x1000>;
+@@ -182,6 +249,17 @@ mm_glb: clock-controller@30007000 {
+ 			#reset-cells = <1>;
+ 		};
+ 
++		spi1: spi@30008000 {
++			compatible = "bflb,bl808-spi";
++			reg = <0x30008000 0x1000>;
++			interrupts = <23 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&mm_glb CLK_MM_SPI>;
++			resets = <&mm_glb RST_MM_SPI>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
+ 		plic: interrupt-controller@e0000000 {
+ 			compatible = "bflb,bl808-plic", "thead,c900-plic";
+ 			reg = <0xe0000000 0x4000000>;
