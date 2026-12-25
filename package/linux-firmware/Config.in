@@ -69,6 +69,14 @@ config BR2_PACKAGE_LINUX_FIRMWARE_QCOM_ADRENO
 	help
 	  Firmware files for Qualcomm Adreno GPU firmware
 
+config BR2_PACKAGE_LINUX_FIRMWARE_QCOM_QUP
+	bool "Qualcomm QUP serial engine firmware"
+	help
+	  Firmware files for the serial engines (I2C, SPI, UART) of the
+	  Qualcomm Universal Peripheral (QUP) wrappers. They are loaded
+	  by the kernel on the platforms where the boot firmware does
+	  not do it.
+
 config BR2_PACKAGE_LINUX_FIRMWARE_MFC_V8
 	bool "Samsung MFC video encoder/decoder v8 firmware"
 	help
