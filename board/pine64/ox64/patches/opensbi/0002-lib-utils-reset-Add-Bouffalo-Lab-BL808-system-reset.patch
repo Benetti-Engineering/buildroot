@@ -1,0 +1,147 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Fri, 25 Dec 2026 23:06:09 +0100
+Subject: [PATCH] lib: utils/reset: Add Bouffalo Lab BL808 system reset driver
+
+The whole BL808 is reset with a bit of its global register block. The boot
+ROM expects the MCU domain to run from the internal RC oscillator, so switch
+to it first.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ lib/utils/reset/Kconfig            |  4 ++
+ lib/utils/reset/fdt_reset_bl808.c  | 81 ++++++++++++++++++++++++++++++
+ lib/utils/reset/objects.mk         |  3 ++
+ platform/generic/configs/defconfig |  1 +
+ 4 files changed, 89 insertions(+)
+ create mode 100644 lib/utils/reset/fdt_reset_bl808.c
+
+diff --git a/lib/utils/reset/Kconfig b/lib/utils/reset/Kconfig
+index b2ac120e..0d701dc9 100644
+--- a/lib/utils/reset/Kconfig
++++ b/lib/utils/reset/Kconfig
+@@ -14,6 +14,10 @@ config FDT_RESET_ATCWDT200
+ 	depends on FDT_HSM_ANDES_ATCSMU
+ 	default n
+ 
++config FDT_RESET_BL808
++	bool "Bouffalo Lab BL808 FDT reset driver"
++	default n
++
+ config FDT_RESET_GPIO
+ 	bool "GPIO FDT reset driver"
+ 	depends on FDT_GPIO
+diff --git a/lib/utils/reset/fdt_reset_bl808.c b/lib/utils/reset/fdt_reset_bl808.c
+new file mode 100644
+index 00000000..af46be9a
+--- /dev/null
++++ b/lib/utils/reset/fdt_reset_bl808.c
+@@ -0,0 +1,81 @@
++/*
++ * SPDX-License-Identifier: BSD-2-Clause
++ *
++ * Copyright (c) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#include <sbi/riscv_io.h>
++#include <sbi/sbi_bitops.h>
++#include <sbi/sbi_error.h>
++#include <sbi/sbi_system.h>
++#include <sbi_utils/fdt/fdt_driver.h>
++#include <sbi_utils/fdt/fdt_helper.h>
++
++#define GLB_SWRST_CFG2			0x548
++#define GLB_CTRL_PWRON_RST		BIT(0)
++
++/* The clock source of the MCU domain is selected in the always-on domain */
++#define HBN_OFFSET			0xf000
++#define HBN_GLB				0x30
++#define HBN_ROOT_CLK_SEL_PLL		BIT(1)
++#define HBN_ROOT_CLK_SEL_XTAL		BIT(0)
++
++static volatile char *glb_base;
++
++static int bl808_system_reset_check(u32 type, u32 reason)
++{
++	switch (type) {
++	case SBI_SRST_RESET_TYPE_COLD_REBOOT:
++	case SBI_SRST_RESET_TYPE_WARM_REBOOT:
++		return 1;
++	}
++
++	return 0;
++}
++
++static void bl808_system_reset(u32 type, u32 reason)
++{
++	volatile char *hbn_glb = glb_base + HBN_OFFSET + HBN_GLB;
++	volatile char *swrst = glb_base + GLB_SWRST_CFG2;
++
++	/* The boot ROM expects to start from the internal RC oscillator */
++	writel(readl(hbn_glb) & ~HBN_ROOT_CLK_SEL_XTAL, hbn_glb);
++	writel(readl(hbn_glb) & ~HBN_ROOT_CLK_SEL_PLL, hbn_glb);
++
++	/* The reset is triggered by the rising edge */
++	writel(readl(swrst) & ~GLB_CTRL_PWRON_RST, swrst);
++	writel(readl(swrst) | GLB_CTRL_PWRON_RST, swrst);
++}
++
++static struct sbi_system_reset_device bl808_reset = {
++	.name = "bl808-reset",
++	.system_reset_check = bl808_system_reset_check,
++	.system_reset = bl808_system_reset,
++};
++
++static int bl808_reset_init(const void *fdt, int nodeoff,
++			    const struct fdt_match *match)
++{
++	uint64_t reg_addr;
++	int rc;
++
++	rc = fdt_get_node_addr_size(fdt, nodeoff, 0, &reg_addr, NULL);
++	if (rc < 0 || !reg_addr)
++		return SBI_ENODEV;
++
++	glb_base = (volatile char *)(unsigned long)reg_addr;
++
++	sbi_system_reset_add_device(&bl808_reset);
++
++	return 0;
++}
++
++static const struct fdt_match bl808_reset_match[] = {
++	{ .compatible = "bflb,bl808-glb" },
++	{ },
++};
++
++const struct fdt_driver fdt_reset_bl808 = {
++	.match_table = bl808_reset_match,
++	.init = bl808_reset_init,
++};
+diff --git a/lib/utils/reset/objects.mk b/lib/utils/reset/objects.mk
+index 38b4e306..5721b99c 100644
+--- a/lib/utils/reset/objects.mk
++++ b/lib/utils/reset/objects.mk
+@@ -10,6 +10,9 @@
+ carray-fdt_early_drivers-$(CONFIG_FDT_RESET_ATCWDT200) += fdt_reset_atcwdt200
+ libsbiutils-objs-$(CONFIG_FDT_RESET_ATCWDT200) += reset/fdt_reset_atcwdt200.o
+ 
++carray-fdt_early_drivers-$(CONFIG_FDT_RESET_BL808) += fdt_reset_bl808
++libsbiutils-objs-$(CONFIG_FDT_RESET_BL808) += reset/fdt_reset_bl808.o
++
+ carray-fdt_early_drivers-$(CONFIG_FDT_RESET_GPIO) += fdt_poweroff_gpio
+ carray-fdt_early_drivers-$(CONFIG_FDT_RESET_GPIO) += fdt_reset_gpio
+ libsbiutils-objs-$(CONFIG_FDT_RESET_GPIO) += reset/fdt_reset_gpio.o
+diff --git a/platform/generic/configs/defconfig b/platform/generic/configs/defconfig
+index e7bf3ae0..0ae079a7 100644
+--- a/platform/generic/configs/defconfig
++++ b/platform/generic/configs/defconfig
+@@ -48,6 +48,7 @@ CONFIG_FDT_REGMAP=y
+ CONFIG_FDT_REGMAP_SYSCON=y
+ CONFIG_FDT_RESET=y
+ CONFIG_FDT_RESET_ATCWDT200=y
++CONFIG_FDT_RESET_BL808=y
+ CONFIG_FDT_RESET_GPIO=y
+ CONFIG_FDT_RESET_LITEX=y
+ CONFIG_FDT_RESET_HTIF=y

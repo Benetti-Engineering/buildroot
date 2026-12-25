@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Fri, 25 Dec 2026 23:06:09 +0100
+Subject: [PATCH] platform: generic: thead: Add Bouffalo Lab BL808
+
+BL808 has a T-Head C906 core, with the same PMU as the other SoCs in the
+list.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ platform/generic/thead/thead-generic.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/platform/generic/thead/thead-generic.c b/platform/generic/thead/thead-generic.c
+index fef0871b..21ed518d 100644
+--- a/platform/generic/thead/thead-generic.c
++++ b/platform/generic/thead/thead-generic.c
+@@ -61,6 +61,7 @@ static const struct thead_generic_quirks thead_pmu_quirks = {
+ };
+ 
+ static const struct fdt_match thead_generic_match[] = {
++	{ .compatible = "bflb,bl808", .data = &thead_pmu_quirks },
+ 	{ .compatible = "canaan,kendryte-k230", .data = &thead_pmu_quirks },
+ 	{ .compatible = "sophgo,cv1800b", .data = &thead_pmu_quirks },
+ 	{ .compatible = "sophgo,cv1812h", .data = &thead_pmu_quirks },

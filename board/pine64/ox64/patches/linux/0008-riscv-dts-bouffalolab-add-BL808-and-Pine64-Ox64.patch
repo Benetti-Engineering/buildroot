@@ -1,0 +1,289 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Fri, 25 Dec 2026 23:03:37 +0100
+Subject: [PATCH] riscv: dts: bouffalolab: add BL808 and Pine64 Ox64
+
+Pine64 Ox64 is a small board with Bouffalo Lab BL808, that has a
+64-bit T-Head
+C906 core and 64 MiB of embedded PSRAM.
+
+Describe what is needed to boot from an SD card with the console on
+UART3, that
+is on pins 31 (RX) and 32 (TX) of the header.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ MAINTAINERS                                   |   9 ++
+ arch/riscv/boot/dts/Makefile                  |   1 +
+ arch/riscv/boot/dts/bouffalolab/Makefile      |   2 +
+ .../dts/bouffalolab/bl808-pine64-ox64.dts     |  72 +++++++++
+ arch/riscv/boot/dts/bouffalolab/bl808.dtsi    | 139 ++++++++++++++++++
+ 5 files changed, 223 insertions(+)
+ create mode 100644 arch/riscv/boot/dts/bouffalolab/Makefile
+ create mode 100644 arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64.dts
+ create mode 100644 arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+
+diff --git a/MAINTAINERS b/MAINTAINERS
+index 108f16c465a4..1ad4bbaab657 100644
+--- a/MAINTAINERS
++++ b/MAINTAINERS
+@@ -24175,6 +24175,15 @@ F:	arch/riscv/
+ N:	riscv
+ K:	riscv
+ 
++RISC-V BOUFFALO LAB SoC SUPPORT
++M:	Giulio Benetti <giulio.benetti@benettiengineering.com>
++L:	linux-riscv@lists.infradead.org
++S:	Maintained
++F:	Documentation/devicetree/bindings/riscv/bouffalolab.yaml
++F:	Documentation/devicetree/bindings/soc/bouffalolab/
++F:	arch/riscv/boot/dts/bouffalolab/
++N:	bl808
++
+ RISC-V IOMMU
+ M:	Tomasz Jeznach <tomasz.jeznach@linux.dev>
+ L:	iommu@lists.linux.dev
+diff --git a/arch/riscv/boot/dts/Makefile b/arch/riscv/boot/dts/Makefile
+index 69d8751fb17c..294f9c119f8f 100644
+--- a/arch/riscv/boot/dts/Makefile
++++ b/arch/riscv/boot/dts/Makefile
+@@ -2,6 +2,7 @@
+ subdir-y += allwinner
+ subdir-y += andes
+ subdir-y += anlogic
++subdir-y += bouffalolab
+ subdir-y += canaan
+ subdir-y += eswin
+ subdir-y += microchip
+diff --git a/arch/riscv/boot/dts/bouffalolab/Makefile b/arch/riscv/boot/dts/bouffalolab/Makefile
+new file mode 100644
+index 000000000000..25aa07957390
+--- /dev/null
++++ b/arch/riscv/boot/dts/bouffalolab/Makefile
+@@ -0,0 +1,2 @@
++# SPDX-License-Identifier: GPL-2.0
++dtb-$(CONFIG_ARCH_BOUFFALOLAB) += bl808-pine64-ox64.dtb
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64.dts b/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64.dts
+new file mode 100644
+index 000000000000..d147ea5a706a
+--- /dev/null
++++ b/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64.dts
+@@ -0,0 +1,72 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#include "bl808.dtsi"
++
++/ {
++	model = "Pine64 Ox64";
++	compatible = "pine64,ox64", "bflb,bl808";
++
++	aliases {
++		mmc0 = &sdhci;
++		serial0 = &uart3;
++	};
++
++	chosen {
++		stdout-path = "serial0:2000000n8";
++	};
++
++	/* PSRAM embedded in the SoC */
++	memory@50000000 {
++		device_type = "memory";
++		reg = <0x50000000 0x4000000>;
++	};
++
++	vcc_3v3: regulator-3v3 {
++		compatible = "regulator-fixed";
++		regulator-name = "vcc_3v3";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		regulator-always-on;
++	};
++};
++
++&pinctrl {
++	sdhci_pins: sdhci-pins {
++		pins = "gpio0", "gpio1", "gpio2", "gpio3", "gpio4", "gpio5";
++		function = "sdh";
++		bias-pull-up;
++		drive-strength = <2>;
++		input-schmitt-enable;
++	};
++
++	uart3_pins: uart3-pins {
++		pins = "gpio16", "gpio17";
++		function = "uart3";
++		bias-pull-up;
++		input-schmitt-enable;
++	};
++};
++
++&sdhci {
++	pinctrl-names = "default";
++	pinctrl-0 = <&sdhci_pins>;
++	bus-width = <4>;
++	cap-sd-highspeed;
++	disable-wp;
++	no-1-8-v;
++	no-mmc;
++	no-sdio;
++	broken-cd;
++	vmmc-supply = <&vcc_3v3>;
++	vqmmc-supply = <&vcc_3v3>;
++	status = "okay";
++};
++
++&uart3 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart3_pins>;
++	status = "okay";
++};
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+new file mode 100644
+index 000000000000..b77780c27fb1
+--- /dev/null
++++ b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+@@ -0,0 +1,139 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * Bouffalo Lab BL808, as seen from its 64-bit D0 core
++ *
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++/dts-v1/;
++
++#include <dt-bindings/clock/bflb,bl808-clk.h>
++#include <dt-bindings/interrupt-controller/irq.h>
++#include <dt-bindings/reset/bflb,bl808-reset.h>
++
++/ {
++	compatible = "bflb,bl808";
++	#address-cells = <1>;
++	#size-cells = <1>;
++
++	cpus {
++		#address-cells = <1>;
++		#size-cells = <0>;
++		timebase-frequency = <1000000>;
++
++		cpu0: cpu@0 {
++			compatible = "thead,c906", "riscv";
++			device_type = "cpu";
++			reg = <0>;
++			d-cache-block-size = <64>;
++			d-cache-sets = <256>;
++			d-cache-size = <32768>;
++			i-cache-block-size = <64>;
++			i-cache-sets = <128>;
++			i-cache-size = <32768>;
++			mmu-type = "riscv,sv39";
++			riscv,isa = "rv64imafdc";
++			riscv,isa-base = "rv64i";
++			riscv,isa-extensions = "i", "m", "a", "f", "d", "c",
++					       "zicntr", "zicsr", "zifencei",
++					       "zihpm";
++
++			cpu0_intc: interrupt-controller {
++				compatible = "riscv,cpu-intc";
++				interrupt-controller;
++				#interrupt-cells = <1>;
++			};
++		};
++	};
++
++	xtal: xtal-clk {
++		compatible = "fixed-clock";
++		clock-frequency = <40000000>;
++		clock-output-names = "xtal";
++		#clock-cells = <0>;
++	};
++
++	soc {
++		compatible = "simple-bus";
++		interrupt-parent = <&plic>;
++		#address-cells = <1>;
++		#size-cells = <1>;
++		dma-noncoherent;
++		ranges;
++
++		glb: system-controller@20000000 {
++			compatible = "bflb,bl808-glb", "simple-mfd";
++			reg = <0x20000000 0x1000>;
++			ranges = <0x0 0x20000000 0x1000>;
++			clocks = <&xtal>;
++			#address-cells = <1>;
++			#size-cells = <1>;
++			#clock-cells = <1>;
++			#reset-cells = <1>;
++
++			mcu_intc: interrupt-controller@50 {
++				compatible = "bflb,bl808-mcu-intc";
++				reg = <0x50 0x18>;
++				interrupts = <81 IRQ_TYPE_LEVEL_HIGH>;
++				interrupt-controller;
++				#interrupt-cells = <1>;
++			};
++
++			pinctrl: pinctrl@8c4 {
++				compatible = "bflb,bl808-pinctrl";
++				reg = <0x8c4 0xb8>;
++				interrupt-parent = <&mcu_intc>;
++				interrupts = <44>;
++				gpio-controller;
++				#gpio-cells = <2>;
++				gpio-ranges = <&pinctrl 0 0 46>;
++				interrupt-controller;
++				#interrupt-cells = <2>;
++			};
++		};
++
++		sdhci: mmc@20060000 {
++			compatible = "bflb,bl808-sdhci";
++			reg = <0x20060000 0x200>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <17>;
++			clocks = <&glb CLK_GLB_SDH>, <&glb CLK_GLB_SDH_AHB>;
++			clock-names = "core", "bus";
++			resets = <&glb RST_GLB_SDH>;
++			status = "disabled";
++		};
++
++		uart3: serial@30002000 {
++			compatible = "bflb,bl808-uart";
++			reg = <0x30002000 0x1000>;
++			interrupts = <20 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&mm_glb CLK_MM_UART0>;
++			resets = <&mm_glb RST_MM_UART0>;
++			status = "disabled";
++		};
++
++		mm_glb: clock-controller@30007000 {
++			compatible = "bflb,bl808-mm-glb";
++			reg = <0x30007000 0x1000>;
++			clocks = <&xtal>;
++			#clock-cells = <1>;
++			#reset-cells = <1>;
++		};
++
++		plic: interrupt-controller@e0000000 {
++			compatible = "bflb,bl808-plic", "thead,c900-plic";
++			reg = <0xe0000000 0x4000000>;
++			interrupts-extended = <&cpu0_intc 11>, <&cpu0_intc 9>;
++			interrupt-controller;
++			#address-cells = <0>;
++			#interrupt-cells = <2>;
++			riscv,ndev = <82>;
++		};
++
++		clint: timer@e4000000 {
++			compatible = "bflb,bl808-clint", "thead,c900-clint";
++			reg = <0xe4000000 0x10000>;
++			interrupts-extended = <&cpu0_intc 3>, <&cpu0_intc 7>;
++		};
++	};
++};

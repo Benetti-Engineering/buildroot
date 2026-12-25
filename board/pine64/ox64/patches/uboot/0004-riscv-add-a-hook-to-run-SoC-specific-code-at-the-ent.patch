@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Fri, 25 Dec 2026 23:06:32 +0100
+Subject: [PATCH] riscv: add a hook to run SoC specific code at the entry point
+
+On some SoCs something must run before anything else in start.S. For
+example the BootROM of Bouffalo Lab BL808 runs on a 32-bit core,
+that has to start the 64-bit one at the same entry point.
+
+Let the SoC provide it as a macro in <asm/arch/boot0.h>, in the same
+way as ARM does.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/Kconfig     | 13 +++++++++++++
+ arch/riscv/cpu/start.S |  8 ++++++++
+ 2 files changed, 21 insertions(+)
+
+diff --git a/arch/riscv/Kconfig b/arch/riscv/Kconfig
+index c1b2890f1f3..760effda57a 100644
+--- a/arch/riscv/Kconfig
++++ b/arch/riscv/Kconfig
+@@ -399,6 +399,19 @@ config SPL_RISCV_ACLINT
+ 	  The RISC-V ACLINT block holds memory-mapped control and status registers
+ 	  associated with software and timer interrupts.
+ 
++config RISCV_SOC_BOOT0_HOOK
++	bool
++	help
++	  Run a SoC specific macro, provided by <asm/arch/boot0.h>, before any
++	  other instruction of U-Boot.
++
++config SPL_RISCV_SOC_BOOT0_HOOK
++	bool
++	depends on SPL
++	help
++	  Run a SoC specific macro, provided by <asm/arch/boot0.h>, before any
++	  other instruction of U-Boot SPL.
++
+ config SIFIVE_CACHE
+ 	bool
+ 	help
+diff --git a/arch/riscv/cpu/start.S b/arch/riscv/cpu/start.S
+index 7bafdfd390a..f38acb6c430 100644
+--- a/arch/riscv/cpu/start.S
++++ b/arch/riscv/cpu/start.S
+@@ -39,6 +39,14 @@ secondary_harts_relocation_error:
+ .section .text
+ .globl _start
+ _start:
++#if CONFIG_IS_ENABLED(RISCV_SOC_BOOT0_HOOK)
++	/*
++	 * SoCs that must run something before anything else, from wherever the
++	 * boot ROM put us, provide it as a macro in this header.
++	 */
++#include <asm/arch/boot0.h>
++	RISCV_SOC_BOOT0_HOOK
++#endif
+ #if CONFIG_IS_ENABLED(RISCV_MMODE)
+ 	csrr	a0, CSR_MHARTID
+ #endif

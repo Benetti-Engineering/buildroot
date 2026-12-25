@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Fri, 25 Dec 2026 23:03:35 +0100
+Subject: [PATCH] riscv: add Bouffalo Lab SoC family Kconfig support
+
+The first supported SoC is BL808. Its 64-bit core is a T-Head C906,
+that needs
+the T-Head errata for the memory types in the page tables and for
+the cache
+maintenance.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/Kconfig.socs | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/arch/riscv/Kconfig.socs b/arch/riscv/Kconfig.socs
+index cecbce0c4983..849ed5f0c04b 100644
+--- a/arch/riscv/Kconfig.socs
++++ b/arch/riscv/Kconfig.socs
+@@ -12,6 +12,16 @@ config ARCH_ANLOGIC
+ 	help
+ 	  This enables support for Anlogic SoC platform hardware.
+ 
++config ARCH_BOUFFALOLAB
++	bool "Bouffalo Lab SoCs"
++	depends on MMU
++	select ERRATA_THEAD
++	help
++	  This enables support for Bouffalo Lab SoC platform hardware.
++
++	  At the moment it is only BL808, on its 64-bit T-Head C906 core. The
++	  other cores of the SoC are 32-bit, have no MMU, and are not used.
++
+ config ARCH_ESWIN
+ 	bool "ESWIN SoCs"
+ 	help

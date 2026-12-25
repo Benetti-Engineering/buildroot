@@ -1332,6 +1332,7 @@ F:	board/freescale/imx6ullevk/
 F:	board/freescale/imxrt1050evk/
 F:	board/mangopi/mq1rdw2/
 F:	board/olimex/a*
+F:	board/pine64/ox64/
 F:	board/pine64/rockpro64
 F:	configs/amarula_vyasa_rk3288_defconfig
 F:	configs/asus_tinker_rk3288_defconfig
@@ -1342,6 +1343,7 @@ F:	configs/imx6ullevk_defconfig
 F:	configs/imxrt1050-evk_defconfig
 F:	configs/mangopi_mq1rdw2_defconfig
 F:	configs/olimex_a*
+F:	configs/pine64_ox64_defconfig
 F:	configs/rockpro64_defconfig
 F:	package/at/
 F:	package/bind/
