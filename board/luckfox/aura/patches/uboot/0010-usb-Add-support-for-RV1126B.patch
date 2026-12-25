@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:36:18 +0100
+Subject: [PATCH] usb: Add support for RV1126B
+
+Add the compatible string of the DWC3 controller and the product ID
+used by the BootROM.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/usb/dwc3/dwc3-generic.c | 1 +
+ drivers/usb/gadget/Kconfig      | 1 +
+ 2 files changed, 2 insertions(+)
+
+diff --git a/drivers/usb/dwc3/dwc3-generic.c b/drivers/usb/dwc3/dwc3-generic.c
+index 3f6e3d40850..b88c71901f9 100644
+--- a/drivers/usb/dwc3/dwc3-generic.c
++++ b/drivers/usb/dwc3/dwc3-generic.c
+@@ -753,6 +753,7 @@ static const struct udevice_id dwc3_glue_ids[] = {
+ 	{ .compatible = "rockchip,rk3568-dwc3", .data = (ulong)&rk_ops },
+ 	{ .compatible = "rockchip,rk3576-dwc3", .data = (ulong)&rk_ops },
+ 	{ .compatible = "rockchip,rk3588-dwc3", .data = (ulong)&rk_ops },
++	{ .compatible = "rockchip,rv1126b-dwc3", .data = (ulong)&rk_ops },
+ 	{ .compatible = "qcom,dwc3", .data = (ulong)&qcom_ops },
+ 	{ .compatible = "qcom,snps-dwc3", .data = (ulong)&qcom_flat_dt_ops },
+ 	{ .compatible = "fsl,imx8mp-dwc3", .data = (ulong)&imx8mp_ops },
+diff --git a/drivers/usb/gadget/Kconfig b/drivers/usb/gadget/Kconfig
+index e42d5a43696..c694ed0ad58 100644
+--- a/drivers/usb/gadget/Kconfig
++++ b/drivers/usb/gadget/Kconfig
+@@ -90,6 +90,7 @@ config USB_GADGET_PRODUCT_NUM
+ 	default 0x350c if ROCKCHIP_RK3528
+ 	default 0x350e if ROCKCHIP_RK3576
+ 	default 0x350f if ROCKCHIP_RK3506
++	default 0x110f if ROCKCHIP_RV1126B
+ 	default 0x4ee0 if ARCH_SNAPDRAGON
+ 	default 0x0
+ 	help

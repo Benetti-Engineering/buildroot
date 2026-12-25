@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:36:18 +0100
+Subject: [PATCH] adc: rockchip-saradc: Add support for RV1126B
+
+This is the v2 controller with 13 bits of resolution and a 24 MHz clock,
+which needs a longer start-up delay.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/adc/rockchip-saradc.c | 15 ++++++++++++++-
+ 1 file changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/adc/rockchip-saradc.c b/drivers/adc/rockchip-saradc.c
+index 1515951403c..8ffd003ebc5 100644
+--- a/drivers/adc/rockchip-saradc.c
++++ b/drivers/adc/rockchip-saradc.c
+@@ -70,6 +70,8 @@ struct rockchip_saradc_data {
+ 	int				num_bits;
+ 	int				num_channels;
+ 	unsigned long			clk_rate;
++	/* start-up delay in converter clock cycles, v2 only, 0 for default */
++	u32				t_das_soc;
+ 	int (*channel_data)(struct udevice *dev, int channel, unsigned int *data);
+ 	int (*start_channel)(struct udevice *dev, int channel);
+ 	int (*stop)(struct udevice *dev);
+@@ -173,7 +175,7 @@ int rockchip_saradc_start_channel_v2(struct udevice *dev, int channel)
+ 	if (priv->reset)
+ 		rockchip_saradc_reset_controller(priv->reset);
+ 
+-	writel(0xc, &priv->regs.v2->t_das_soc);
++	writel(priv->data->t_das_soc ?: 0xc, &priv->regs.v2->t_das_soc);
+ 	writel(0x20, &priv->regs.v2->t_pd_soc);
+ 
+ 	/* Acknowledge any previous interrupt */
+@@ -355,6 +357,15 @@ static const struct rockchip_saradc_data rk3588_saradc_data = {
+ 	.start_channel = rockchip_saradc_start_channel_v2,
+ };
+ 
++static const struct rockchip_saradc_data rv1126b_saradc_data = {
++	.num_bits = 13,
++	.num_channels = 8,
++	.clk_rate = 24000000,
++	.t_das_soc = 0x14,
++	.channel_data = rockchip_saradc_channel_data_v2,
++	.start_channel = rockchip_saradc_start_channel_v2,
++};
++
+ static const struct udevice_id rockchip_saradc_ids[] = {
+ 	{ .compatible = "rockchip,saradc",
+ 	  .data = (ulong)&saradc_data },
+@@ -366,6 +377,8 @@ static const struct udevice_id rockchip_saradc_ids[] = {
+ 	  .data = (ulong)&rk3528_saradc_data },
+ 	{ .compatible = "rockchip,rk3588-saradc",
+ 	  .data = (ulong)&rk3588_saradc_data },
++	{ .compatible = "rockchip,rv1126b-saradc",
++	  .data = (ulong)&rv1126b_saradc_data },
+ 	{ }
+ };
+ 

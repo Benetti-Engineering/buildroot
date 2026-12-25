@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:12:03 +0100
+Subject: [PATCH] dt-bindings: watchdog: snps,dw-wdt: Add RV1126B
+
+Add the compatible string of the RV1126B watchdog.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ Documentation/devicetree/bindings/watchdog/snps,dw-wdt.yaml | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/watchdog/snps,dw-wdt.yaml b/Documentation/devicetree/bindings/watchdog/snps,dw-wdt.yaml
+index 2b16b7c2787b..7a6036431eae 100644
+--- a/Documentation/devicetree/bindings/watchdog/snps,dw-wdt.yaml
++++ b/Documentation/devicetree/bindings/watchdog/snps,dw-wdt.yaml
+@@ -38,6 +38,7 @@ properties:
+               - rockchip,rv1106-wdt
+               - rockchip,rv1108-wdt
+               - rockchip,rv1126-wdt
++              - rockchip,rv1126b-wdt
+           - const: snps,dw-wdt
+ 
+   reg:

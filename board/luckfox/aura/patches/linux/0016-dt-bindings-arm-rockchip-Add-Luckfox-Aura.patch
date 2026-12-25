@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:12:04 +0100
+Subject: [PATCH] dt-bindings: arm: rockchip: Add Luckfox Aura
+
+The Luckfox Aura is a single board computer with the Rockchip RV1126B.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ Documentation/devicetree/bindings/arm/rockchip.yaml | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/arm/rockchip.yaml b/Documentation/devicetree/bindings/arm/rockchip.yaml
+index a24949b163cf..32d593b41075 100644
+--- a/Documentation/devicetree/bindings/arm/rockchip.yaml
++++ b/Documentation/devicetree/bindings/arm/rockchip.yaml
+@@ -852,6 +852,11 @@ properties:
+           - const: luckfox,core3576
+           - const: rockchip,rk3576
+ 
++      - description: Luckfox Aura
++        items:
++          - const: luckfox,aura
++          - const: rockchip,rv1126b
++
+       - description: Lunzn FastRhino R66S / R68S
+         items:
+           - enum:

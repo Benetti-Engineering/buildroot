@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:36:17 +0100
+Subject: [PATCH] misc: rockchip-otp: Add support for RV1126B
+
+The controller is the same as in RK3568.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/misc/rockchip-otp.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/misc/rockchip-otp.c b/drivers/misc/rockchip-otp.c
+index 64b6238981b..d455777abea 100644
+--- a/drivers/misc/rockchip-otp.c
++++ b/drivers/misc/rockchip-otp.c
+@@ -414,6 +414,10 @@ static const struct udevice_id rockchip_otp_ids[] = {
+ 		.compatible = "rockchip,rv1126-otp",
+ 		.data = (ulong)&rv1126_data,
+ 	},
++	{
++		.compatible = "rockchip,rv1126b-otp",
++		.data = (ulong)&rk3568_data,
++	},
+ 	{}
+ };
+ 

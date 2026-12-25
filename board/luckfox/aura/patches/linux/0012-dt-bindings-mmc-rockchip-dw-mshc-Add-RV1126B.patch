@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:12:02 +0100
+Subject: [PATCH] dt-bindings: mmc: rockchip-dw-mshc: Add RV1126B
+
+The SD/MMC controllers of the RV1126B are compatible with the RK3288
+ones.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ Documentation/devicetree/bindings/mmc/rockchip-dw-mshc.yaml | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/mmc/rockchip-dw-mshc.yaml b/Documentation/devicetree/bindings/mmc/rockchip-dw-mshc.yaml
+index 21ecfaa454f4..25dd4d80d137 100644
+--- a/Documentation/devicetree/bindings/mmc/rockchip-dw-mshc.yaml
++++ b/Documentation/devicetree/bindings/mmc/rockchip-dw-mshc.yaml
+@@ -46,6 +46,7 @@ properties:
+               - rockchip,rv1106-dw-mshc
+               - rockchip,rv1108-dw-mshc
+               - rockchip,rv1126-dw-mshc
++              - rockchip,rv1126b-dw-mshc
+           - const: rockchip,rk3288-dw-mshc
+       # for Rockchip RK3576 with phase tuning inside the controller
+       - items:

@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:12:03 +0100
+Subject: [PATCH] dt-bindings: usb: rockchip,dwc3: Add RV1126B
+
+Add the compatible string of the RV1126B USB 3.0 dual-role controller,
+which has the same three clocks as the RK3576 one.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ Documentation/devicetree/bindings/usb/rockchip,dwc3.yaml | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/usb/rockchip,dwc3.yaml b/Documentation/devicetree/bindings/usb/rockchip,dwc3.yaml
+index 0554dbc4b854..d9d1795d15f6 100644
+--- a/Documentation/devicetree/bindings/usb/rockchip,dwc3.yaml
++++ b/Documentation/devicetree/bindings/usb/rockchip,dwc3.yaml
+@@ -31,6 +31,7 @@ select:
+           - rockchip,rk3568-dwc3
+           - rockchip,rk3576-dwc3
+           - rockchip,rk3588-dwc3
++          - rockchip,rv1126b-dwc3
+   required:
+     - compatible
+ 
+@@ -44,6 +45,7 @@ properties:
+           - rockchip,rk3568-dwc3
+           - rockchip,rk3576-dwc3
+           - rockchip,rk3588-dwc3
++          - rockchip,rv1126b-dwc3
+       - const: snps,dwc3
+ 
+   reg:
+@@ -140,6 +142,7 @@ allOf:
+               - rockchip,rk3528-dwc3
+               - rockchip,rk3568-dwc3
+               - rockchip,rk3576-dwc3
++              - rockchip,rv1126b-dwc3
+     then:
+       properties:
+         clocks:

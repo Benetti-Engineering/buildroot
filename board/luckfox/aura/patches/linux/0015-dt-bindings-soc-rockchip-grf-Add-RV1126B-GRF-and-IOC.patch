@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:12:04 +0100
+Subject: [PATCH] dt-bindings: soc: rockchip: grf: Add RV1126B GRF and IOC GRF
+
+Add the compatible strings of the general register files of the RV1126B:
+the main one, and the one with the pin configuration.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ Documentation/devicetree/bindings/soc/rockchip/grf.yaml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/soc/rockchip/grf.yaml b/Documentation/devicetree/bindings/soc/rockchip/grf.yaml
+index e94c83d7c138..6c8965811879 100644
+--- a/Documentation/devicetree/bindings/soc/rockchip/grf.yaml
++++ b/Documentation/devicetree/bindings/soc/rockchip/grf.yaml
+@@ -66,6 +66,8 @@ properties:
+               - rockchip,rk3588-vop-grf
+               - rockchip,rv1103b-ioc
+               - rockchip,rv1108-usbgrf
++              - rockchip,rv1126b-grf
++              - rockchip,rv1126b-ioc-grf
+           - const: syscon
+       - items:
+           - const: rockchip,rk3588-vo-grf

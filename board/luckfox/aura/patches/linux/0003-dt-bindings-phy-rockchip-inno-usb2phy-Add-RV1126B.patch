@@ -1,0 +1,66 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:11:57 +0100
+Subject: [PATCH] dt-bindings: phy: rockchip,inno-usb2phy: Add RV1126B
+
+The USB 2.0 PHY of the RV1126B has two ports and is controlled through
+the GRF.  The only clock to handle is the one of its register interface.
+
+Spell out that the single clock of the older SoCs is the reference one,
+now that both names are possible.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ .../bindings/phy/rockchip,inno-usb2phy.yaml      | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/phy/rockchip,inno-usb2phy.yaml b/Documentation/devicetree/bindings/phy/rockchip,inno-usb2phy.yaml
+index f50fc69fbbe4..09dbaa885784 100644
+--- a/Documentation/devicetree/bindings/phy/rockchip,inno-usb2phy.yaml
++++ b/Documentation/devicetree/bindings/phy/rockchip,inno-usb2phy.yaml
+@@ -26,6 +26,7 @@ properties:
+       - rockchip,rk3576-usb2phy
+       - rockchip,rk3588-usb2phy
+       - rockchip,rv1108-usb2phy
++      - rockchip,rv1126b-usb2phy
+ 
+   reg:
+     maxItems: 1
+@@ -44,6 +45,7 @@ properties:
+   clock-names:
+     oneOf:
+       - const: phyclk
++      - const: pclk
+       - items:
+           - const: phyclk
+           - const: pclk
+@@ -161,6 +163,7 @@ allOf:
+               - rockchip,rk3528-usb2phy
+               - rockchip,rk3568-usb2phy
+               - rockchip,rv1108-usb2phy
++              - rockchip,rv1126b-usb2phy
+     then:
+       required:
+         - rockchip,usbgrf
+@@ -225,7 +228,20 @@ allOf:
+         clocks:
+           maxItems: 1
+         clock-names:
++          const: phyclk
++
++  - if:
++      properties:
++        compatible:
++          contains:
++            enum:
++              - rockchip,rv1126b-usb2phy
++    then:
++      properties:
++        clocks:
+           maxItems: 1
++        clock-names:
++          const: pclk
+ 
+   - if:
+       properties:

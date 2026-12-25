@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:11:56 +0100
+Subject: [PATCH] dt-bindings: pinctrl: rockchip: Add RV1126B
+
+Add the compatible string of the RV1126B pin controller.
+
+Its pins have finer drive strengths than those of the other SoCs: next
+to the full levels there are steps of a quarter of a level, 5.75 being
+the highest.  Count the strength in quarters, and raise the maximum to
+23 accordingly.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ .../devicetree/bindings/pinctrl/rockchip,pinctrl.yaml       | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/Documentation/devicetree/bindings/pinctrl/rockchip,pinctrl.yaml b/Documentation/devicetree/bindings/pinctrl/rockchip,pinctrl.yaml
+index 81747bb53056..211d76ae3286 100644
+--- a/Documentation/devicetree/bindings/pinctrl/rockchip,pinctrl.yaml
++++ b/Documentation/devicetree/bindings/pinctrl/rockchip,pinctrl.yaml
+@@ -54,6 +54,7 @@ properties:
+       - rockchip,rv1106-pinctrl
+       - rockchip,rv1108-pinctrl
+       - rockchip,rv1126-pinctrl
++      - rockchip,rv1126b-pinctrl
+ 
+   rockchip,grf:
+     $ref: /schemas/types.yaml#/definitions/phandle
+@@ -104,8 +105,11 @@ patternProperties:
+       bias-pull-up: true
+ 
+       drive-strength:
++        description:
++          Drive level of the pin. The unit depends on the SoC, on RV1126B it is
++          a quarter of a level, so that 1 to 23 stand for level 0.25 to 5.75.
+         minimum: 0
+-        maximum: 20
++        maximum: 23
+ 
+       input-enable: true
+ 

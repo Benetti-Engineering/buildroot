@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 00:11:58 +0100
+Subject: [PATCH] dt-bindings: net: rockchip-dwmac: Add RV1126B
+
+The GMAC of the RV1126B is a DWMAC 4.20a. It is controlled by the GRF,
+while the RGMII delay lines are in the IOC GRF, so that rockchip,php-grf
+is needed too.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ Documentation/devicetree/bindings/net/rockchip-dwmac.yaml | 3 +++
+ Documentation/devicetree/bindings/net/snps,dwmac.yaml     | 1 +
+ 2 files changed, 4 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/net/rockchip-dwmac.yaml b/Documentation/devicetree/bindings/net/rockchip-dwmac.yaml
+index e8dda1961ab3..ade0b66d3a4b 100644
+--- a/Documentation/devicetree/bindings/net/rockchip-dwmac.yaml
++++ b/Documentation/devicetree/bindings/net/rockchip-dwmac.yaml
+@@ -31,6 +31,7 @@ select:
+           - rockchip,rk3588-gmac
+           - rockchip,rv1108-gmac
+           - rockchip,rv1126-gmac
++          - rockchip,rv1126b-gmac
+   required:
+     - compatible
+ 
+@@ -57,6 +58,7 @@ properties:
+               - rockchip,rk3576-gmac
+               - rockchip,rk3588-gmac
+               - rockchip,rv1126-gmac
++              - rockchip,rv1126b-gmac
+           - const: snps,dwmac-4.20a
+ 
+   interrupts:
+@@ -148,6 +150,7 @@ allOf:
+             enum:
+               - rockchip,rk3576-gmac
+               - rockchip,rk3588-gmac
++              - rockchip,rv1126b-gmac
+     then:
+       required:
+         - rockchip,php-grf
+diff --git a/Documentation/devicetree/bindings/net/snps,dwmac.yaml b/Documentation/devicetree/bindings/net/snps,dwmac.yaml
+index 2c4842404bf6..b1278af6b682 100644
+--- a/Documentation/devicetree/bindings/net/snps,dwmac.yaml
++++ b/Documentation/devicetree/bindings/net/snps,dwmac.yaml
+@@ -98,6 +98,7 @@ properties:
+         - rockchip,rk3588-gmac
+         - rockchip,rv1108-gmac
+         - rockchip,rv1126-gmac
++        - rockchip,rv1126b-gmac
+         - snps,dwmac
+         - snps,dwmac-3.40a
+         - snps,dwmac-3.50a
