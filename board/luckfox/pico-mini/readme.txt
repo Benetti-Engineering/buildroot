@@ -36,7 +36,7 @@ Files created in output/images:
 ├── rootfs.ext2
 ├── rootfs.ext4 -> rootfs.ext2
 ├── rv1103-luckfox-pico-mini-a.dtb
-├── rv1106_ddr_924MHz_v1.15.bin
+├── rv1106_ddr_924MHz_v1.16.bin
 ├── sdcard.img
 ├── u-boot-rockchip.bin
 └── zImage
@@ -65,8 +65,8 @@ Files created in output/images:
 ├── rootfs.ubi
 ├── rootfs.ubifs
 ├── rv1103-luckfox-pico-mini-b.dtb
-├── rv1106_ddr_924MHz_v1.15.bin
-├── rv1106_download_v1.15.108.bin
+├── rv1106_ddr_924MHz_v1.16.bin
+├── rv1106_download_v1.16.103.bin
 ├── u-boot.img
 ├── u-boot-rockchip.bin
 └── zImage
