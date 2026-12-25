@@ -1,0 +1,302 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Fri, 25 Dec 2026 23:06:33 +0100
+Subject: [PATCH] clk: add Bouffalo Lab BL808 driver
+
+Add the clocks and the resets of UART3 and of the SD card
+controller. The PLLs and the root clocks are set up by SPL. The
+bindings are the same as in the Linux series.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/clk/Kconfig                          |  15 ++
+ drivers/clk/Makefile                         |   1 +
+ drivers/clk/clk_bl808.c                      | 185 +++++++++++++++++++
+ include/dt-bindings/clock/bflb,bl808-clk.h   |  22 +++
+ include/dt-bindings/reset/bflb,bl808-reset.h |  17 ++
+ 5 files changed, 240 insertions(+)
+ create mode 100644 drivers/clk/clk_bl808.c
+ create mode 100644 include/dt-bindings/clock/bflb,bl808-clk.h
+ create mode 100644 include/dt-bindings/reset/bflb,bl808-reset.h
+
+diff --git a/drivers/clk/Kconfig b/drivers/clk/Kconfig
+index 47da49c8314..740549a8cc2 100644
+--- a/drivers/clk/Kconfig
++++ b/drivers/clk/Kconfig
+@@ -122,6 +122,21 @@ config CLK_BCM6345
+ 	  This clock driver adds support for enabling and disabling peripheral
+ 	  clocks on BCM6345 SoCs. HW has no rate changing capabilities.
+ 
++config CLK_BL808
++	bool "Clock driver for Bouffalo Lab BL808"
++	depends on CLK
++	help
++	  This enables the driver for the clock controllers of the MCU and
++	  multimedia domains of Bouffalo Lab BL808. The PLLs and the root
++	  clocks have to be already set up, U-Boot SPL does it.
++
++config SPL_CLK_BL808
++	bool "Clock driver for Bouffalo Lab BL808 in SPL"
++	depends on SPL_CLK
++	help
++	  This enables the driver for the clock controllers of the MCU and
++	  multimedia domains of Bouffalo Lab BL808 in SPL.
++
+ config CLK_BOSTON
+ 	def_bool y if TARGET_BOSTON
+ 	depends on CLK
+diff --git a/drivers/clk/Makefile b/drivers/clk/Makefile
+index 4b241a9240a..192b457d7f1 100644
+--- a/drivers/clk/Makefile
++++ b/drivers/clk/Makefile
+@@ -33,6 +33,7 @@ obj-$(CONFIG_ARCH_STM32) += stm32/
+ obj-$(CONFIG_ARCH_STM32MP) += stm32/
+ obj-$(CONFIG_CLK_AT91) += at91/
+ obj-$(CONFIG_CLK_BCM6345) += clk_bcm6345.o
++obj-$(CONFIG_$(PHASE_)CLK_BL808) += clk_bl808.o
+ obj-$(CONFIG_CLK_BOSTON) += clk_boston.o
+ obj-$(CONFIG_CLK_CDCE9XX) += clk-cdce9xx.o
+ obj-$(CONFIG_CLK_EXYNOS) += exynos/
+diff --git a/drivers/clk/clk_bl808.c b/drivers/clk/clk_bl808.c
+new file mode 100644
+index 00000000000..75caf752faa
+--- /dev/null
++++ b/drivers/clk/clk_bl808.c
+@@ -0,0 +1,185 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Bouffalo Lab BL808 clock driver
++ *
++ * The PLLs and the parents of all clocks are set up by SPL, here the leaf
++ * clocks are only enabled and their rate is worked out.
++ *
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#include <clk-uclass.h>
++#include <dm.h>
++#include <asm/io.h>
++#include <dt-bindings/clock/bflb,bl808-clk.h>
++#include <linux/bitfield.h>
++#include <linux/bitops.h>
++#include <linux/delay.h>
++#include <linux/err.h>
++
++#define GLB_SDH_CFG0			0x430
++#define  GLB_SDH_CLK_EN			BIT(13)
++#define  GLB_SDH_CLK_SEL_CPUPLL		BIT(12)
++#define  GLB_SDH_CLK_DIV		GENMASK(11, 9)
++#define GLB_CGEN_CFG2			0x588
++#define  GLB_CGEN_SDH			BIT(22)
++
++#define MM_GLB_CLK_CTRL_CPU		0x00
++#define  MM_GLB_XCLK_SEL_XTAL		BIT(10)
++#define  MM_GLB_UART_CLK_SEL		GENMASK(5, 4)
++#define   MM_GLB_UART_CLK_SEL_160M	1
++#define   MM_GLB_UART_CLK_SEL_XCLK	2
++#define MM_GLB_CLK_CTRL_PERI		0x10
++#define  MM_GLB_UART0_CLK_DIV		GENMASK(19, 17)
++#define  MM_GLB_UART0_CLK_EN		BIT(16)
++
++#define XTAL_RATE			40000000
++#define RC32M_RATE			32000000
++#define WIFIPLL_RATE			960000000
++#define WIFIPLL_DIV10_RATE		(WIFIPLL_RATE / 10)
++#define CPUPLL_DIV4_RATE		100000000
++
++struct bl808_clk_priv {
++	void __iomem *base;
++};
++
++static ulong bl808_glb_get_rate(struct clk *clk)
++{
++	struct bl808_clk_priv *priv = dev_get_priv(clk->dev);
++	ulong rate;
++	u32 val;
++
++	switch (clk->id) {
++	case CLK_GLB_WIFIPLL:
++		return WIFIPLL_RATE;
++	case CLK_GLB_WIFIPLL_DIV10:
++		return WIFIPLL_DIV10_RATE;
++	case CLK_GLB_SDH:
++		val = readl(priv->base + GLB_SDH_CFG0);
++		rate = val & GLB_SDH_CLK_SEL_CPUPLL ? CPUPLL_DIV4_RATE :
++						      WIFIPLL_DIV10_RATE;
++		return rate / (FIELD_GET(GLB_SDH_CLK_DIV, val) + 1);
++	default:
++		return -ENOENT;
++	}
++}
++
++static int bl808_glb_enable(struct clk *clk)
++{
++	struct bl808_clk_priv *priv = dev_get_priv(clk->dev);
++
++	switch (clk->id) {
++	case CLK_GLB_WIFIPLL:
++	case CLK_GLB_WIFIPLL_DIV10:
++		return 0;
++	case CLK_GLB_SDH:
++		/* The source and the divider can't be changed while running */
++		clrbits_le32(priv->base + GLB_SDH_CFG0, GLB_SDH_CLK_EN);
++		clrbits_le32(priv->base + GLB_SDH_CFG0,
++			     GLB_SDH_CLK_SEL_CPUPLL | GLB_SDH_CLK_DIV);
++		setbits_le32(priv->base + GLB_SDH_CFG0, GLB_SDH_CLK_EN);
++		return 0;
++	case CLK_GLB_SDH_AHB:
++		setbits_le32(priv->base + GLB_CGEN_CFG2, GLB_CGEN_SDH);
++		return 0;
++	default:
++		return -ENOENT;
++	}
++}
++
++static const struct clk_ops bl808_glb_clk_ops = {
++	.get_rate = bl808_glb_get_rate,
++	.enable = bl808_glb_enable,
++};
++
++static ulong bl808_mm_glb_get_rate(struct clk *clk)
++{
++	struct bl808_clk_priv *priv = dev_get_priv(clk->dev);
++	u32 ctrl = readl(priv->base + MM_GLB_CLK_CTRL_CPU);
++	ulong xclk, uart;
++
++	xclk = ctrl & MM_GLB_XCLK_SEL_XTAL ? XTAL_RATE : RC32M_RATE;
++
++	switch (FIELD_GET(MM_GLB_UART_CLK_SEL, ctrl)) {
++	case MM_GLB_UART_CLK_SEL_160M:
++		uart = 160000000;
++		break;
++	case MM_GLB_UART_CLK_SEL_XCLK:
++		uart = xclk;
++		break;
++	default:
++		uart = 0;
++	}
++
++	switch (clk->id) {
++	case CLK_MM_XCLK:
++		return xclk;
++	case CLK_MM_UART:
++		return uart;
++	case CLK_MM_UART0:
++		return uart / (FIELD_GET(MM_GLB_UART0_CLK_DIV,
++			       readl(priv->base + MM_GLB_CLK_CTRL_PERI)) + 1);
++	default:
++		return -ENOENT;
++	}
++}
++
++static int bl808_mm_glb_enable(struct clk *clk)
++{
++	struct bl808_clk_priv *priv = dev_get_priv(clk->dev);
++
++	switch (clk->id) {
++	case CLK_MM_XCLK:
++	case CLK_MM_UART:
++		return 0;
++	case CLK_MM_UART0:
++		setbits_le32(priv->base + MM_GLB_CLK_CTRL_PERI,
++			     MM_GLB_UART0_CLK_EN);
++		return 0;
++	default:
++		return -ENOENT;
++	}
++}
++
++static const struct clk_ops bl808_mm_glb_clk_ops = {
++	.get_rate = bl808_mm_glb_get_rate,
++	.enable = bl808_mm_glb_enable,
++};
++
++static int bl808_clk_probe(struct udevice *dev)
++{
++	struct bl808_clk_priv *priv = dev_get_priv(dev);
++
++	priv->base = dev_read_addr_ptr(dev);
++
++	return priv->base ? 0 : -EINVAL;
++}
++
++static const struct udevice_id bl808_glb_clk_ids[] = {
++	{ .compatible = "bflb,bl808-glb" },
++	{ }
++};
++
++U_BOOT_DRIVER(bl808_glb_clk) = {
++	.name = "bl808_glb_clk",
++	.id = UCLASS_CLK,
++	.of_match = bl808_glb_clk_ids,
++	.priv_auto = sizeof(struct bl808_clk_priv),
++	.probe = bl808_clk_probe,
++	.ops = &bl808_glb_clk_ops,
++};
++
++static const struct udevice_id bl808_mm_glb_clk_ids[] = {
++	{ .compatible = "bflb,bl808-mm-glb" },
++	{ }
++};
++
++U_BOOT_DRIVER(bl808_mm_glb_clk) = {
++	.name = "bl808_mm_glb_clk",
++	.id = UCLASS_CLK,
++	.of_match = bl808_mm_glb_clk_ids,
++	.priv_auto = sizeof(struct bl808_clk_priv),
++	.probe = bl808_clk_probe,
++	.ops = &bl808_mm_glb_clk_ops,
++	.flags = DM_FLAG_PRE_RELOC,
++};
+diff --git a/include/dt-bindings/clock/bflb,bl808-clk.h b/include/dt-bindings/clock/bflb,bl808-clk.h
+new file mode 100644
+index 00000000000..f1c67626b43
+--- /dev/null
++++ b/include/dt-bindings/clock/bflb,bl808-clk.h
+@@ -0,0 +1,22 @@
++/* SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause */
++/*
++ * Bouffalo Lab BL808 clock IDs
++ *
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#ifndef _DT_BINDINGS_CLOCK_BFLB_BL808_CLK_H
++#define _DT_BINDINGS_CLOCK_BFLB_BL808_CLK_H
++
++/* GLB: clocks of the MCU domain */
++#define CLK_GLB_WIFIPLL		0
++#define CLK_GLB_WIFIPLL_DIV10	1
++#define CLK_GLB_SDH		2
++#define CLK_GLB_SDH_AHB		3
++
++/* MM_GLB: clocks of the multimedia domain */
++#define CLK_MM_XCLK		0
++#define CLK_MM_UART		1
++#define CLK_MM_UART0		2
++
++#endif
+diff --git a/include/dt-bindings/reset/bflb,bl808-reset.h b/include/dt-bindings/reset/bflb,bl808-reset.h
+new file mode 100644
+index 00000000000..3d0eace6366
+--- /dev/null
++++ b/include/dt-bindings/reset/bflb,bl808-reset.h
+@@ -0,0 +1,17 @@
++/* SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause */
++/*
++ * Bouffalo Lab BL808 reset IDs
++ *
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#ifndef _DT_BINDINGS_RESET_BFLB_BL808_RESET_H
++#define _DT_BINDINGS_RESET_BFLB_BL808_RESET_H
++
++/* GLB: resets of the MCU domain */
++#define RST_GLB_SDH		0
++
++/* MM_GLB: resets of the multimedia domain */
++#define RST_MM_UART0		0
++
++#endif

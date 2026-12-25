@@ -1,0 +1,102 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Nikita Shubin <nikita.shubin@maquefel.me>
+Date: Fri, 11 Sep 2026 16:35:24 +0300
+Subject: [PATCH] =?UTF-8?q?riscv:=20timer:=20Enable=20early=20timer=20for?=
+ =?UTF-8?q?=20M=E2=80=91mode?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The generic RISC-V timer driver currently defines
+timer_early_get_count() only when CONFIG_IS_ENABLED(RISCV_SMODE),
+even though reading the TIME CSR is not inherently limited
+to S‑mode; it works in M‑mode as well when the CSR is implemented
+in hardware (e.g., with the Zicntr extension).
+
+Moreover, timer_early_get_rate() is missing entirely for M‑mode,
+causing early timer functions to be unavailable on such systems.
+
+Fix this by:
+- Moving timer_early_get_count() out of the RISCV_SMODE guard
+  so it is always available when CONFIG_TIMER_EARLY is set.
+- Adding M‑mode support to timer_early_get_rate(), returning
+  RISCV_MMODE_TIMER_FREQ when running in M‑mode
+  and RISCV_SMODE_TIMER_FREQ in S‑mode.
+
+This is also necessary because functions like net_random_ethaddr()
+rely on get_ticks() which uses timer_early_get_count(), so we
+should provide one if CONFIG_TIMER_EARLY is enabled.
+
+Signed-off-by: Nikita Shubin <nikita.shubin@maquefel.me>
+Reviewed-by: Yao Zi <me@ziyao.cc>
+Upstream: https://github.com/u-boot/u-boot/commit/ef8d35adfee2f49fb1cc23ccee279e00f45a802a
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/timer/Kconfig       |  9 +++++++--
+ drivers/timer/riscv_timer.c | 12 +++++++++---
+ 2 files changed, 16 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/timer/Kconfig b/drivers/timer/Kconfig
+index 500a25638a9..2b912302053 100644
+--- a/drivers/timer/Kconfig
++++ b/drivers/timer/Kconfig
+@@ -227,8 +227,13 @@ config RISCV_TIMER
+ 	bool "RISC-V timer support"
+ 	depends on TIMER && RISCV
+ 	help
+-	  Select this to enable support for a generic RISC-V S-Mode timer
+-	  driver.
++	  Enable support for the generic RISC-V timer driver using the TIME CSR.
++
++	  This driver works in S-Mode and M-Mode if the TIME CSR is implemented
++	  in hardware (e.g., when the Zicntr extension is present).
++	  If CONFIG_TIMER_EARLY is also set, then timer frequency must be provided
++	  via the macros RISCV_SMODE_TIMER_FREQ/RISCV_MMODE_TIMER_FREQ for
++	  S-Mode/M-Mode respectively.
+ 
+ config ROCKCHIP_TIMER
+ 	bool "Rockchip timer support"
+diff --git a/drivers/timer/riscv_timer.c b/drivers/timer/riscv_timer.c
+index eb7c78c3bdd..72cfde57e93 100644
+--- a/drivers/timer/riscv_timer.c
++++ b/drivers/timer/riscv_timer.c
+@@ -7,7 +7,9 @@
+  *
+  * RISC-V architecturally-defined generic timer driver
+  *
+- * This driver provides generic timer support for S-mode U-Boot.
++ * This driver provides generic timer support for S-mode
++ * and M-Mode U-Boot if the TIME CSR is implemented in hardware
++ * (e.g., when the Zicntr extension is present).
+  */
+ 
+ #include <config.h>
+@@ -33,14 +35,19 @@ static u64 notrace riscv_timer_get_count(struct udevice *dev)
+ 	return ((u64)hi << 32) | lo;
+ }
+ 
+-#if CONFIG_IS_ENABLED(RISCV_SMODE) && IS_ENABLED(CONFIG_TIMER_EARLY)
++#if IS_ENABLED(CONFIG_TIMER_EARLY)
+ /**
+  * timer_early_get_rate() - Get the timer rate before driver model
+  */
+ unsigned long notrace __weak timer_early_get_rate(void)
+ {
++#if CONFIG_IS_ENABLED(RISCV_SMODE)
+ 	return RISCV_SMODE_TIMER_FREQ;
++#elif CONFIG_IS_ENABLED(RISCV_MMODE)
++	return RISCV_MMODE_TIMER_FREQ;
++#endif
+ }
++#endif
+ 
+ /**
+  * timer_early_get_count() - Get the timer count before driver model
+@@ -50,7 +57,6 @@ u64 notrace __weak timer_early_get_count(void)
+ {
+ 	return riscv_timer_get_count(NULL);
+ }
+-#endif
+ 
+ #if CONFIG_IS_ENABLED(RISCV_SMODE) && CONFIG_IS_ENABLED(BOOTSTAGE)
+ ulong timer_get_boot_us(void)

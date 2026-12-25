@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Nikita Shubin <nikita.shubin@maquefel.me>
+Date: Fri, 11 Sep 2026 16:35:23 +0300
+Subject: [PATCH] riscv: timer: Make RISCV_TIMER definitions weak
+
+Mark timer_early_get_rate() and timer_early_get_count()
+as __weak to avoid link conflict with other drivers
+(e.g., ACLINT MTIMER) that also provide this function
+when both are enabled.
+
+Signed-off-by: Nikita Shubin <nikita.shubin@maquefel.me>
+Reviewed-by: Yao Zi <me@ziyao.cc>
+Upstream: https://github.com/u-boot/u-boot/commit/bb1ea27d72cca4e5ef57cf3c4c71c3c754490b44
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/timer/riscv_timer.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/timer/riscv_timer.c b/drivers/timer/riscv_timer.c
+index 1f4980ceb38..eb7c78c3bdd 100644
+--- a/drivers/timer/riscv_timer.c
++++ b/drivers/timer/riscv_timer.c
+@@ -37,7 +37,7 @@ static u64 notrace riscv_timer_get_count(struct udevice *dev)
+ /**
+  * timer_early_get_rate() - Get the timer rate before driver model
+  */
+-unsigned long notrace timer_early_get_rate(void)
++unsigned long notrace __weak timer_early_get_rate(void)
+ {
+ 	return RISCV_SMODE_TIMER_FREQ;
+ }
+@@ -46,7 +46,7 @@ unsigned long notrace timer_early_get_rate(void)
+  * timer_early_get_count() - Get the timer count before driver model
+  *
+  */
+-u64 notrace timer_early_get_count(void)
++u64 notrace __weak timer_early_get_count(void)
+ {
+ 	return riscv_timer_get_count(NULL);
+ }

@@ -1,0 +1,1941 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Fri, 25 Dec 2026 23:06:33 +0100
+Subject: [PATCH] riscv: add Bouffalo Lab BL808 and Pine64 Ox64 support
+
+Pine64 Ox64 is a small board based on Bouffalo Lab BL808, that has a
+64-bit T-Head C906 core (D0), a 32-bit T-Head E907 core (M0) and 64
+MiB of embedded PSRAM. It has 16 MiB of SPI NOR flash and a microSD
+card slot.
+
+The BootROM runs on M0. It starts SPL there, that starts D0 at the
+same address and then leaves M0 idle. On D0, SPL runs in place from
+the flash, sets up the clocks and the PSRAM, and loads OpenSBI and
+U-Boot proper. There are no binary blobs.
+
+The device tree is the same as in the Linux series.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/Kconfig                           |   9 +
+ arch/riscv/cpu/bl808/Kconfig                 |  26 +
+ arch/riscv/cpu/bl808/Makefile                |   9 +
+ arch/riscv/cpu/bl808/clock.c                 | 280 +++++++++++
+ arch/riscv/cpu/bl808/cpu.c                   |  14 +
+ arch/riscv/cpu/bl808/dram.c                  |  17 +
+ arch/riscv/cpu/bl808/psram.c                 | 480 +++++++++++++++++++
+ arch/riscv/cpu/bl808/spl.c                   |  86 ++++
+ arch/riscv/dts/Makefile                      |   1 +
+ arch/riscv/dts/bl808-pine64-ox64-u-boot.dtsi | 100 ++++
+ arch/riscv/dts/bl808-pine64-ox64.dts         |  72 +++
+ arch/riscv/dts/bl808.dtsi                    | 139 ++++++
+ arch/riscv/include/asm/arch-bl808/boot0.h    | 138 ++++++
+ arch/riscv/include/asm/arch-bl808/hardware.h |  60 +++
+ board/pine64/ox64/Kconfig                    |  33 ++
+ board/pine64/ox64/MAINTAINERS                |  16 +
+ board/pine64/ox64/Makefile                   |   7 +
+ board/pine64/ox64/board.c                    |  11 +
+ board/pine64/ox64/spl.c                      |  53 ++
+ configs/pine64_ox64_defconfig                |  41 ++
+ doc/board/index.rst                          |   1 +
+ doc/board/pine64/index.rst                   |   9 +
+ doc/board/pine64/ox64.rst                    |  68 +++
+ include/configs/ox64.h                       |  31 ++
+ 24 files changed, 1701 insertions(+)
+ create mode 100644 arch/riscv/cpu/bl808/Kconfig
+ create mode 100644 arch/riscv/cpu/bl808/Makefile
+ create mode 100644 arch/riscv/cpu/bl808/clock.c
+ create mode 100644 arch/riscv/cpu/bl808/cpu.c
+ create mode 100644 arch/riscv/cpu/bl808/dram.c
+ create mode 100644 arch/riscv/cpu/bl808/psram.c
+ create mode 100644 arch/riscv/cpu/bl808/spl.c
+ create mode 100644 arch/riscv/dts/bl808-pine64-ox64-u-boot.dtsi
+ create mode 100644 arch/riscv/dts/bl808-pine64-ox64.dts
+ create mode 100644 arch/riscv/dts/bl808.dtsi
+ create mode 100644 arch/riscv/include/asm/arch-bl808/boot0.h
+ create mode 100644 arch/riscv/include/asm/arch-bl808/hardware.h
+ create mode 100644 board/pine64/ox64/Kconfig
+ create mode 100644 board/pine64/ox64/MAINTAINERS
+ create mode 100644 board/pine64/ox64/Makefile
+ create mode 100644 board/pine64/ox64/board.c
+ create mode 100644 board/pine64/ox64/spl.c
+ create mode 100644 configs/pine64_ox64_defconfig
+ create mode 100644 doc/board/pine64/index.rst
+ create mode 100644 doc/board/pine64/ox64.rst
+ create mode 100644 include/configs/ox64.h
+
+diff --git a/arch/riscv/Kconfig b/arch/riscv/Kconfig
+index 760effda57a..b709a776dc0 100644
+--- a/arch/riscv/Kconfig
++++ b/arch/riscv/Kconfig
+@@ -35,6 +35,13 @@ config TARGET_MILKV_DUO_256M
+ config TARGET_OPENPITON_RISCV64
+ 	bool "Support RISC-V cores on OpenPiton SoC"
+ 
++config TARGET_PINE64_OX64
++	bool "Support Pine64 Ox64 Board"
++	help
++	  The Pine64 Ox64 is a small board based on the Bouffalo Lab BL808 SoC,
++	  that has 64 MiB of embedded PSRAM, with 16 MiB of SPI NOR flash and a
++	  microSD card slot. U-Boot runs on its 64-bit T-Head C906 core.
++
+ config TARGET_QEMU_VIRT
+ 	bool "Support QEMU Virt & RVVM Boards"
+ 	select BOARD_LATE_INIT
+@@ -117,6 +124,7 @@ source "board/canaan/k230_canmv/Kconfig"
+ source "board/emulation/qemu-riscv/Kconfig"
+ source "board/microchip/mpfs_generic/Kconfig"
+ source "board/openpiton/riscv64/Kconfig"
++source "board/pine64/ox64/Kconfig"
+ source "board/sifive/unleashed/Kconfig"
+ source "board/sifive/unmatched/Kconfig"
+ source "board/sipeed/maix/Kconfig"
+@@ -130,6 +138,7 @@ source "board/xilinx/mbv/Kconfig"
+ 
+ # platform-specific options below
+ source "arch/riscv/cpu/andes/Kconfig"
++source "arch/riscv/cpu/bl808/Kconfig"
+ source "arch/riscv/cpu/cv1800b/Kconfig"
+ source "arch/riscv/cpu/fu540/Kconfig"
+ source "arch/riscv/cpu/fu740/Kconfig"
+diff --git a/arch/riscv/cpu/bl808/Kconfig b/arch/riscv/cpu/bl808/Kconfig
+new file mode 100644
+index 00000000000..853fb0a090a
+--- /dev/null
++++ b/arch/riscv/cpu/bl808/Kconfig
+@@ -0,0 +1,26 @@
++# SPDX-License-Identifier: GPL-2.0+
++#
++# Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++
++config BOUFFALOLAB_BL808
++	bool
++	select ARCH_EARLY_INIT_R
++	select BINMAN if SPL
++	select CLK
++	select CLK_BL808
++	select SPL_CLK if SPL
++	select SPL_CLK_BL808 if SPL
++	select SPL_RISCV_SOC_BOOT0_HOOK if SPL
++	# No atomics until the data cache is enabled, there is only one hart
++	select SPL_XIP if SPL
++	select SUPPORT_SPL
++	select SYS_CACHE_SHIFT_6
++	select SYS_CACHE_THEAD_CMO
++	imply CMD_CPU
++	imply CPU
++	imply CPU_RISCV
++	imply RISCV_TIMER
++	imply SPL_CPU
++	imply SPL_LOAD_FIT
++	imply SPL_OPENSBI
++	imply TIMER_EARLY
+diff --git a/arch/riscv/cpu/bl808/Makefile b/arch/riscv/cpu/bl808/Makefile
+new file mode 100644
+index 00000000000..1164cfea540
+--- /dev/null
++++ b/arch/riscv/cpu/bl808/Makefile
+@@ -0,0 +1,9 @@
++# SPDX-License-Identifier: GPL-2.0+
++#
++# Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++
++obj-y += cpu.o
++obj-y += dram.o
++obj-$(CONFIG_SPL_BUILD) += clock.o
++obj-$(CONFIG_SPL_BUILD) += psram.o
++obj-$(CONFIG_SPL_BUILD) += spl.o
+diff --git a/arch/riscv/cpu/bl808/clock.c b/arch/riscv/cpu/bl808/clock.c
+new file mode 100644
+index 00000000000..8088cbe6d3f
+--- /dev/null
++++ b/arch/riscv/cpu/bl808/clock.c
+@@ -0,0 +1,280 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Early clock setup of Bouffalo Lab BL808
++ *
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#include <asm/arch/hardware.h>
++#include <asm/csr.h>
++#include <asm/io.h>
++#include <linux/bitfield.h>
++#include <linux/bitops.h>
++#include <linux/delay.h>
++
++/*
++ * All the PLLs have the same registers. The output frequency of the VCO is
++ * XTAL / REFDIV * SDMIN / 2^11, but for WIFIPLL which has more fractional bits.
++ */
++#define PLL_CFG0			0x00
++#define  PLL_CFG0_PU			BIT(10)
++#define  PLL_CFG0_PU_SFREG		BIT(9)
++#define  PLL_CFG0_FBDV_RSTB		BIT(2)
++#define  PLL_CFG0_SDM_RSTB		BIT(0)
++#define PLL_CFG1			0x04
++#define  PLL_CFG1_REFCLK_SEL		GENMASK(17, 16)
++#define  PLL_CFG1_REFDIV		GENMASK(11, 8)
++#define  PLL_CFG1_EVEN_DIV_EN		BIT(7)
++#define  PLL_CFG1_EVEN_DIV_RATIO	GENMASK(6, 0)
++#define PLL_CFG2			0x08
++#define  PLL_CFG2_INT_FRAC_SW		BIT(8)
++#define  PLL_CFG2_ICP_1U		GENMASK(7, 6)
++#define  PLL_CFG2_ICP_5U		GENMASK(5, 4)
++#define PLL_CFG3			0x0c
++#define  PLL_CFG3_RZ			GENMASK(18, 16)
++#define  PLL_CFG3_CZ			GENMASK(15, 14)
++#define  PLL_CFG3_C3			GENMASK(13, 12)
++#define  PLL_CFG3_R4_SHORT		BIT(8)
++#define  PLL_CFG3_C4_EN			BIT(0)
++#define PLL_CFG4			0x10
++#define  PLL_CFG4_SEL_SAMPLE_CLK	GENMASK(1, 0)
++#define PLL_CFG5			0x14
++#define  WIFIPLL_CFG5_VCO_DIV3_EN	BIT(12)
++#define  PLL_CFG5_VCO_SPEED		GENMASK(2, 0)
++#define PLL_CFG6			0x18
++#define  WIFIPLL_CFG6_SDM_CTRL_HW	BIT(31)
++#define  WIFIPLL_CFG6_SDM_BYPASS	BIT(28)
++#define  WIFIPLL_CFG6_SDMIN		GENMASK(25, 0)
++#define  PLL_CFG6_SDM_BYPASS		BIT(24)
++#define  PLL_CFG6_SDMIN			GENMASK(18, 0)
++#define PLL_CFG8			0x20
++#define  WIFIPLL_CFG8_EN_CTRL_HW	BIT(31)
++#define  WIFIPLL_CFG8_EN_DIV10		BIT(5)
++#define  WIFIPLL_CFG8_EN_DIV8		BIT(4)
++#define  WIFIPLL_CFG8_EN_DIV6		BIT(3)
++#define  WIFIPLL_CFG8_EN_DIV5		BIT(2)
++#define  WIFIPLL_CFG8_EN_DIV4		BIT(1)
++#define  CPUPLL_CFG8_EN_DIV5		BIT(5)
++#define  CPUPLL_CFG8_EN_DIV4		BIT(4)
++#define  CPUPLL_CFG8_EN_DIV2P5		BIT(2)
++#define  CPUPLL_CFG8_EN_DIV2		BIT(1)
++#define  CPUPLL_CFG8_EN_DIV1		BIT(0)
++#define PLL_CFG9			0x24
++#define  UHSPLL_CFG9_SSC_EN		BIT(0)
++
++#define UHSPLL_BASE			((void __iomem *)BL808_GLB_BASE + 0x7d0)
++#define WIFIPLL_BASE			((void __iomem *)BL808_GLB_BASE + 0x810)
++#define CPUPLL_BASE			((void __iomem *)BL808_CCI_BASE + 0x7d0)
++
++/* MM_GLB_CLK_CTRL_CPU */
++#define CLK_CTRL_CPU_BCLK2X_PROT_DONE	BIT(20)
++#define CLK_CTRL_CPU_BCLK2X_ACT_PULSE	BIT(18)
++#define CLK_CTRL_CPU_ROOT_SEL_PLL	BIT(11)
++#define CLK_CTRL_CPU_XCLK_SEL_XTAL	BIT(10)
++#define CLK_CTRL_CPU_CPU_CLK_SEL	GENMASK(9, 8)
++#define  CPU_CLK_SEL_CPUPLL		2
++#define CLK_CTRL_CPU_UART_CLK_SEL	GENMASK(5, 4)
++#define  UART_CLK_SEL_XCLK		2
++
++/* MM_GLB_CLK_CPU */
++#define CLK_CPU_BCLK2X_DIV		GENMASK(23, 16)
++#define CLK_CPU_CPU_DIV			GENMASK(7, 0)
++
++/* MM_MISC_CPU_RTC */
++#define CPU_RTC_EN			BIT(31)
++#define CPU_RTC_DIV			GENMASK(9, 0)
++
++#define XTAL_MHZ			40
++#define CPUPLL_MHZ			400
++#define TIMEBASE_MHZ			1
++
++struct bl808_pll_cfg {
++	void __iomem *base;
++	u32 refclk_sel;
++	u32 cfg1;
++	u32 cfg2;
++	u32 cfg3;
++	u32 cfg4;
++	u32 cfg5;
++	u32 cfg6;
++	u32 cfg8;
++};
++
++/* 960 MHz */
++static const struct bl808_pll_cfg wifipll_cfg = {
++	.base = WIFIPLL_BASE,
++	.refclk_sel = 1,
++	.cfg1 = FIELD_PREP_CONST(PLL_CFG1_REFDIV, 2),
++	.cfg2 = FIELD_PREP_CONST(PLL_CFG2_ICP_5U, 2),
++	.cfg3 = FIELD_PREP_CONST(PLL_CFG3_RZ, 3) | FIELD_PREP_CONST(PLL_CFG3_CZ, 1) |
++		FIELD_PREP_CONST(PLL_CFG3_C3, 2) | PLL_CFG3_R4_SHORT,
++	.cfg4 = 1,
++	.cfg5 = 5,
++	.cfg6 = WIFIPLL_CFG6_SDM_CTRL_HW | WIFIPLL_CFG6_SDM_BYPASS |
++		FIELD_PREP_CONST(WIFIPLL_CFG6_SDMIN, 0x1800000),
++	.cfg8 = WIFIPLL_CFG8_EN_CTRL_HW | WIFIPLL_CFG8_EN_DIV10 |
++		WIFIPLL_CFG8_EN_DIV8 | WIFIPLL_CFG8_EN_DIV6 |
++		WIFIPLL_CFG8_EN_DIV5 | WIFIPLL_CFG8_EN_DIV4,
++};
++
++/* 400 MHz */
++static const struct bl808_pll_cfg cpupll_cfg = {
++	.base = CPUPLL_BASE,
++	.cfg1 = FIELD_PREP_CONST(PLL_CFG1_REFDIV, 4),
++	.cfg2 = PLL_CFG2_INT_FRAC_SW | FIELD_PREP_CONST(PLL_CFG2_ICP_1U, 1),
++	.cfg3 = FIELD_PREP_CONST(PLL_CFG3_RZ, 5) | FIELD_PREP_CONST(PLL_CFG3_CZ, 2) |
++		FIELD_PREP_CONST(PLL_CFG3_C3, 2) | PLL_CFG3_C4_EN,
++	.cfg4 = 1,
++	.cfg5 = 3,
++	.cfg6 = FIELD_PREP_CONST(PLL_CFG6_SDMIN, 0x14000),
++	.cfg8 = CPUPLL_CFG8_EN_DIV5 | CPUPLL_CFG8_EN_DIV4 |
++		CPUPLL_CFG8_EN_DIV2P5 | CPUPLL_CFG8_EN_DIV2 |
++		CPUPLL_CFG8_EN_DIV1,
++};
++
++static void pll_power_off(void __iomem *base)
++{
++	clrbits_le32(base + PLL_CFG0, PLL_CFG0_PU);
++	clrbits_le32(base + PLL_CFG0, PLL_CFG0_PU_SFREG);
++}
++
++static void pll_power_on(void __iomem *base)
++{
++	setbits_le32(base + PLL_CFG0, PLL_CFG0_PU_SFREG);
++	udelay(3);
++	setbits_le32(base + PLL_CFG0, PLL_CFG0_PU);
++	udelay(3);
++
++	setbits_le32(base + PLL_CFG0, PLL_CFG0_SDM_RSTB);
++	udelay(2);
++	clrbits_le32(base + PLL_CFG0, PLL_CFG0_SDM_RSTB);
++	udelay(2);
++	setbits_le32(base + PLL_CFG0, PLL_CFG0_SDM_RSTB);
++
++	setbits_le32(base + PLL_CFG0, PLL_CFG0_FBDV_RSTB);
++	udelay(2);
++	clrbits_le32(base + PLL_CFG0, PLL_CFG0_FBDV_RSTB);
++	udelay(2);
++	setbits_le32(base + PLL_CFG0, PLL_CFG0_FBDV_RSTB);
++}
++
++static void pll_init(const struct bl808_pll_cfg *cfg)
++{
++	void __iomem *base = cfg->base;
++	bool wifi = base == WIFIPLL_BASE;
++
++	pll_power_off(base);
++
++	clrsetbits_le32(base + PLL_CFG1, PLL_CFG1_REFCLK_SEL | PLL_CFG1_REFDIV,
++			FIELD_PREP(PLL_CFG1_REFCLK_SEL, cfg->refclk_sel) |
++			cfg->cfg1);
++	clrsetbits_le32(base + PLL_CFG2, PLL_CFG2_INT_FRAC_SW |
++			PLL_CFG2_ICP_1U | PLL_CFG2_ICP_5U, cfg->cfg2);
++	clrsetbits_le32(base + PLL_CFG3, PLL_CFG3_RZ | PLL_CFG3_CZ |
++			PLL_CFG3_C3 | PLL_CFG3_R4_SHORT | PLL_CFG3_C4_EN,
++			cfg->cfg3);
++	clrsetbits_le32(base + PLL_CFG4, PLL_CFG4_SEL_SAMPLE_CLK, cfg->cfg4);
++	clrsetbits_le32(base + PLL_CFG5, PLL_CFG5_VCO_SPEED, cfg->cfg5);
++	clrsetbits_le32(base + PLL_CFG6, wifi ? WIFIPLL_CFG6_SDM_CTRL_HW |
++			WIFIPLL_CFG6_SDM_BYPASS | WIFIPLL_CFG6_SDMIN :
++			PLL_CFG6_SDM_BYPASS | PLL_CFG6_SDMIN, cfg->cfg6);
++
++	pll_power_on(base);
++
++	if (wifi)
++		setbits_le32(base + PLL_CFG5, WIFIPLL_CFG5_VCO_DIV3_EN);
++	setbits_le32(base + PLL_CFG8, cfg->cfg8);
++
++	udelay(45);
++}
++
++/* UHSPLL clocks the PSRAM, its frequency in MHz is the data rate in Mbps */
++void bl808_uhspll_init(unsigned int mbps)
++{
++	void __iomem *base = UHSPLL_BASE;
++	u32 refdiv = mbps > 1400 ? 2 : 3;
++	u32 vco_speed = mbps > 1400 ? 7 : 4;
++
++	pll_power_off(base);
++
++	clrsetbits_le32(base + PLL_CFG1, PLL_CFG1_REFCLK_SEL |
++			PLL_CFG1_REFDIV | PLL_CFG1_EVEN_DIV_RATIO,
++			FIELD_PREP(PLL_CFG1_REFDIV, refdiv) |
++			FIELD_PREP(PLL_CFG1_EVEN_DIV_RATIO, mbps / 50) |
++			PLL_CFG1_EVEN_DIV_EN);
++	clrsetbits_le32(base + PLL_CFG4, PLL_CFG4_SEL_SAMPLE_CLK, 2);
++	clrsetbits_le32(base + PLL_CFG5, PLL_CFG5_VCO_SPEED, vco_speed);
++	clrsetbits_le32(base + PLL_CFG6, PLL_CFG6_SDMIN,
++			FIELD_PREP(PLL_CFG6_SDMIN,
++				   mbps * refdiv * BIT(11) / XTAL_MHZ));
++	clrbits_le32(base + PLL_CFG9, UHSPLL_CFG9_SSC_EN);
++
++	pll_power_on(base);
++	udelay(45);
++}
++
++/* The time CSR counts at the CPU clock divided by this divider */
++static void timebase_init(unsigned int cpu_mhz)
++{
++	void __iomem *reg = (void __iomem *)BL808_MM_MISC_BASE + MM_MISC_CPU_RTC;
++
++	clrbits_le32(reg, CPU_RTC_EN);
++	clrsetbits_le32(reg, CPU_RTC_DIV,
++			FIELD_PREP(CPU_RTC_DIV, cpu_mhz / TIMEBASE_MHZ - 1));
++	setbits_le32(reg, CPU_RTC_EN);
++}
++
++static void cpu_clk_set_div(unsigned int cpu_div, unsigned int bclk_div)
++{
++	void __iomem *base = (void __iomem *)BL808_MM_GLB_BASE;
++	int timeout = 1024;
++
++	clrsetbits_le32(base + MM_GLB_CLK_CPU,
++			CLK_CPU_BCLK2X_DIV | CLK_CPU_CPU_DIV,
++			FIELD_PREP(CLK_CPU_BCLK2X_DIV, bclk_div) |
++			FIELD_PREP(CLK_CPU_CPU_DIV, cpu_div));
++	setbits_le32(base + MM_GLB_CLK_CTRL_CPU, CLK_CTRL_CPU_BCLK2X_ACT_PULSE);
++
++	/* Nothing can be printed yet, so go on in any case */
++	while (timeout-- && !(readl(base + MM_GLB_CLK_CTRL_CPU) &
++			      CLK_CTRL_CPU_BCLK2X_PROT_DONE))
++		;
++}
++
++void bl808_clock_init(void)
++{
++	void __iomem *base = (void __iomem *)BL808_MM_GLB_BASE;
++
++	/*
++	 * Dividers can only be changed safely when running from the 32 MHz RC
++	 * oscillator. Then run from XTAL until CPUPLL is ready.
++	 */
++	clrbits_le32(base + MM_GLB_CLK_CTRL_CPU, CLK_CTRL_CPU_XCLK_SEL_XTAL);
++	clrbits_le32(base + MM_GLB_CLK_CTRL_CPU, CLK_CTRL_CPU_ROOT_SEL_PLL);
++	cpu_clk_set_div(0, 0);
++	setbits_le32(base + MM_GLB_CLK_CTRL_CPU, CLK_CTRL_CPU_XCLK_SEL_XTAL);
++	timebase_init(XTAL_MHZ);
++
++	/* M0 may run from WIFIPLL, so only touch it if it's off */
++	if (!(readl(WIFIPLL_BASE + PLL_CFG0) & PLL_CFG0_PU))
++		pll_init(&wifipll_cfg);
++	else
++		setbits_le32(WIFIPLL_BASE + PLL_CFG8, wifipll_cfg.cfg8);
++
++	pll_init(&cpupll_cfg);
++
++	/* CPU at 400 MHz, bus at 200 MHz */
++	clrsetbits_le32(base + MM_GLB_CLK_CTRL_CPU, CLK_CTRL_CPU_CPU_CLK_SEL,
++			FIELD_PREP(CLK_CTRL_CPU_CPU_CLK_SEL,
++				   CPU_CLK_SEL_CPUPLL));
++	clrbits_le32(base + MM_GLB_CLK_CTRL_CPU, CLK_CTRL_CPU_XCLK_SEL_XTAL);
++	cpu_clk_set_div(0, 1);
++	setbits_le32(base + MM_GLB_CLK_CTRL_CPU, CLK_CTRL_CPU_ROOT_SEL_PLL);
++	setbits_le32(base + MM_GLB_CLK_CTRL_CPU, CLK_CTRL_CPU_XCLK_SEL_XTAL);
++	timebase_init(CPUPLL_MHZ);
++
++	/* The UARTs run from XTAL, that allows for exact 2 Mbaud */
++	clrsetbits_le32(base + MM_GLB_CLK_CTRL_CPU, CLK_CTRL_CPU_UART_CLK_SEL,
++			FIELD_PREP(CLK_CTRL_CPU_UART_CLK_SEL,
++				   UART_CLK_SEL_XCLK));
++}
+diff --git a/arch/riscv/cpu/bl808/cpu.c b/arch/riscv/cpu/bl808/cpu.c
+new file mode 100644
+index 00000000000..63e1a1a3e44
+--- /dev/null
++++ b/arch/riscv/cpu/bl808/cpu.c
+@@ -0,0 +1,14 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#include <cpu_func.h>
++
++int cleanup_before_linux(void)
++{
++	flush_dcache_all();
++	invalidate_icache_all();
++
++	return 0;
++}
+diff --git a/arch/riscv/cpu/bl808/dram.c b/arch/riscv/cpu/bl808/dram.c
+new file mode 100644
+index 00000000000..02739e7539d
+--- /dev/null
++++ b/arch/riscv/cpu/bl808/dram.c
+@@ -0,0 +1,17 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#include <fdtdec.h>
++#include <init.h>
++
++int dram_init(void)
++{
++	return fdtdec_setup_mem_size_base();
++}
++
++int dram_init_banksize(void)
++{
++	return fdtdec_setup_memory_banksize();
++}
+diff --git a/arch/riscv/cpu/bl808/psram.c b/arch/riscv/cpu/bl808/psram.c
+new file mode 100644
+index 00000000000..9c0a7bce24d
+--- /dev/null
++++ b/arch/riscv/cpu/bl808/psram.c
+@@ -0,0 +1,480 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Setup of the 64 MiB UHS PSRAM embedded in Bouffalo Lab BL808
++ *
++ * The reference manual describes neither the controller nor its PHY, so the values
++ * and the sequence are those used by the vendor SDK.
++ *
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#include <asm/arch/hardware.h>
++#include <asm/io.h>
++#include <linux/bitfield.h>
++#include <linux/bitops.h>
++#include <linux/delay.h>
++#include <linux/errno.h>
++#include <linux/iopoll.h>
++#include <linux/kernel.h>
++#include <linux/sizes.h>
++#include <stdio.h>
++
++#define GLB_LDO12UHS			((void __iomem *)BL808_GLB_BASE + 0x6d0)
++#define  GLB_LDO12UHS_VOUT_SEL		GENMASK(23, 20)
++#define  GLB_LDO12UHS_PU		BIT(0)
++
++/* Controller */
++#define UHS_BASIC			0x00
++#define  UHS_BASIC_LINEAR_BND_B		GENMASK(31, 28)
++#define   UHS_LINEAR_BND_2K		0xb
++#define  UHS_BASIC_ADDRMB_MSK		GENMASK(23, 16)
++#define  UHS_BASIC_MODE_REG		GENMASK(15, 8)
++#define  UHS_BASIC_CONFIG_GNT		BIT(3)
++#define  UHS_BASIC_CONFIG_REQ		BIT(2)
++#define  UHS_BASIC_AF_EN		BIT(1)
++#define  UHS_BASIC_INIT_EN		BIT(0)
++#define UHS_CMD				0x04
++#define  UHS_CMD_REGR_DATA		GENMASK(31, 24)
++#define  UHS_CMD_REGR_DONE		BIT(12)
++#define  UHS_CMD_REGW_DONE		BIT(11)
++#define  UHS_CMD_REGR_PULSE		BIT(4)
++#define  UHS_CMD_REGW_PULSE		BIT(3)
++#define  UHS_CMD_GLBR_PULSE		BIT(0)
++#define UHS_MANUAL			0x0c
++#define  UHS_MANUAL_PCK_T_DIV		GENMASK(31, 24)
++#define UHS_AUTO_FRESH_1		0x10
++#define UHS_AUTO_FRESH_2		0x14
++#define  UHS_AUTO_FRESH_2_REFI		GENMASK(15, 0)
++#define UHS_AUTO_FRESH_4		0x1c
++#define  UHS_AUTO_FRESH_4_BUST		GENMASK(6, 0)
++#define UHS_PSRAM_CONFIGURE		0x20
++#define  UHS_PSRAM_CONFIGURE_DRIVE	GENMASK(7, 4)
++#define  UHS_PSRAM_CONFIGURE_LATENCY	GENMASK(2, 0)
++#define UHS_TIMING_CTRL			0x30
++
++/* PHY */
++#define PHY_CFG_00			0x100
++#define  PHY_CFG_00_CEN_DLY_DRV		GENMASK(31, 28)
++#define  PHY_CFG_00_CK_DLY_DRV		GENMASK(19, 16)
++#define PHY_CFG_04			0x104
++/* One register every two data lines */
++#define PHY_CFG_DQ(n)			(0x108 + (n) * 4)
++#define  PHY_CFG_DQ_DRV			(GENMASK(31, 28) | GENMASK(15, 12))
++#define  PHY_CFG_DQ_DRV_VAL(x)		((x) << 28 | (x) << 12)
++#define  PHY_CFG_DQ_RX			(GENMASK(27, 24) | GENMASK(11, 8))
++#define  PHY_CFG_DQ_RX_VAL(x)		((x) << 24 | (x) << 8)
++/* One register for each strobe */
++#define PHY_CFG_DQS(n)			(0x128 + (n) * 4)
++#define  PHY_CFG_DQS_DIFF_RX		GENMASK(31, 28)
++#define  PHY_CFG_DQS_DRV		GENMASK(27, 24)
++#define PHY_CFG_30			0x130
++#define  PHY_CFG_30_ODT_SEL		GENMASK(31, 28)
++#define  PHY_CFG_30_OE_CTRL_HW		BIT(27)
++#define  PHY_CFG_30_VREF_MODE		BIT(26)
++#define  PHY_CFG_30_OE_TIMER		GENMASK(25, 24)
++#define  PHY_CFG_30_RL_ANA		GENMASK(22, 20)
++#define  PHY_CFG_30_RL_DIG		GENMASK(19, 16)
++#define  PHY_CFG_30_WL_ANA		GENMASK(14, 12)
++#define  PHY_CFG_30_WL_DIG		GENMASK(10, 8)
++#define  PHY_CFG_30_WL_DQ_ANA		GENMASK(6, 4)
++#define  PHY_CFG_30_WL_DQ_DIG		GENMASK(2, 0)
++#define PHY_CFG_34			0x134
++#define PHY_CFG_38			0x138
++#define PHY_CFG_3C			0x13c
++#define PHY_CFG_40			0x140
++#define  PHY_CFG_40_DMY1		GENMASK(23, 16)
++#define  PHY_CFG_40_DMY0		GENMASK(15, 8)
++#define PHY_CFG_44			0x144
++#define PHY_CFG_48			0x148
++#define  PHY_CFG_48_FORCE_FSM		BIT(19)
++#define  PHY_CFG_48_PSRAM_TYPE		GENMASK(9, 8)
++#define PHY_CFG_4C			0x14c
++#define  PHY_CFG_4C_ODT_SEL_HW		BIT(20)
++#define PHY_CFG_50			0x150
++#define  PHY_CFG_50_WL_CEN_ANA		GENMASK(26, 24)
++#define  PHY_CFG_50_DQ_OE_DN_N		GENMASK(22, 20)
++#define  PHY_CFG_50_DQ_OE_DN_P		GENMASK(18, 16)
++#define  PHY_CFG_50_DQ_OE_MID_N		GENMASK(14, 12)
++#define  PHY_CFG_50_DQ_OE_MID_P		GENMASK(10, 8)
++#define  PHY_CFG_50_DQ_OE_UP_N		GENMASK(6, 4)
++#define  PHY_CFG_50_DQ_OE_UP_P		GENMASK(2, 0)
++
++/* Mode register 0: latency code for 1066 MHz and 40 Ohm drive strength */
++#define MR0				0
++#define MR0_LATENCY_1066M		3
++#define MR0_DRIVE_40R			2
++#define MR0_VAL				(MR0_DRIVE_40R << 3 | MR0_LATENCY_1066M)
++
++struct bl808_psram_timing {
++	unsigned int mbps;
++	u32 timing_ctrl;
++	u32 pck_t_div;
++	/* PHY_CFG_34, 38, 3C and 44 */
++	u32 phy[4];
++};
++
++/* Used until the device is told to work at full speed */
++static const struct bl808_psram_timing timing_1400 = {
++	.mbps = 1400,
++	.timing_ctrl = 0x1202000b,
++	.pck_t_div = 2,
++	.phy = { 0x09020303, 0x040c0313, 0x07d11515, 0x060f050c },
++};
++
++static const struct bl808_psram_timing timing_2000 = {
++	.mbps = 2000,
++	.timing_ctrl = 0x1a03000f,
++	.pck_t_div = 4,
++	.phy = { 0x0b030404, 0x050e0418, 0x0a6a1c1c, 0x07110710 },
++};
++
++static void __iomem * const uhs = (void __iomem *)BL808_PSRAM_UHS_BASE;
++
++static void phy_set_read_latency(unsigned int rl)
++{
++	clrsetbits_le32(uhs + PHY_CFG_30, PHY_CFG_30_RL_ANA | PHY_CFG_30_RL_DIG,
++			FIELD_PREP(PHY_CFG_30_RL_ANA, rl % 4) |
++			FIELD_PREP(PHY_CFG_30_RL_DIG, rl / 4));
++	udelay(50);
++}
++
++static void phy_set_write_latency(unsigned int wl)
++{
++	clrsetbits_le32(uhs + PHY_CFG_30, PHY_CFG_30_WL_ANA |
++			PHY_CFG_30_WL_DIG | PHY_CFG_30_WL_DQ_ANA |
++			PHY_CFG_30_WL_DQ_DIG,
++			FIELD_PREP(PHY_CFG_30_WL_ANA, wl % 4) |
++			FIELD_PREP(PHY_CFG_30_WL_DIG, wl / 4) |
++			FIELD_PREP(PHY_CFG_30_WL_DQ_ANA, (wl + 1) % 4) |
++			FIELD_PREP(PHY_CFG_30_WL_DQ_DIG, (wl + 1) / 4));
++	udelay(50);
++}
++
++/* Clock and chip enable have to follow the delay of the data lines */
++static void phy_set_dq_drv(unsigned int dly)
++{
++	int i;
++
++	clrsetbits_le32(uhs + PHY_CFG_04, PHY_CFG_DQ_DRV,
++			PHY_CFG_DQ_DRV_VAL(dly));
++	for (i = 0; i < 8; i++)
++		clrsetbits_le32(uhs + PHY_CFG_DQ(i), PHY_CFG_DQ_DRV,
++				PHY_CFG_DQ_DRV_VAL(dly));
++
++	clrsetbits_le32(uhs + PHY_CFG_00,
++			PHY_CFG_00_CK_DLY_DRV | PHY_CFG_00_CEN_DLY_DRV,
++			FIELD_PREP(PHY_CFG_00_CK_DLY_DRV, dly + 4) |
++			FIELD_PREP(PHY_CFG_00_CEN_DLY_DRV, dly + 1));
++	udelay(50);
++}
++
++static void phy_set_dq_rx(unsigned int dly)
++{
++	int i;
++
++	for (i = 0; i < 8; i++)
++		clrsetbits_le32(uhs + PHY_CFG_DQ(i), PHY_CFG_DQ_RX,
++				PHY_CFG_DQ_RX_VAL(dly));
++	udelay(10);
++}
++
++static void phy_set_dqs_drv(unsigned int dly)
++{
++	int i;
++
++	for (i = 0; i < 2; i++)
++		clrsetbits_le32(uhs + PHY_CFG_DQS(i), PHY_CFG_DQS_DRV,
++				FIELD_PREP(PHY_CFG_DQS_DRV, dly));
++	udelay(10);
++}
++
++static void phy_set_dqs_rx(unsigned int dly)
++{
++	int i;
++
++	for (i = 0; i < 2; i++)
++		clrsetbits_le32(uhs + PHY_CFG_DQS(i), PHY_CFG_DQS_DIFF_RX,
++				FIELD_PREP(PHY_CFG_DQS_DIFF_RX, dly));
++	udelay(10);
++}
++
++static void phy_set_timing(const struct bl808_psram_timing *t)
++{
++	clrsetbits_le32(uhs + PHY_CFG_30, PHY_CFG_30_ODT_SEL,
++			PHY_CFG_30_OE_CTRL_HW | PHY_CFG_30_VREF_MODE |
++			PHY_CFG_30_OE_TIMER);
++	writel(t->phy[0], uhs + PHY_CFG_34);
++	writel(t->phy[1], uhs + PHY_CFG_38);
++	writel(t->phy[2], uhs + PHY_CFG_3C);
++	writel(t->phy[3], uhs + PHY_CFG_44);
++	clrsetbits_le32(uhs + PHY_CFG_50, PHY_CFG_50_WL_CEN_ANA,
++			FIELD_PREP(PHY_CFG_50_WL_CEN_ANA, 1));
++	udelay(100);
++}
++
++static void phy_init(void)
++{
++	static const u32 defaults[] = {
++		/* CEN and CK, DM */
++		0x802b0200, 0x60206020,
++		/* DQ */
++		0x70027002, 0x70027002, 0x70027002, 0x70027002,
++		0x70027002, 0x70027002, 0x70027002, 0x70027002,
++		/* DQS */
++		0x26000000, 0x26000006,
++	};
++	int i;
++
++	/* The PHY is supplied by an internal 1.2V LDO */
++	setbits_le32(GLB_LDO12UHS, GLB_LDO12UHS_PU);
++	udelay(300);
++	clrsetbits_le32(GLB_LDO12UHS, GLB_LDO12UHS_VOUT_SEL,
++			FIELD_PREP(GLB_LDO12UHS_VOUT_SEL, 5));
++	udelay(250);
++
++	/* Keep CEN, CK and CKN still while switching the supply */
++	clrbits_le32(uhs + PHY_CFG_50,
++		     PHY_CFG_50_DQ_OE_MID_N | PHY_CFG_50_DQ_OE_MID_P);
++	udelay(10);
++	clrsetbits_le32(uhs + PHY_CFG_40, PHY_CFG_40_DMY1 | PHY_CFG_40_DMY0,
++			FIELD_PREP(PHY_CFG_40_DMY1, 0xfc) |
++			FIELD_PREP(PHY_CFG_40_DMY0, 0x01));
++	udelay(10);
++
++	for (i = 0; i < ARRAY_SIZE(defaults); i++)
++		writel(defaults[i], uhs + PHY_CFG_00 + i * 4);
++
++	clrsetbits_le32(uhs + PHY_CFG_30, PHY_CFG_30_ODT_SEL,
++			PHY_CFG_30_VREF_MODE | PHY_CFG_30_OE_TIMER);
++	clrsetbits_le32(uhs + PHY_CFG_48, PHY_CFG_48_PSRAM_TYPE,
++			FIELD_PREP(PHY_CFG_48_PSRAM_TYPE, 2));
++	clrbits_le32(uhs + PHY_CFG_4C, PHY_CFG_4C_ODT_SEL_HW);
++	clrsetbits_le32(uhs + PHY_CFG_50,
++			PHY_CFG_50_DQ_OE_DN_N | PHY_CFG_50_DQ_OE_DN_P |
++			PHY_CFG_50_DQ_OE_UP_N | PHY_CFG_50_DQ_OE_UP_P,
++			FIELD_PREP(PHY_CFG_50_DQ_OE_DN_N, 3) |
++			FIELD_PREP(PHY_CFG_50_DQ_OE_DN_P, 3) |
++			FIELD_PREP(PHY_CFG_50_DQ_OE_UP_N, 3) |
++			FIELD_PREP(PHY_CFG_50_DQ_OE_UP_P, 3));
++	udelay(200);
++
++	/* Switch to the LDO, then release CEN, CK and CKN */
++	clrsetbits_le32(uhs + PHY_CFG_40, PHY_CFG_40_DMY1,
++			FIELD_PREP(PHY_CFG_40_DMY1, 0xcc));
++	udelay(200);
++	clrsetbits_le32(uhs + PHY_CFG_40, PHY_CFG_40_DMY1 | PHY_CFG_40_DMY0,
++			FIELD_PREP(PHY_CFG_40_DMY1, 0xcf));
++	udelay(10);
++	clrsetbits_le32(uhs + PHY_CFG_50,
++			PHY_CFG_50_DQ_OE_MID_N | PHY_CFG_50_DQ_OE_MID_P,
++			FIELD_PREP(PHY_CFG_50_DQ_OE_MID_N, 3) |
++			FIELD_PREP(PHY_CFG_50_DQ_OE_MID_P, 3));
++	udelay(10);
++}
++
++static void psram_set_speed(const struct bl808_psram_timing *t)
++{
++	bl808_uhspll_init(t->mbps);
++
++	writel(t->timing_ctrl, uhs + UHS_TIMING_CTRL);
++	phy_init();
++	udelay(150);
++
++	/* 4096 refreshes every 32 ms, good up to 85 C */
++	clrsetbits_le32(uhs + UHS_MANUAL, UHS_MANUAL_PCK_T_DIV,
++			FIELD_PREP(UHS_MANUAL_PCK_T_DIV, t->pck_t_div));
++	writel(0x16e360, uhs + UHS_AUTO_FRESH_1);
++	clrsetbits_le32(uhs + UHS_AUTO_FRESH_2, UHS_AUTO_FRESH_2_REFI,
++			FIELD_PREP(UHS_AUTO_FRESH_2_REFI, 370));
++	clrsetbits_le32(uhs + UHS_AUTO_FRESH_4, UHS_AUTO_FRESH_4_BUST,
++			FIELD_PREP(UHS_AUTO_FRESH_4_BUST, 5));
++
++	clrsetbits_le32(uhs + UHS_BASIC,
++			UHS_BASIC_LINEAR_BND_B | UHS_BASIC_ADDRMB_MSK,
++			FIELD_PREP(UHS_BASIC_LINEAR_BND_B, UHS_LINEAR_BND_2K) |
++			FIELD_PREP(UHS_BASIC_ADDRMB_MSK, SZ_64M / SZ_1M - 1) |
++			UHS_BASIC_AF_EN);
++	setbits_le32(uhs + UHS_BASIC, UHS_BASIC_INIT_EN);
++
++	phy_set_timing(t);
++}
++
++static void psram_reset(void)
++{
++	setbits_le32(uhs + UHS_BASIC, UHS_BASIC_CONFIG_REQ);
++	udelay(10);
++	setbits_le32(uhs + UHS_CMD, UHS_CMD_GLBR_PULSE);
++	udelay(100);
++	clrbits_le32(uhs + UHS_BASIC, UHS_BASIC_CONFIG_REQ);
++	udelay(100);
++}
++
++static int psram_mode_reg_cmd(unsigned int reg, u32 pulse, u32 done)
++{
++	u32 val;
++	int ret;
++
++	clrsetbits_le32(uhs + UHS_BASIC, UHS_BASIC_MODE_REG,
++			FIELD_PREP(UHS_BASIC_MODE_REG, reg) |
++			UHS_BASIC_CONFIG_REQ);
++	ret = readl_poll_timeout(uhs + UHS_BASIC, val,
++				 val & UHS_BASIC_CONFIG_GNT, 2000);
++	if (!ret) {
++		setbits_le32(uhs + UHS_CMD, pulse);
++		ret = readl_poll_timeout(uhs + UHS_CMD, val, val & done, 2000);
++	}
++	clrbits_le32(uhs + UHS_BASIC, UHS_BASIC_CONFIG_REQ);
++	udelay(10);
++
++	return ret;
++}
++
++static int psram_mode_reg_read(unsigned int reg)
++{
++	int ret;
++
++	/* Nothing else must be going on, as this fails with wrong delays */
++	clrbits_le32(uhs + UHS_BASIC, UHS_BASIC_AF_EN);
++	udelay(50);
++	setbits_le32(uhs + PHY_CFG_48, PHY_CFG_48_FORCE_FSM);
++	udelay(50);
++
++	ret = psram_mode_reg_cmd(reg, UHS_CMD_REGR_PULSE, UHS_CMD_REGR_DONE);
++	if (!ret)
++		ret = FIELD_GET(UHS_CMD_REGR_DATA, readl(uhs + UHS_CMD));
++
++	clrbits_le32(uhs + PHY_CFG_48, PHY_CFG_48_FORCE_FSM);
++	udelay(50);
++	setbits_le32(uhs + UHS_BASIC, UHS_BASIC_AF_EN);
++	udelay(50);
++
++	return ret;
++}
++
++/* Write MR0 with the given delays, then look for a way to read it back */
++static int psram_try_mode_reg(unsigned int wl, unsigned int rl,
++			      unsigned int wdqs)
++{
++	unsigned int dly;
++	int ret;
++
++	phy_set_dqs_drv(wdqs);
++	phy_set_write_latency(wl);
++	phy_set_timing(&timing_1400);
++
++	clrsetbits_le32(uhs + UHS_PSRAM_CONFIGURE,
++			UHS_PSRAM_CONFIGURE_DRIVE | UHS_PSRAM_CONFIGURE_LATENCY,
++			FIELD_PREP(UHS_PSRAM_CONFIGURE_DRIVE, MR0_DRIVE_40R) |
++			FIELD_PREP(UHS_PSRAM_CONFIGURE_LATENCY,
++				   MR0_LATENCY_1066M));
++	ret = psram_mode_reg_cmd(MR0, UHS_CMD_REGW_PULSE, UHS_CMD_REGW_DONE);
++	if (ret)
++		return ret;
++
++	/* From now on the device has the latencies of the full speed */
++	phy_set_timing(&timing_2000);
++	phy_set_read_latency(rl);
++
++	phy_set_dq_rx(0);
++	for (dly = 0; dly < 16; dly++) {
++		phy_set_dqs_rx(dly);
++		if (psram_mode_reg_read(MR0) == MR0_VAL)
++			return 0;
++	}
++
++	phy_set_dqs_rx(0);
++	for (dly = 0; dly < 16; dly++) {
++		phy_set_dq_rx(dly);
++		if (psram_mode_reg_read(MR0) == MR0_VAL)
++			return 0;
++	}
++
++	return -EIO;
++}
++
++/*
++ * The mode register has to be written before knowing the right delays for this
++ * specific device, so try them all. The most likely ones come first.
++ */
++static int psram_set_latency(void)
++{
++	static const u8 wls[] = { 9, 8, 10, 7, 11, 6 };
++	static const u8 wdqs[] = { 0, 5, 11 };
++	unsigned int rl, i, j, dqs;
++
++	for (rl = 36; rl <= 40; rl++) {
++		for (i = 0; i < ARRAY_SIZE(wls); i++) {
++			for (j = 0; j < ARRAY_SIZE(wdqs); j++) {
++				phy_set_dq_drv(wdqs[j]);
++				for (dqs = 0; dqs < 16; dqs++) {
++					if (!psram_try_mode_reg(wls[i], rl, dqs))
++						return 0;
++				}
++			}
++		}
++	}
++
++	return -EIO;
++}
++
++/* Write everything before reading, so that aliases are detected too */
++static int psram_test(void)
++{
++	static const u32 patterns[] = { 0x00000000, 0x5555aaaa };
++	void __iomem *base = (void __iomem *)BL808_DRAM_BASE;
++	unsigned long off;
++	int i, j;
++
++	for (i = 0; i < ARRAY_SIZE(patterns); i++) {
++		for (off = 0; off < SZ_64M; off += SZ_1M)
++			for (j = 0; j < SZ_1K; j += 4)
++				writel((off + j) ^ (j & 4 ? ~patterns[i] :
++						    patterns[i]),
++				       base + off + j);
++
++		for (off = 0; off < SZ_64M; off += SZ_1M)
++			for (j = 0; j < SZ_1K; j += 4)
++				if (readl(base + off + j) !=
++				    (u32)((off + j) ^ (j & 4 ? ~patterns[i] :
++						       patterns[i])))
++					return -EIO;
++	}
++
++	return 0;
++}
++
++int bl808_psram_init(void)
++{
++	int ret;
++
++	psram_set_speed(&timing_1400);
++	phy_set_write_latency(9);
++	phy_set_read_latency(30);
++	psram_reset();
++
++	ret = psram_set_latency();
++	if (ret) {
++		printf("PSRAM: device not responding\n");
++		return ret;
++	}
++
++	psram_set_speed(&timing_2000);
++
++	/* Typical delays at this speed, as given by the vendor */
++	phy_set_read_latency(39);
++	phy_set_dqs_rx(3);
++	phy_set_dq_rx(0);
++	phy_set_write_latency(13);
++	phy_set_dq_drv(5);
++	phy_set_dqs_drv(4);
++
++	/* Region 0 of the trust zone controller denies access by default */
++	clrbits_le32((void __iomem *)BL808_TZC_SEC_BASE + TZC_SEC_PSRAMA_CTRL,
++		     BIT(TZC_SEC_PSRAMA_REGION0_EN));
++
++	ret = psram_test();
++	if (ret)
++		printf("PSRAM: memory test failed\n");
++
++	return ret;
++}
+diff --git a/arch/riscv/cpu/bl808/spl.c b/arch/riscv/cpu/bl808/spl.c
+new file mode 100644
+index 00000000000..aa56ab594c9
+--- /dev/null
++++ b/arch/riscv/cpu/bl808/spl.c
+@@ -0,0 +1,86 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * SPL of Bouffalo Lab BL808, running on the D0 core
++ *
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#include <asm/arch/hardware.h>
++#include <asm/csr.h>
++#include <asm/io.h>
++#include <asm/sections.h>
++#include <asm/spl.h>
++#include <asm/system.h>
++#include <init.h>
++#include <linux/bitops.h>
++#include <spl.h>
++
++/* T-Head C906 specific CSRs */
++#define CSR_MXSTATUS			0x7c0
++#define  CSR_MXSTATUS_THEADISAEE	BIT(22)
++#define  CSR_MXSTATUS_CLINTEE		BIT(17)
++#define  CSR_MXSTATUS_UCME		BIT(16)
++#define  CSR_MXSTATUS_MM		BIT(15)
++#define CSR_MHCR			0x7c1
++#define  CSR_MHCR_BTB			BIT(6)
++#define  CSR_MHCR_BPE			BIT(5)
++#define  CSR_MHCR_RS			BIT(4)
++#define  CSR_MHCR_WB			BIT(3)
++#define  CSR_MHCR_WA			BIT(2)
++#define  CSR_MHCR_DE			BIT(1)
++#define  CSR_MHCR_IE			BIT(0)
++#define CSR_MCOR			0x7c2
++#define  CSR_MCOR_BTB_INV		BIT(17)
++#define  CSR_MCOR_BHT_INV		BIT(16)
++#define  CSR_MCOR_CACHE_INV		BIT(4)
++#define  CSR_MCOR_CACHE_SEL(x)		(x)
++#define CSR_MHINT			0x7c5
++#define  CSR_MHINT_ICACHE_PREF		BIT(8)
++#define  CSR_MHINT_DCACHE_PREF		BIT(2)
++
++void harts_early_init(void)
++{
++	csr_write(CSR_MCOR, CSR_MCOR_BTB_INV | CSR_MCOR_BHT_INV |
++			    CSR_MCOR_CACHE_INV | CSR_MCOR_CACHE_SEL(3));
++
++	/*
++	 * Allow for the T-Head cache instructions, for S-mode too, and for the
++	 * CLINT registers that raise interrupts to S-mode.
++	 */
++	csr_set(CSR_MXSTATUS, CSR_MXSTATUS_THEADISAEE | CSR_MXSTATUS_CLINTEE |
++			      CSR_MXSTATUS_UCME | CSR_MXSTATUS_MM);
++
++	/* The data cache stays disabled until the PSRAM is tested */
++	csr_write(CSR_MHINT, CSR_MHINT_ICACHE_PREF | CSR_MHINT_DCACHE_PREF);
++	csr_write(CSR_MHCR, CSR_MHCR_BTB | CSR_MHCR_BPE | CSR_MHCR_RS |
++			    CSR_MHCR_IE);
++}
++
++u32 spl_boot_device(void)
++{
++	return BOOT_DEVICE_NOR;
++}
++
++void board_init_f(ulong dummy)
++{
++	int ret;
++
++	bl808_clock_init();
++
++	ret = spl_early_init();
++	if (ret)
++		panic("spl_early_init() failed: %d\n", ret);
++
++	ret = riscv_cpu_setup();
++	if (ret)
++		panic("CPU setup failed: %d\n", ret);
++
++	board_early_init_f();
++	preloader_console_init();
++
++	ret = bl808_psram_init();
++	if (ret)
++		panic("PSRAM init failed: %d\n", ret);
++
++	csr_set(CSR_MHCR, CSR_MHCR_WB | CSR_MHCR_WA | CSR_MHCR_DE);
++}
+diff --git a/arch/riscv/dts/Makefile b/arch/riscv/dts/Makefile
+index 8ba75fdb9f5..6de3bd075bc 100644
+--- a/arch/riscv/dts/Makefile
++++ b/arch/riscv/dts/Makefile
+@@ -7,6 +7,7 @@ dtb-$(CONFIG_TARGET_MICROCHIP_ICICLE) += mpfs-icicle-kit.dtb
+ dtb-$(CONFIG_TARGET_MILKV_DUO) += cv1800b-milkv-duo.dtb
+ dtb-$(CONFIG_TARGET_MILKV_DUO_256M) += sg2002-milkv-duo256m.dtb
+ dtb-$(CONFIG_TARGET_LICHEERV_NANO) += sg2002-licheerv-nano-b.dtb
++dtb-$(CONFIG_TARGET_PINE64_OX64) += bl808-pine64-ox64.dtb
+ dtb-$(CONFIG_TARGET_QEMU_VIRT) += qemu-virt32.dtb qemu-virt64.dtb
+ dtb-$(CONFIG_TARGET_OPENPITON_RISCV64) += openpiton-riscv64.dtb
+ dtb-$(CONFIG_TARGET_SIPEED_MAIX) += k210-maix-bit.dtb
+diff --git a/arch/riscv/dts/bl808-pine64-ox64-u-boot.dtsi b/arch/riscv/dts/bl808-pine64-ox64-u-boot.dtsi
+new file mode 100644
+index 00000000000..6def27bc148
+--- /dev/null
++++ b/arch/riscv/dts/bl808-pine64-ox64-u-boot.dtsi
+@@ -0,0 +1,100 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#include <config.h>
++
++/ {
++	cpus {
++		bootph-pre-ram;
++	};
++
++	soc {
++		bootph-pre-ram;
++	};
++
++	binman: binman {
++	};
++};
++
++&binman {
++	filename = "u-boot-with-spl.bin";
++	pad-byte = <0xff>;
++
++	mkimage {
++		args = "-T bflbimage";
++
++		u-boot-spl {
++		};
++	};
++
++	fit {
++		offset = <CONFIG_SPL_PAD_TO>;
++		description = "OpenSBI and U-Boot for Bouffalo Lab BL808";
++		#address-cells = <1>;
++		fit,fdt-list = "of-list";
++
++		images {
++			opensbi {
++				description = "OpenSBI fw_dynamic firmware";
++				type = "firmware";
++				os = "opensbi";
++				arch = "riscv";
++				compression = "none";
++				load = <CONFIG_SPL_OPENSBI_LOAD_ADDR>;
++				entry = <CONFIG_SPL_OPENSBI_LOAD_ADDR>;
++
++				opensbi {
++					filename = "fw_dynamic.bin";
++					missing-msg = "opensbi";
++				};
++			};
++
++			uboot {
++				description = "U-Boot";
++				type = "standalone";
++				os = "U-Boot";
++				arch = "riscv";
++				compression = "none";
++				load = <CONFIG_TEXT_BASE>;
++
++				u-boot-nodtb {
++				};
++			};
++
++			@fdt-SEQ {
++				fit,operation = "gen-fdt-nodes";
++				description = "NAME";
++				type = "flat_dt";
++				compression = "none";
++			};
++		};
++
++		configurations {
++			default = "@conf-DEFAULT-SEQ";
++
++			@conf-SEQ {
++				description = "NAME";
++				firmware = "opensbi";
++				loadables = "uboot";
++				fdt = "fdt-SEQ";
++			};
++		};
++	};
++};
++
++&cpu0 {
++	bootph-pre-ram;
++};
++
++&mm_glb {
++	bootph-all;
++};
++
++&uart3 {
++	/* OpenSBI doesn't handle clocks */
++	clock-frequency = <40000000>;
++	current-speed = <2000000>;
++	bootph-all;
++};
+diff --git a/arch/riscv/dts/bl808-pine64-ox64.dts b/arch/riscv/dts/bl808-pine64-ox64.dts
+new file mode 100644
+index 00000000000..d147ea5a706
+--- /dev/null
++++ b/arch/riscv/dts/bl808-pine64-ox64.dts
+@@ -0,0 +1,72 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#include "bl808.dtsi"
++
++/ {
++	model = "Pine64 Ox64";
++	compatible = "pine64,ox64", "bflb,bl808";
++
++	aliases {
++		mmc0 = &sdhci;
++		serial0 = &uart3;
++	};
++
++	chosen {
++		stdout-path = "serial0:2000000n8";
++	};
++
++	/* PSRAM embedded in the SoC */
++	memory@50000000 {
++		device_type = "memory";
++		reg = <0x50000000 0x4000000>;
++	};
++
++	vcc_3v3: regulator-3v3 {
++		compatible = "regulator-fixed";
++		regulator-name = "vcc_3v3";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		regulator-always-on;
++	};
++};
++
++&pinctrl {
++	sdhci_pins: sdhci-pins {
++		pins = "gpio0", "gpio1", "gpio2", "gpio3", "gpio4", "gpio5";
++		function = "sdh";
++		bias-pull-up;
++		drive-strength = <2>;
++		input-schmitt-enable;
++	};
++
++	uart3_pins: uart3-pins {
++		pins = "gpio16", "gpio17";
++		function = "uart3";
++		bias-pull-up;
++		input-schmitt-enable;
++	};
++};
++
++&sdhci {
++	pinctrl-names = "default";
++	pinctrl-0 = <&sdhci_pins>;
++	bus-width = <4>;
++	cap-sd-highspeed;
++	disable-wp;
++	no-1-8-v;
++	no-mmc;
++	no-sdio;
++	broken-cd;
++	vmmc-supply = <&vcc_3v3>;
++	vqmmc-supply = <&vcc_3v3>;
++	status = "okay";
++};
++
++&uart3 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart3_pins>;
++	status = "okay";
++};
+diff --git a/arch/riscv/dts/bl808.dtsi b/arch/riscv/dts/bl808.dtsi
+new file mode 100644
+index 00000000000..b77780c27fb
+--- /dev/null
++++ b/arch/riscv/dts/bl808.dtsi
+@@ -0,0 +1,139 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * Bouffalo Lab BL808, as seen from its 64-bit D0 core
++ *
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++/dts-v1/;
++
++#include <dt-bindings/clock/bflb,bl808-clk.h>
++#include <dt-bindings/interrupt-controller/irq.h>
++#include <dt-bindings/reset/bflb,bl808-reset.h>
++
++/ {
++	compatible = "bflb,bl808";
++	#address-cells = <1>;
++	#size-cells = <1>;
++
++	cpus {
++		#address-cells = <1>;
++		#size-cells = <0>;
++		timebase-frequency = <1000000>;
++
++		cpu0: cpu@0 {
++			compatible = "thead,c906", "riscv";
++			device_type = "cpu";
++			reg = <0>;
++			d-cache-block-size = <64>;
++			d-cache-sets = <256>;
++			d-cache-size = <32768>;
++			i-cache-block-size = <64>;
++			i-cache-sets = <128>;
++			i-cache-size = <32768>;
++			mmu-type = "riscv,sv39";
++			riscv,isa = "rv64imafdc";
++			riscv,isa-base = "rv64i";
++			riscv,isa-extensions = "i", "m", "a", "f", "d", "c",
++					       "zicntr", "zicsr", "zifencei",
++					       "zihpm";
++
++			cpu0_intc: interrupt-controller {
++				compatible = "riscv,cpu-intc";
++				interrupt-controller;
++				#interrupt-cells = <1>;
++			};
++		};
++	};
++
++	xtal: xtal-clk {
++		compatible = "fixed-clock";
++		clock-frequency = <40000000>;
++		clock-output-names = "xtal";
++		#clock-cells = <0>;
++	};
++
++	soc {
++		compatible = "simple-bus";
++		interrupt-parent = <&plic>;
++		#address-cells = <1>;
++		#size-cells = <1>;
++		dma-noncoherent;
++		ranges;
++
++		glb: system-controller@20000000 {
++			compatible = "bflb,bl808-glb", "simple-mfd";
++			reg = <0x20000000 0x1000>;
++			ranges = <0x0 0x20000000 0x1000>;
++			clocks = <&xtal>;
++			#address-cells = <1>;
++			#size-cells = <1>;
++			#clock-cells = <1>;
++			#reset-cells = <1>;
++
++			mcu_intc: interrupt-controller@50 {
++				compatible = "bflb,bl808-mcu-intc";
++				reg = <0x50 0x18>;
++				interrupts = <81 IRQ_TYPE_LEVEL_HIGH>;
++				interrupt-controller;
++				#interrupt-cells = <1>;
++			};
++
++			pinctrl: pinctrl@8c4 {
++				compatible = "bflb,bl808-pinctrl";
++				reg = <0x8c4 0xb8>;
++				interrupt-parent = <&mcu_intc>;
++				interrupts = <44>;
++				gpio-controller;
++				#gpio-cells = <2>;
++				gpio-ranges = <&pinctrl 0 0 46>;
++				interrupt-controller;
++				#interrupt-cells = <2>;
++			};
++		};
++
++		sdhci: mmc@20060000 {
++			compatible = "bflb,bl808-sdhci";
++			reg = <0x20060000 0x200>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <17>;
++			clocks = <&glb CLK_GLB_SDH>, <&glb CLK_GLB_SDH_AHB>;
++			clock-names = "core", "bus";
++			resets = <&glb RST_GLB_SDH>;
++			status = "disabled";
++		};
++
++		uart3: serial@30002000 {
++			compatible = "bflb,bl808-uart";
++			reg = <0x30002000 0x1000>;
++			interrupts = <20 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&mm_glb CLK_MM_UART0>;
++			resets = <&mm_glb RST_MM_UART0>;
++			status = "disabled";
++		};
++
++		mm_glb: clock-controller@30007000 {
++			compatible = "bflb,bl808-mm-glb";
++			reg = <0x30007000 0x1000>;
++			clocks = <&xtal>;
++			#clock-cells = <1>;
++			#reset-cells = <1>;
++		};
++
++		plic: interrupt-controller@e0000000 {
++			compatible = "bflb,bl808-plic", "thead,c900-plic";
++			reg = <0xe0000000 0x4000000>;
++			interrupts-extended = <&cpu0_intc 11>, <&cpu0_intc 9>;
++			interrupt-controller;
++			#address-cells = <0>;
++			#interrupt-cells = <2>;
++			riscv,ndev = <82>;
++		};
++
++		clint: timer@e4000000 {
++			compatible = "bflb,bl808-clint", "thead,c900-clint";
++			reg = <0xe4000000 0x10000>;
++			interrupts-extended = <&cpu0_intc 3>, <&cpu0_intc 7>;
++		};
++	};
++};
+diff --git a/arch/riscv/include/asm/arch-bl808/boot0.h b/arch/riscv/include/asm/arch-bl808/boot0.h
+new file mode 100644
+index 00000000000..f047560810f
+--- /dev/null
++++ b/arch/riscv/include/asm/arch-bl808/boot0.h
+@@ -0,0 +1,138 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/*
++ * First instructions of the SPL on Bouffalo Lab BL808
++ *
++ * The boot ROM runs on the M0 core, a 32-bit T-Head E907, and jumps to the
++ * start of the image, which is mapped from flash at BL808_XIP_BASE. U-Boot
++ * runs on the D0 core instead, a 64-bit T-Head C906 which is held in reset.
++ * M0 releases D0 with the very same address as reset vector and goes to sleep,
++ * then D0 copies the SPL to SRAM and continues from there.
++ *
++ * So this code is executed by both cores. It must be position independent, and
++ * it can only use instructions having the same encoding and the same effect on
++ * RV32I and RV64I: no compressed instructions, no "li" and no "la", as these
++ * may expand to RV64-only instructions. "lla" always is an auipc and an addi.
++ *
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#ifndef __ASM_ARCH_BL808_BOOT0_H
++#define __ASM_ARCH_BL808_BOOT0_H
++
++#include <asm/arch/hardware.h>
++
++#ifdef __ASSEMBLY__
++
++/* Load a 32-bit constant, bit 31 must be clear */
++.macro bl808_li reg, val
++	lui	\reg, %hi(\val)
++	addi	\reg, \reg, %lo(\val)
++.endm
++
++/* Spin for some hundreds of us at 320 MHz, longer if slower */
++.macro bl808_delay
++	lui	t2, 0x20
++771:
++	addi	t2, t2, -1
++	bnez	t2, 771b
++.endm
++
++.macro bl808_clrbit base, off, bit
++	lw	t1, \off(\base)
++	lui	t2, %hi(1 << \bit)
++	addi	t2, t2, %lo(1 << \bit)
++	or	t1, t1, t2
++	xor	t1, t1, t2
++	sw	t1, \off(\base)
++	fence
++.endm
++
++.macro bl808_setbit base, off, bit
++	lw	t1, \off(\base)
++	lui	t2, %hi(1 << \bit)
++	addi	t2, t2, %lo(1 << \bit)
++	or	t1, t1, t2
++	sw	t1, \off(\base)
++	fence
++.endm
++
++.macro bl808_boot0
++	.option push
++	.option norvc
++	.option norelax
++
++	csrw	mie, zero
++
++	/* The top bit of misa is only set if XLEN is 64 */
++	csrr	t0, misa
++	bltz	t0, 772f
++
++	/*
++	 * M0: power up the multimedia domain. This is a no-op if the boot ROM
++	 * already did it, as asked for in the boot header.
++	 */
++	bl808_li a0, BL808_PDS_BASE
++	bl808_clrbit a0, PDS_CTL2, PDS_CTL2_FORCE_MM_PWR_OFF
++	bl808_delay
++	bl808_clrbit a0, PDS_CTL2, PDS_CTL2_FORCE_MM_ISO_EN
++	bl808_delay
++	bl808_clrbit a0, PDS_CTL2, PDS_CTL2_FORCE_MM_GATE_CLK
++	bl808_delay
++	bl808_clrbit a0, PDS_CTL2, PDS_CTL2_FORCE_MM_MEM_STBY
++	bl808_delay
++	bl808_clrbit a0, PDS_CTL2, PDS_CTL2_FORCE_MM_PDS_RST
++	bl808_delay
++
++	/* Let D0 see the same flash mapping as M0 */
++	bl808_li a0, BL808_TZC_SEC_BASE
++	bl808_clrbit a0, TZC_SEC_SF_GROUP, TZC_SEC_SF_GROUP_D0
++
++	/* Reset D0 and start it from here */
++	bl808_li a0, BL808_MM_GLB_BASE
++	bl808_clrbit a0, MM_GLB_CLK_CTRL_CPU, MM_GLB_MMCPU0_CLK_EN
++	bl808_delay
++	bl808_setbit a0, MM_GLB_SW_SYS_RESET, MM_GLB_MMCPU0_RESET
++	bl808_delay
++	bl808_li a1, BL808_MM_MISC_BASE
++	bl808_li a2, BL808_XIP_BASE
++	sw	a2, MM_MISC_CPU0_BOOT(a1)
++	fence
++	bl808_setbit a0, MM_GLB_CLK_CTRL_CPU, MM_GLB_MMCPU0_CLK_EN
++	bl808_delay
++	bl808_clrbit a0, MM_GLB_SW_SYS_RESET, MM_GLB_MMCPU0_RESET
++
++	/* No interrupt is enabled, so never wake up */
++771:
++	wfi
++	j	771b
++
++772:
++	/* D0: copy the SPL to its link address, unless it's already there */
++	lla	a0, _start
++	bl808_li a1, CONFIG_SPL_TEXT_BASE
++	beq	a0, a1, 773f
++	sub	a3, a1, a0
++	bl808_li a2, CONFIG_SPL_MAX_SIZE
++	add	a2, a2, a1
++774:
++	lw	t0, 0(a0)
++	sw	t0, 0(a1)
++	addi	a0, a0, 4
++	addi	a1, a1, 4
++	bltu	a1, a2, 774b
++	fence
++	fence.i
++
++	/* Continue in the copy */
++	lla	a0, 773f
++	add	a0, a0, a3
++	jr	a0
++773:
++	.option pop
++.endm
++
++#define RISCV_SOC_BOOT0_HOOK	bl808_boot0
++
++#endif /* __ASSEMBLY__ */
++
++#endif /* __ASM_ARCH_BL808_BOOT0_H */
+diff --git a/arch/riscv/include/asm/arch-bl808/hardware.h b/arch/riscv/include/asm/arch-bl808/hardware.h
+new file mode 100644
+index 00000000000..d426d9f7c73
+--- /dev/null
++++ b/arch/riscv/include/asm/arch-bl808/hardware.h
+@@ -0,0 +1,60 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/*
++ * Bouffalo Lab BL808 registers used in early boot
++ *
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#ifndef __ASM_ARCH_BL808_HARDWARE_H
++#define __ASM_ARCH_BL808_HARDWARE_H
++
++/* This file is included by assembly code too, hence the bit numbers */
++
++#define BL808_XIP_BASE			0x58000000
++/* Offset in flash of what is mapped at BL808_XIP_BASE, see tools/bflbimage.c */
++#define BL808_XIP_FLASH_OFFSET		0x1000
++
++#define BL808_GLB_BASE			0x20000000
++#define BL808_TZC_SEC_BASE		0x20005000
++#define BL808_CCI_BASE			0x20008000
++#define BL808_PDS_BASE			0x2000e000
++#define BL808_MM_MISC_BASE		0x30000000
++#define BL808_MM_GLB_BASE		0x30007000
++#define BL808_PSRAM_UHS_BASE		0x3000f000
++#define BL808_DRAM_BASE			0x50000000
++
++/* TZC_SEC: trust zone controller */
++#define TZC_SEC_SF_GROUP		0x300
++#define TZC_SEC_SF_GROUP_D0		0
++#define TZC_SEC_PSRAMA_CTRL		0x380
++#define TZC_SEC_PSRAMA_REGION0_EN	16
++
++/* PDS: power down sleep */
++#define PDS_CTL2			0x10
++#define PDS_CTL2_FORCE_MM_PWR_OFF	1
++#define PDS_CTL2_FORCE_MM_ISO_EN	5
++#define PDS_CTL2_FORCE_MM_PDS_RST	9
++#define PDS_CTL2_FORCE_MM_MEM_STBY	13
++#define PDS_CTL2_FORCE_MM_GATE_CLK	17
++#define PDS_CTL5			0x24
++#define PDS_CTL5_GPIO_KEEP_EN		16
++
++/* MM_MISC */
++#define MM_MISC_CPU0_BOOT		0x00
++#define MM_MISC_CPU_RTC			0x18
++
++/* MM_GLB: clocks and resets of the multimedia domain */
++#define MM_GLB_CLK_CTRL_CPU		0x00
++#define MM_GLB_MMCPU0_CLK_EN		12
++#define MM_GLB_CLK_CPU			0x04
++#define MM_GLB_CLK_CTRL_PERI		0x10
++#define MM_GLB_SW_SYS_RESET		0x40
++#define MM_GLB_MMCPU0_RESET		8
++
++#ifndef __ASSEMBLY__
++void bl808_clock_init(void);
++void bl808_uhspll_init(unsigned int mbps);
++int bl808_psram_init(void);
++#endif
++
++#endif /* __ASM_ARCH_BL808_HARDWARE_H */
+diff --git a/board/pine64/ox64/Kconfig b/board/pine64/ox64/Kconfig
+new file mode 100644
+index 00000000000..8b253fe8346
+--- /dev/null
++++ b/board/pine64/ox64/Kconfig
+@@ -0,0 +1,33 @@
++# SPDX-License-Identifier: GPL-2.0+
++
++if TARGET_PINE64_OX64
++
++config SYS_BOARD
++	default "ox64"
++
++config SYS_VENDOR
++	default "pine64"
++
++config SYS_CPU
++	default "bl808"
++
++config SYS_SOC
++	default "bl808"
++
++config SYS_CONFIG_NAME
++	default "ox64"
++
++config TEXT_BASE
++	default 0x50200000
++
++config SPL_TEXT_BASE
++	default 0x3ef80000
++
++config SPL_OPENSBI_LOAD_ADDR
++	default 0x50000000
++
++config BOARD_SPECIFIC_OPTIONS
++	def_bool y
++	select BOUFFALOLAB_BL808
++
++endif
+diff --git a/board/pine64/ox64/MAINTAINERS b/board/pine64/ox64/MAINTAINERS
+new file mode 100644
+index 00000000000..15085d14742
+--- /dev/null
++++ b/board/pine64/ox64/MAINTAINERS
+@@ -0,0 +1,16 @@
++OX64
++M:	Giulio Benetti <giulio.benetti@benettiengineering.com>
++S:	Maintained
++F:	arch/riscv/cpu/bl808/
++F:	arch/riscv/dts/bl808*
++F:	arch/riscv/include/asm/arch-bl808/
++F:	board/pine64/ox64/
++F:	configs/pine64_ox64_defconfig
++F:	doc/board/pine64/
++F:	include/configs/ox64.h
++F:	drivers/clk/clk_bl808.c
++F:	drivers/mmc/bl808_sdhci.c
++F:	drivers/serial/serial_bl808.c
++F:	include/dt-bindings/clock/bflb,bl808-clk.h
++F:	include/dt-bindings/reset/bflb,bl808-reset.h
++F:	tools/bflbimage.c
+diff --git a/board/pine64/ox64/Makefile b/board/pine64/ox64/Makefile
+new file mode 100644
+index 00000000000..a7985092be9
+--- /dev/null
++++ b/board/pine64/ox64/Makefile
+@@ -0,0 +1,7 @@
++# SPDX-License-Identifier: GPL-2.0+
++
++ifdef CONFIG_XPL_BUILD
++obj-y += spl.o
++else
++obj-y += board.o
++endif
+diff --git a/board/pine64/ox64/board.c b/board/pine64/ox64/board.c
+new file mode 100644
+index 00000000000..e9759420526
+--- /dev/null
++++ b/board/pine64/ox64/board.c
+@@ -0,0 +1,11 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#include <init.h>
++
++int board_init(void)
++{
++	return 0;
++}
+diff --git a/board/pine64/ox64/spl.c b/board/pine64/ox64/spl.c
+new file mode 100644
+index 00000000000..315aa76878b
+--- /dev/null
++++ b/board/pine64/ox64/spl.c
+@@ -0,0 +1,53 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#include <asm/arch/hardware.h>
++#include <asm/io.h>
++#include <init.h>
++#include <linux/bitfield.h>
++#include <linux/bitops.h>
++#include <linux/delay.h>
++
++#define GLB_SWRST_CFG0			0x540
++#define  GLB_SWRST_SDH			BIT(22)
++#define GLB_GPIO_CFG(n)			(0x8c4 + (n) * 4)
++#define  GLB_GPIO_INT_MASK		BIT(22)
++#define  GLB_GPIO_FUNC			GENMASK(12, 8)
++#define   GPIO_FUNC_SDH			0
++#define   GPIO_FUNC_UART3		21
++#define  GLB_GPIO_PU			BIT(4)
++#define  GLB_GPIO_DRV			GENMASK(3, 2)
++#define  GLB_GPIO_SMT			BIT(1)
++#define  GLB_GPIO_IE			BIT(0)
++
++/* There is no pinctrl driver, so set all the pins needed up to the kernel */
++static void ox64_pinmux(unsigned int pin, unsigned int func, unsigned int drv)
++{
++	writel(GLB_GPIO_INT_MASK | FIELD_PREP(GLB_GPIO_FUNC, func) |
++	       GLB_GPIO_PU | FIELD_PREP(GLB_GPIO_DRV, drv) | GLB_GPIO_SMT |
++	       GLB_GPIO_IE, (void __iomem *)BL808_GLB_BASE + GLB_GPIO_CFG(pin));
++}
++
++int board_early_init_f(void)
++{
++	void __iomem *glb = (void __iomem *)BL808_GLB_BASE;
++	int pin;
++
++	/* Console, on pins 32 (TX) and 31 (RX) of the board */
++	ox64_pinmux(16, GPIO_FUNC_UART3, 0);
++	ox64_pinmux(17, GPIO_FUNC_UART3, 0);
++
++	/* microSD card, its pads may be kept in their state since power up */
++	clrbits_le32((void __iomem *)BL808_PDS_BASE + PDS_CTL5,
++		     BIT(PDS_CTL5_GPIO_KEEP_EN));
++	for (pin = 0; pin <= 5; pin++)
++		ox64_pinmux(pin, GPIO_FUNC_SDH, 2);
++
++	setbits_le32(glb + GLB_SWRST_CFG0, GLB_SWRST_SDH);
++	udelay(10);
++	clrbits_le32(glb + GLB_SWRST_CFG0, GLB_SWRST_SDH);
++
++	return 0;
++}
+diff --git a/configs/pine64_ox64_defconfig b/configs/pine64_ox64_defconfig
+new file mode 100644
+index 00000000000..426189d5112
+--- /dev/null
++++ b/configs/pine64_ox64_defconfig
+@@ -0,0 +1,41 @@
++CONFIG_RISCV=y
++CONFIG_SYS_MALLOC_LEN=0x200000
++CONFIG_NR_DRAM_BANKS=1
++CONFIG_HAS_CUSTOM_SYS_INIT_SP_ADDR=y
++CONFIG_CUSTOM_SYS_INIT_SP_ADDR=0x51000000
++CONFIG_DEFAULT_DEVICE_TREE="bl808-pine64-ox64"
++CONFIG_SPL_STACK=0x3f000000
++CONFIG_SPL_BSS_START_ADDR=0x3efe0000
++CONFIG_SPL_BSS_MAX_SIZE=0x8000
++CONFIG_SYS_LOAD_ADDR=0x50200000
++# CONFIG_SPL_SHARES_INIT_SP_ADDR is not set
++CONFIG_SPL_HAVE_INIT_STACK=y
++CONFIG_SPL=y
++CONFIG_TARGET_PINE64_OX64=y
++CONFIG_ARCH_RV64I=y
++CONFIG_CMODEL_MEDANY=y
++CONFIG_RISCV_SMODE=y
++# CONFIG_SPL_SMP is not set
++CONFIG_STACK_SIZE=0x100000
++# CONFIG_EFI_LOADER is not set
++CONFIG_FIT=y
++CONFIG_BOOTSTD_DEFAULTS=y
++CONFIG_DEFAULT_FDT_FILE="bouffalolab/bl808-pine64-ox64.dtb"
++CONFIG_DISPLAY_CPUINFO=y
++CONFIG_DISPLAY_BOARDINFO=y
++CONFIG_SPL_MAX_SIZE=0x1f000
++CONFIG_SPL_PAD_TO=0x20000
++CONFIG_SPL_SYS_MALLOC=y
++CONFIG_SPL_HAS_CUSTOM_MALLOC_START=y
++CONFIG_SPL_CUSTOM_SYS_MALLOC_ADDR=0x52000000
++CONFIG_SPL_SYS_MALLOC_SIZE=0x400000
++CONFIG_SPL_NOR_SUPPORT=y
++CONFIG_SYS_PROMPT="Ox64=> "
++CONFIG_CMD_MMC=y
++# CONFIG_NET is not set
++CONFIG_MMC=y
++CONFIG_MMC_SDHCI=y
++CONFIG_MMC_SDHCI_BL808=y
++CONFIG_BAUDRATE=2000000
++CONFIG_BL808_SERIAL=y
++CONFIG_SYSRESET=y
+diff --git a/doc/board/index.rst b/doc/board/index.rst
+index cc1d181a8e1..906ef1738fa 100644
+--- a/doc/board/index.rst
++++ b/doc/board/index.rst
+@@ -49,6 +49,7 @@ Board-specific doc
+    ouya/index
+    pegatron/index
+    phytec/index
++   pine64/index
+    purism/index
+    qualcomm/index
+    qnap/index
+diff --git a/doc/board/pine64/index.rst b/doc/board/pine64/index.rst
+new file mode 100644
+index 00000000000..4599095586b
+--- /dev/null
++++ b/doc/board/pine64/index.rst
+@@ -0,0 +1,9 @@
++.. SPDX-License-Identifier: GPL-2.0+
++
++Pine64
++======
++
++.. toctree::
++   :maxdepth: 2
++
++   ox64
+diff --git a/doc/board/pine64/ox64.rst b/doc/board/pine64/ox64.rst
+new file mode 100644
+index 00000000000..8aa7ffccd45
+--- /dev/null
++++ b/doc/board/pine64/ox64.rst
+@@ -0,0 +1,68 @@
++.. SPDX-License-Identifier: GPL-2.0+
++
++Ox64
++====
++
++Pine64 Ox64 is a small board based on Bouffalo Lab BL808, with:
++
++- a 64-bit T-Head C906 core (D0), where U-Boot runs
++- a 32-bit T-Head E907 core (M0), where the BootROM runs
++- 64 MiB of embedded PSRAM
++- 16 MiB of SPI NOR flash
++- a microSD card slot
++
++Boot flow
++---------
++
++The BootROM runs on M0 and maps the SPI NOR flash at 0x58000000. It starts the
++first instructions of SPL on M0. They start D0 at the same address, and then
++leave M0 idle. They are encoded the same way on both cores.
++
++On D0, SPL runs in place from the flash with its data in SRAM. It sets up the
++clocks and the PSRAM, then it loads OpenSBI and U-Boot proper, that are in a FIT
++image that follows it. No firmware is needed on M0, and there are no binary
++blobs.
++
++========  ==============================
++Offset    Content
++========  ==============================
++0x00000   boot header, for the BootROM
++0x01000   SPL
++0x20000   FIT with OpenSBI, U-Boot and DT
++========  ==============================
++
++Building
++--------
++
++OpenSBI needs the BL808 support, that is part of its generic platform:
++
++.. code-block:: bash
++
++   export CROSS_COMPILE=<riscv64 toolchain prefix>
++   cd <opensbi>
++   make PLATFORM=generic
++   cd <u-boot>
++   make pine64_ox64_defconfig
++   make OPENSBI=<opensbi>/build/platform/generic/firmware/fw_dynamic.bin
++
++This generates ``u-boot-with-spl.bin``.
++
++Flashing
++--------
++
++Connect a 3.3 V UART adapter to GPIO14 (board TX) and GPIO15 (board RX). Hold
++the BOOT button while powering the board to enter the UART download mode, then
++write ``u-boot-with-spl.bin`` at offset 0 of the flash with a tool that supports
++BL808, for example ``bflb-iot-tool`` by Bouffalo Lab:
++
++.. code-block:: bash
++
++   bflb-iot-tool --chipname bl808 --interface uart --port /dev/ttyUSB0 \
++                 --baudrate 230400 --addr 0x0 --single \
++                 --firmware u-boot-with-spl.bin
++
++Console
++-------
++
++The console is on UART3 at 2000000 baud, 8N1: pin 32 of the board is TX (GPIO16)
++and pin 31 is RX (GPIO17). The UART adapter must support this baud rate.
+diff --git a/include/configs/ox64.h b/include/configs/ox64.h
+new file mode 100644
+index 00000000000..afca812c5de
+--- /dev/null
++++ b/include/configs/ox64.h
+@@ -0,0 +1,31 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/*
++ * Copyright (C) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
++ */
++
++#ifndef __OX64_H
++#define __OX64_H
++
++#include <asm/arch/hardware.h>
++
++#define CFG_SYS_SDRAM_BASE		0x50000000
++
++/* CONFIG_SPL_PAD_TO is an offset in flash, that is not mapped from its start */
++#define CFG_SYS_UBOOT_BASE		(BL808_XIP_BASE + CONFIG_SPL_PAD_TO - \
++					 BL808_XIP_FLASH_OFFSET)
++
++/* Set up by SPL */
++#define RISCV_MMODE_TIMER_FREQ		1000000
++#define RISCV_SMODE_TIMER_FREQ		1000000
++
++#define CFG_EXTRA_ENV_SETTINGS \
++	"fdtfile=" CONFIG_DEFAULT_FDT_FILE "\0" \
++	"kernel_addr_r=0x50200000\0" \
++	"fdt_addr_r=0x51e00000\0" \
++	"scriptaddr=0x51e80000\0" \
++	"pxefile_addr_r=0x51f00000\0" \
++	"kernel_comp_addr_r=0x52000000\0" \
++	"kernel_comp_size=0x01000000\0" \
++	"ramdisk_addr_r=0x53000000\0"
++
++#endif /* __OX64_H */
