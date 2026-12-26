@@ -60,6 +60,39 @@ LINUX_FIRMWARE_FILES += qcom/*/qupv3fw.elf
 LINUX_FIRMWARE_ALL_LICENSE_FILES += LICENSES/LICENSE.qcom LICENSES/NOTICE.qcom
 endif
 
+# Some of the QCS8300 DSP firmware files are symlinks to the SA8775P ones
+ifeq ($(BR2_PACKAGE_LINUX_FIRMWARE_QCOM_QCS8300),y)
+LINUX_FIRMWARE_FILES += \
+	qcom/qcs8300/*.bin \
+	qcom/qcs8300/*.jsn \
+	qcom/qcs8300/*.mbn \
+	qcom/sa8775p/adsp.mbn \
+	qcom/sa8775p/adspr.jsn \
+	qcom/sa8775p/adspua.jsn \
+	qcom/sa8775p/gpdsp0.mbn \
+	qcom/sa8775p/gpdspr.jsn
+LINUX_FIRMWARE_ALL_LICENSE_FILES += \
+	LICENSES/LICENCE.linaro \
+	LICENSES/LICENSE.qcom \
+	LICENSES/NOTICE.qcom
+endif
+
+ifeq ($(BR2_PACKAGE_LINUX_FIRMWARE_QCOM_SA8775P),y)
+LINUX_FIRMWARE_FILES += \
+	qcom/sa8775p/*.bin \
+	qcom/sa8775p/*.jsn \
+	qcom/sa8775p/*.mbn
+LINUX_FIRMWARE_ALL_LICENSE_FILES += \
+	LICENSES/LICENCE.linaro \
+	LICENSES/LICENSE.qcom \
+	LICENSES/NOTICE.qcom
+endif
+
+ifeq ($(BR2_PACKAGE_LINUX_FIRMWARE_QCOM_VPU),y)
+LINUX_FIRMWARE_DIRS += qcom/vpu
+LINUX_FIRMWARE_ALL_LICENSE_FILES += LICENSES/LICENSE.qcom LICENSES/NOTICE.qcom
+endif
+
 ifeq ($(BR2_PACKAGE_LINUX_FIRMWARE_MFC_V8),y)
 LINUX_FIRMWARE_FILES += \
 	s5p-mfc.fw \
