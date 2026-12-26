@@ -36,6 +36,20 @@ You can write this image directly to an SD card device (i.e. /dev/xxx):
 
 Finally, you can insert the SD card to the Tinker RK3288 board and boot it.
 
+Wi-Fi
+=====
+
+The RTL8723BS Wi-Fi module is supported by the r8723bs driver, that is
+loaded at boot. Add your network to /etc/wpa_supplicant.conf:
+
+  # wpa_passphrase <ssid> <passphrase> >> /etc/wpa_supplicant.conf
+
+Then connect to it:
+
+  # ifconfig wlan0 up
+  # wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant.conf
+  # udhcpc -i wlan0
+
 NOTE:
 USB power supply requires more than the standard 500mA USB current, so
 this board must be supplied from a capable port or from an external
