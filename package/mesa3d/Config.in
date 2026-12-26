@@ -280,6 +280,16 @@ comment "gallium radeon SI driver needs a toolchain w/ wchar"
 	depends on BR2_i386 || BR2_x86_64
 	depends on !BR2_USE_WCHAR
 
+config BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_ROCKET
+	bool "Gallium rocket driver"
+	depends on BR2_TOOLCHAIN_HAS_SYNC_4 || !BR2_PACKAGE_XORG7 # libxshmfence
+	select BR2_PACKAGE_MESA3D_GALLIUM_DRIVER
+	help
+	  Mesa driver for the NPU of the Rockchip RK3588, through the
+	  rocket kernel driver (Linux >= 6.18). It provides no
+	  graphics: enable the Teflon TensorFlow Lite delegate to use
+	  it.
+
 config BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_SVGA
 	bool "Gallium vmware svga driver"
 	depends on BR2_i386 || BR2_x86_64
@@ -551,16 +561,18 @@ comment "patented video codecs need Gallium VA-API or a Vulkan driver"
 
 config BR2_PACKAGE_MESA3D_TEFLON
 	bool "Teflon TensorFlow Lite delegate"
-	depends on BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_ETNAVIV
+	depends on BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_ETNAVIV || \
+		BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_ROCKET
 	help
 	  Install libteflon.so, a TensorFlow Lite external delegate
-	  that runs models on the Vivante NPUs supported by the
-	  etnaviv Gallium driver.
+	  that runs models on the NPUs supported by the etnaviv
+	  (Vivante) and rocket (Rockchip) Gallium drivers.
 
 	  https://docs.mesa3d.org/teflon.html
 
-comment "Teflon needs the Gallium etnaviv driver"
-	depends on !BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_ETNAVIV
+comment "Teflon needs the Gallium etnaviv or rocket driver"
+	depends on !BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_ETNAVIV && \
+		!BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_ROCKET
 
 config BR2_PACKAGE_PROVIDES_LIBGBM
 	default "mesa3d" if BR2_PACKAGE_MESA3D_GBM
