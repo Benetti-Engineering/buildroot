@@ -1,0 +1,36 @@
+From 91174abde413d9d134d28fd824fc91cd64c3ae7d Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 23:43:35 +0100
+Subject: [PATCH] video: dma-drm: map NV12_32L32 to the Allwinner tiled
+ modifier
+
+NV12_32L32 is the format that the Allwinner video engine writes: NV12
+with 32x32 tiles in linear order. DRM describes the same layout as NV12
+with the DRM_FORMAT_MOD_ALLWINNER_TILED modifier, but the format map has
+no entry for it.
+
+gst_video_dma_drm_format_from_gst_format() then returns
+DRM_FORMAT_INVALID, so the v4l2codecs decoders do not offer the format
+as DMA_DRM. On SoCs whose video engine has no linear output, such as the
+Allwinner A20, decoded frames cannot be passed to kmssink without a copy,
+although the display engine can scan them out.
+
+Upstream: not submitted yet, reported at https://gitlab.freedesktop.org/gstreamer/gstreamer/-/issues/1353
+
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ gst-libs/gst/video/video-info-dma.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/gst-libs/gst/video/video-info-dma.c b/gst-libs/gst/video/video-info-dma.c
+index 3a35a70..08a51a5 100644
+--- a/gst-libs/gst/video/video-info-dma.c
++++ b/gst-libs/gst/video/video-info-dma.c
+@@ -544,6 +544,7 @@ static const struct FormatMap
+   {GST_VIDEO_FORMAT_VUYA, DRM_FORMAT_AYUV, DRM_FORMAT_MOD_LINEAR},
+   {GST_VIDEO_FORMAT_NV12, DRM_FORMAT_NV12, DRM_FORMAT_MOD_LINEAR},
+   {GST_VIDEO_FORMAT_NV12_4L4, DRM_FORMAT_NV12, DRM_FORMAT_MOD_VIVANTE_TILED},
++  {GST_VIDEO_FORMAT_NV12_32L32, DRM_FORMAT_NV12, DRM_FORMAT_MOD_ALLWINNER_TILED},
+   {GST_VIDEO_FORMAT_NV12_64Z32, DRM_FORMAT_NV12, DRM_FORMAT_MOD_SAMSUNG_64_32_TILE},
+   {GST_VIDEO_FORMAT_NV12_16L32S, DRM_FORMAT_NV12, DRM_FORMAT_MOD_MTK_16L_32S_TILE},
+   {GST_VIDEO_FORMAT_MT2110T, DRM_FORMAT_NV15, DRM_FORMAT_MOD_MTK(MTK_FMT_MOD_TILE_16L32S | MTK_FMT_MOD_10BIT_LAYOUT_LSBTILED)},

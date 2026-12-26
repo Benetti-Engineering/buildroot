@@ -1,0 +1,56 @@
+From 3275ce4d8f9ae0182996516cc777b05249381799 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 23:43:35 +0100
+Subject: [PATCH] kmssink: convert the stride of tiled formats when importing a
+ DMABuf
+
+For tiled formats, the stride in GstVideoMeta is not a number of bytes:
+it holds the number of tiles in both directions, as built by
+GST_VIDEO_TILE_MAKE_STRIDE(). kmssink passes it unchanged as the pitch of
+the framebuffer, so drmModeAddFB2WithModifiers() gets a wrong value and
+fails, or the picture is garbled.
+
+Convert it to bytes, as waylandsink and the GL library already do.
+
+Upstream: not submitted yet, related to https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/8591
+
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ sys/kms/gstkmssink.c | 17 ++++++++++++++++-
+ 1 file changed, 16 insertions(+), 1 deletion(-)
+
+diff --git a/sys/kms/gstkmssink.c b/sys/kms/gstkmssink.c
+index 59ed881..a530f37 100644
+--- a/sys/kms/gstkmssink.c
++++ b/sys/kms/gstkmssink.c
+@@ -1887,6 +1887,21 @@ event_failed:
+   }
+ }
+ 
++/* The stride of a tiled format holds the number of tiles in both directions,
++ * while KMS expects a pitch in bytes. */
++static gint
++get_drm_stride (const GstVideoMeta * meta, guint plane)
++{
++  const GstVideoFormatInfo *finfo = gst_video_format_get_info (meta->format);
++  gint stride = meta->stride[plane];
++
++  if (!GST_VIDEO_FORMAT_INFO_IS_TILED (finfo))
++    return stride;
++
++  return GST_VIDEO_TILE_X_TILES (stride) *
++      GST_VIDEO_FORMAT_INFO_TILE_STRIDE (finfo, plane);
++}
++
+ static gboolean
+ gst_kms_sink_import_dmabuf (GstKMSSink * self, GstBuffer * inbuf,
+     GstBuffer ** outbuf)
+@@ -1925,7 +1940,7 @@ gst_kms_sink_import_dmabuf (GstKMSSink * self, GstBuffer * inbuf,
+ 
+     for (i = 0; i < meta->n_planes; i++) {
+       GST_VIDEO_INFO_PLANE_OFFSET (&self->vinfo, i) = meta->offset[i];
+-      GST_VIDEO_INFO_PLANE_STRIDE (&self->vinfo, i) = meta->stride[i];
++      GST_VIDEO_INFO_PLANE_STRIDE (&self->vinfo, i) = get_drm_stride (meta, i);
+     }
+   }
+ 
