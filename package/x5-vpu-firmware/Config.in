@@ -1,0 +1,9 @@
+config BR2_PACKAGE_X5_VPU_FIRMWARE
+	bool "x5-vpu-firmware"
+	depends on BR2_aarch64
+	help
+	  Firmware of the Wave521CL video codec of the D-Robotics X5
+	  (Sunrise 5) SoC, as used on the RDK X5 board, for the Linux
+	  wave5 driver.
+
+	  https://github.com/D-Robotics/x5-hobot-multimedia
