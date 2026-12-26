@@ -157,6 +157,11 @@ config BR2_PACKAGE_LINUX_FIRMWARE_QUALCOMM_9377_BT
 	help
 	  Firmware files for QCA9377 bluetooth support.
 
+config BR2_PACKAGE_LINUX_FIRMWARE_QUALCOMM_QCA2066_BT
+	bool "Qualcomm Atheros QCA2066 Bluetooth"
+	help
+	  Firmware files for QCA2066 bluetooth support (UART).
+
 config BR2_PACKAGE_LINUX_FIRMWARE_AR3011
 	bool "Qualcomm Atheros 3011"
 	help
@@ -238,6 +243,12 @@ config BR2_PACKAGE_LINUX_FIRMWARE_ATHEROS_11K_IPQ8074
 	help
 	  Firmware files for the Qualcomm IPQ8074 WiSoC
 	  (ath11k driver, hw2.0).
+
+config BR2_PACKAGE_LINUX_FIRMWARE_ATHEROS_11K_QCA2066
+	bool "Atheros 11k (QCA2066)"
+	help
+	  Firmware files for the Qualcomm QCA2066 WiFi 6E chip
+	  (ath11k driver, hw2.1).
 
 config BR2_PACKAGE_LINUX_FIRMWARE_ATHEROS_11K_WCN6855
 	bool "Atheros 11k (WCN6855)"
