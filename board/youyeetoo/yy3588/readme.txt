@@ -163,3 +163,17 @@ Capture one raw video frame. Use the reported pixel format, dimensions
 and bytes per line to interpret the file.
 
   # v4l2-ctl -d "$dev" --stream-mmap=4 --stream-count=1 --stream-to=/tmp/frame.raw
+
+Video decoding
+--------------
+The two RK3588 video decoders (rockchip-vdec driver) decode H.264 and
+HEVC. The GStreamer v4l2codecs plugin uses them through the stateless
+V4L2 decoder interface. Copy an MP4 file to the board, then play it on
+the HDMI output:
+
+  # gst-inspect-1.0 v4l2codecs
+  # gst-launch-1.0 filesrc location=/root/video.mp4 ! qtdemux ! \
+      h264parse ! v4l2slh264dec ! kmssink
+
+For HEVC, use h265parse and v4l2slh265dec instead. Replace kmssink
+with 'fakesink sync=false' to measure the decoding speed alone.
