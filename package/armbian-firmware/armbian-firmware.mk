@@ -36,6 +36,15 @@ ARMBIAN_FIRMWARE_FILES += \
 	brcm/config.txt
 endif
 
+# AP6275S WiFi/BT combo firmware
+ifeq ($(BR2_PACKAGE_ARMBIAN_FIRMWARE_AP6275S),y)
+ARMBIAN_FIRMWARE_FILES += \
+	brcm/BCM4362A2.hcd \
+	brcm/brcmfmac43752-sdio.bin \
+	brcm/brcmfmac43752-sdio.clm_blob \
+	brcm/brcmfmac43752-sdio.txt
+endif
+
 # Realtek 8822CS SDIO WiFi/BT combo firmware
 ifeq ($(BR2_PACKAGE_ARMBIAN_FIRMWARE_RTL8822CS),y)
 ARMBIAN_FIRMWARE_FILES += \
