@@ -50,12 +50,14 @@ ASTERISK_DEPENDENCIES = \
 
 # Asterisk wants to run its menuselect tool (a highly tweaked derivative of
 # kconfig), but builds it using the target tools. So we build it in the host
-# variant (see below), and copy the full build tree of menuselect.
+# variant (see below), and copy the full build tree of menuselect. This must
+# be done after configure, which runs menuselect/configure with the target
+# compiler and can overwrite the files we copied.
 define ASTERISK_COPY_MENUSELECT
 	rm -rf $(@D)/menuselect
 	cp -a $(HOST_ASTERISK_DIR)/menuselect $(@D)/menuselect
 endef
-ASTERISK_PRE_CONFIGURE_HOOKS += ASTERISK_COPY_MENUSELECT
+ASTERISK_POST_CONFIGURE_HOOKS += ASTERISK_COPY_MENUSELECT
 
 ASTERISK_CONF_OPTS = \
 	--disable-xmldoc \
@@ -333,7 +335,7 @@ HOST_ASTERISK_MAKE_ENV = $(HOST_CONFIGURE_OPTS)
 # Even though menuselect is an autotools package, it is not an automake
 # package and does not have an 'install' rule, as asterisk does expect
 # it to be in a sub-directory of its source tree. We do so by copying
-# the full menuselect build tree as a pre-configure hook in the target
+# the full menuselect build tree as a post-configure hook in the target
 # variant.
 # However, the sanity checks on host packages are not run on menuselect.
 # But we still want to catch that menuselect has the proper rpath set,
