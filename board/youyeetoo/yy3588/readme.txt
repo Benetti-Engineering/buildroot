@@ -17,6 +17,10 @@ cores can be left on the 24 MHz oscillator until Linux scales them.
 The DDR init and BL31 binary blobs provided by Rockchip in rkbin are
 used, instead of Trusted Firmware-A.
 
+U-Boot can boot over the network from both Ethernet ports: the
+RTL8211F gigabit port on the GMAC and the RTL8125 2.5 gigabit port on
+PCIe. Run 'pci enum' to find the RTL8125, then 'net list' to see both.
+
 Build:
 
   $ make youyeetoo_yy3588_defconfig
