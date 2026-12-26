@@ -133,11 +133,15 @@ GDB_CONF_OPTS = \
 	--disable-shared \
 	--disable-source-highlight
 
+# Always skip the bundled readline, which fails to build with GCC 15 on
+# GDB < 16. Only the full debugger uses readline, so gdbserver alone does
+# not need it as a dependency.
+GDB_CONF_OPTS += --with-system-readline
+
 ifeq ($(BR2_PACKAGE_GDB_DEBUGGER),y)
 GDB_DEPENDENCIES += zlib
 GDB_CONF_OPTS += \
 	--enable-gdb \
-	--with-system-readline \
 	--with-curses \
 	--with-system-zlib
 GDB_DEPENDENCIES += readline \
@@ -171,11 +175,7 @@ GDB_CONF_OPTS += --without-mpfr
 endif
 
 ifeq ($(BR2_PACKAGE_GDB_SERVER),y)
-# gdbserver does not use readline. Keep --with-system-readline to skip
-# the bundled copy, which fails to build with GCC 15 on GDB < 16.
-GDB_CONF_OPTS += \
-	--enable-gdbserver \
-	--with-system-readline
+GDB_CONF_OPTS += --enable-gdbserver
 GDB_DEPENDENCIES += $(TARGET_NLS_DEPENDENCIES)
 else
 GDB_CONF_OPTS += --disable-gdbserver
