@@ -177,3 +177,14 @@ the HDMI output:
 
 For HEVC, use h265parse and v4l2slh265dec instead. Replace kmssink
 with 'fakesink sync=false' to measure the decoding speed alone.
+
+NPU
+---
+The kernel driver of the three NPU cores (rocket driver) is built as a
+module and loaded by udev. Check that it probed:
+
+  # ls /dev/accel
+  # dmesg | grep -i rocket
+
+The image has no userspace for it yet: running models needs the Teflon
+TensorFlow Lite delegate of Mesa.
