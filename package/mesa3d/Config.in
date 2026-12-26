@@ -549,6 +549,19 @@ comment "patented video codecs need Gallium VA-API or a Vulkan driver"
 	depends on !BR2_PACKAGE_MESA3D_GALLIUM_VA && \
 		!BR2_PACKAGE_MESA3D_VULKAN_DRIVER
 
+config BR2_PACKAGE_MESA3D_TEFLON
+	bool "Teflon TensorFlow Lite delegate"
+	depends on BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_ETNAVIV
+	help
+	  Install libteflon.so, a TensorFlow Lite external delegate
+	  that runs models on the Vivante NPUs supported by the
+	  etnaviv Gallium driver.
+
+	  https://docs.mesa3d.org/teflon.html
+
+comment "Teflon needs the Gallium etnaviv driver"
+	depends on !BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_ETNAVIV
+
 config BR2_PACKAGE_PROVIDES_LIBGBM
 	default "mesa3d" if BR2_PACKAGE_MESA3D_GBM
 

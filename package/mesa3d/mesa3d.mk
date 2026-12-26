@@ -216,6 +216,12 @@ else
 MESA3D_CONF_OPTS += -Dvideo-codecs=all_free
 endif
 
+ifeq ($(BR2_PACKAGE_MESA3D_TEFLON),y)
+MESA3D_CONF_OPTS += -Dteflon=true
+else
+MESA3D_CONF_OPTS += -Dteflon=false
+endif
+
 # libGL is only provided for a full xorg stack, without libglvnd
 ifeq ($(BR2_PACKAGE_MESA3D_OPENGL_GLX),y)
 MESA3D_PROVIDES += $(if $(BR2_PACKAGE_LIBGLVND),,libgl)
