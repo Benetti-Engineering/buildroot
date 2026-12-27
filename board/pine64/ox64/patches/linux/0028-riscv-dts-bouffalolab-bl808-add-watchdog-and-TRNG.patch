@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 23:16:39 +0100
+Subject: [PATCH] riscv: dts: bouffalolab: bl808: add watchdog and TRNG
+
+Neither depends on the board, so leave them enabled. The 32 kHz clock comes
+from the internal RC oscillator, unless the bootloader selects the external
+crystal.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/boot/dts/bouffalolab/bl808.dtsi | 23 ++++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+index 0df1d1a46f53..c9b98a3ce686 100644
+--- a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
++++ b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+@@ -46,6 +46,13 @@ cpu0_intc: interrupt-controller {
+ 		};
+ 	};
+ 
++	f32k: f32k-clk {
++		compatible = "fixed-clock";
++		clock-frequency = <32768>;
++		clock-output-names = "f32k";
++		#clock-cells = <0>;
++	};
++
+ 	xtal: xtal-clk {
+ 		compatible = "fixed-clock";
+ 		clock-frequency = <40000000>;
+@@ -92,6 +99,12 @@ pinctrl: pinctrl@8c4 {
+ 			};
+ 		};
+ 
++		trng: rng@20004200 {
++			compatible = "bflb,bl808-trng";
++			reg = <0x20004200 0x100>;
++			clocks = <&glb CLK_GLB_SEC_ENG>;
++		};
++
+ 		uart0: serial@2000a000 {
+ 			compatible = "bflb,bl808-uart";
+ 			reg = <0x2000a000 0x100>;
+@@ -136,6 +149,16 @@ i2c0: i2c@2000a300 {
+ 			status = "disabled";
+ 		};
+ 
++		wdt: watchdog@2000a500 {
++			compatible = "bflb,bl808-timer";
++			reg = <0x2000a500 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <36>, <37>, <38>;
++			clocks = <&glb CLK_GLB_TIMER>, <&f32k>;
++			clock-names = "bus", "f32k";
++			resets = <&glb RST_GLB_TIMER>;
++		};
++
+ 		i2c1: i2c@2000a900 {
+ 			compatible = "bflb,bl808-i2c";
+ 			reg = <0x2000a900 0x100>;

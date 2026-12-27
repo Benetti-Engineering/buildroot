@@ -1,0 +1,171 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 23:57:20 +0100
+Subject: [PATCH] riscv: dts: bl808: add watchdog, TRNG, eFuse, PWM, RTC and
+ ADC
+
+Sync the device tree and its headers with the Linux ones.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/dts/bl808.dtsi                    | 91 ++++++++++++++++++++
+ include/dt-bindings/clock/bflb,bl808-clk.h   |  6 ++
+ include/dt-bindings/reset/bflb,bl808-reset.h |  4 +
+ 3 files changed, 101 insertions(+)
+
+diff --git a/arch/riscv/dts/bl808.dtsi b/arch/riscv/dts/bl808.dtsi
+index 0df1d1a46f5..07d18b3378b 100644
+--- a/arch/riscv/dts/bl808.dtsi
++++ b/arch/riscv/dts/bl808.dtsi
+@@ -46,6 +46,13 @@
+ 		};
+ 	};
+ 
++	f32k: f32k-clk {
++		compatible = "fixed-clock";
++		clock-frequency = <32768>;
++		clock-output-names = "f32k";
++		#clock-cells = <0>;
++	};
++
+ 	xtal: xtal-clk {
+ 		compatible = "fixed-clock";
+ 		clock-frequency = <40000000>;
+@@ -92,6 +99,26 @@
+ 			};
+ 		};
+ 
++		adc: adc@20002000 {
++			compatible = "bflb,bl808-adc";
++			reg = <0x20002000 0x100>, <0x2000f90c 0x30>;
++			reg-names = "gpip", "aon";
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <25>;
++			clocks = <&glb CLK_GLB_GPIP>, <&glb CLK_GLB_ADC>;
++			clock-names = "bus", "adc";
++			resets = <&glb RST_GLB_GPIP>;
++			nvmem-cells = <&adc_calibration>;
++			nvmem-cell-names = "calibration";
++			#io-channel-cells = <1>;
++		};
++
++		trng: rng@20004200 {
++			compatible = "bflb,bl808-trng";
++			reg = <0x20004200 0x100>;
++			clocks = <&glb CLK_GLB_SEC_ENG>;
++		};
++
+ 		uart0: serial@2000a000 {
+ 			compatible = "bflb,bl808-uart";
+ 			reg = <0x2000a000 0x100>;
+@@ -136,6 +163,28 @@
+ 			status = "disabled";
+ 		};
+ 
++		pwm: pwm@2000a400 {
++			compatible = "bflb,bl808-pwm";
++			reg = <0x2000a400 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <33>;
++			clocks = <&glb CLK_GLB_PWM>, <&xtal>;
++			clock-names = "bus", "xtal";
++			resets = <&glb RST_GLB_PWM>;
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		wdt: watchdog@2000a500 {
++			compatible = "bflb,bl808-timer";
++			reg = <0x2000a500 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <36>, <37>, <38>;
++			clocks = <&glb CLK_GLB_TIMER>, <&f32k>;
++			clock-names = "bus", "f32k";
++			resets = <&glb RST_GLB_TIMER>;
++		};
++
+ 		i2c1: i2c@2000a900 {
+ 			compatible = "bflb,bl808-i2c";
+ 			reg = <0x2000a900 0x100>;
+@@ -175,6 +224,48 @@
+ 			status = "disabled";
+ 		};
+ 
++		rtc: rtc@2000f000 {
++			compatible = "bflb,bl808-rtc";
++			reg = <0x2000f000 0x20>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <51>;
++			clocks = <&f32k>;
++			sram = <&rtc_sram>;
++		};
++
++		/* The vendor firmware uses the last 512 bytes */
++		sram@20010000 {
++			compatible = "mmio-sram";
++			reg = <0x20010000 0xe00>;
++			ranges = <0x0 0x20010000 0xe00>;
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			rtc_sram: rtc-sram@0 {
++				reg = <0x0 0x10>;
++			};
++		};
++
++		efuse: efuse@20056000 {
++			compatible = "bflb,bl808-efuse";
++			reg = <0x20056000 0x1000>;
++			clocks = <&glb CLK_GLB_EFUSE>;
++
++			nvmem-layout {
++				compatible = "fixed-layout";
++				#address-cells = <1>;
++				#size-cells = <1>;
++
++				mac_address: mac-address@14 {
++					reg = <0x14 0x6>;
++				};
++
++				adc_calibration: calibration@f0 {
++					reg = <0xf0 0x4>;
++				};
++			};
++		};
++
+ 		sdhci: mmc@20060000 {
+ 			compatible = "bflb,bl808-sdhci";
+ 			reg = <0x20060000 0x200>;
+diff --git a/include/dt-bindings/clock/bflb,bl808-clk.h b/include/dt-bindings/clock/bflb,bl808-clk.h
+index 072fac1cab3..b593c105bf9 100644
+--- a/include/dt-bindings/clock/bflb,bl808-clk.h
++++ b/include/dt-bindings/clock/bflb,bl808-clk.h
+@@ -26,6 +26,12 @@
+ #define CLK_GLB_SPI		14
+ #define CLK_GLB_SPI0		15
+ #define CLK_GLB_SFLASH		16
++#define CLK_GLB_TIMER		17
++#define CLK_GLB_SEC_ENG		18
++#define CLK_GLB_EFUSE		19
++#define CLK_GLB_PWM		20
++#define CLK_GLB_GPIP		21
++#define CLK_GLB_ADC		22
+ 
+ /* MM_GLB: clocks of the multimedia domain */
+ #define CLK_MM_XCLK		0
+diff --git a/include/dt-bindings/reset/bflb,bl808-reset.h b/include/dt-bindings/reset/bflb,bl808-reset.h
+index 5132d2a3191..d7600fc95a2 100644
+--- a/include/dt-bindings/reset/bflb,bl808-reset.h
++++ b/include/dt-bindings/reset/bflb,bl808-reset.h
+@@ -18,6 +18,10 @@
+ #define RST_GLB_I2C0		6
+ #define RST_GLB_I2C1		7
+ #define RST_GLB_SPI0		8
++#define RST_GLB_TIMER		9
++#define RST_GLB_SEC_ENG		10
++#define RST_GLB_PWM		11
++#define RST_GLB_GPIP		12
+ 
+ /* MM_GLB: resets of the multimedia domain */
+ #define RST_MM_UART0		0

@@ -1,55 +1,67 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Giulio Benetti <giulio.benetti@benettiengineering.com>
-Date: Sat, 26 Dec 2026 00:10:03 +0100
+Date: Sat, 26 Dec 2026 20:57:14 +0100
 Subject: [PATCH] usb: fotg210-udc: add pullup operation
 
-Since the commit below a failure to connect the gadget makes the bind of
-its driver fail. This driver has no pullup operation, so this always
-happens:
+Since the commit below, a failure to connect the gadget makes the bind
+of its driver fail. This driver has no pullup operation, so connecting
+always fails with -EOPNOTSUPP and no gadget driver can be bound:
 
   udc 20072000.usb: failed to start g_serial: -95
 
-Add it with the same bit that is used for the VBUS session, and stay
-disconnected until a gadget driver is bound.
+Add the pullup operation, using the bit that vbus_session() controls so
+far. Let vbus_session() pass the VBUS state to the UDC core instead, so
+that the core connects the gadget only when a driver is bound and VBUS
+is present. Stay disconnected after probe, as the core connects when a
+driver is bound.
 
 Fixes: 0ea39e030a80 ("usb: gadget: udc: Handle gadget_connect failure during bind operation")
+Cc: stable@vger.kernel.org
 Upstream: Not submitted yet
 Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
 ---
- drivers/usb/fotg210/fotg210-udc.c | 16 +++++++++++++++-
- 1 file changed, 15 insertions(+), 1 deletion(-)
+ drivers/usb/fotg210/fotg210-udc.c | 14 ++++++++++++--
+ 1 file changed, 12 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/usb/fotg210/fotg210-udc.c b/drivers/usb/fotg210/fotg210-udc.c
-index e172f6a7856d..53c7dc9f47d1 100644
+index e172f6a7856d..436c69325449 100644
 --- a/drivers/usb/fotg210/fotg210-udc.c
 +++ b/drivers/usb/fotg210/fotg210-udc.c
-@@ -1138,7 +1138,20 @@ static int fotg210_vbus_session(struct usb_gadget *g, int is_active)
- 	return 0;
- }
- 
-+static int fotg210_pullup(struct usb_gadget *g, int is_on)
+@@ -1126,11 +1126,19 @@ static int fotg210_udc_stop(struct usb_gadget *g)
+  * Returns: %0
+  */
+ static int fotg210_vbus_session(struct usb_gadget *g, int is_active)
 +{
-+	struct fotg210_udc *fotg210 = gadget_to_fotg210(g);
-+
-+	if (is_on)
-+		fotg210_disable_unplug(fotg210);
-+	else
-+		fotg210_enable_unplug(fotg210);
++	/* The UDC core calls fotg210_pullup() according to VBUS */
++	usb_udc_vbus_handler(g, is_active);
 +
 +	return 0;
 +}
 +
++static int fotg210_pullup(struct usb_gadget *g, int is_on)
+ {
+ 	struct fotg210_udc *fotg210 = gadget_to_fotg210(g);
+ 
+ 	/* A peripheral must never source VBUS; only control its pull-up. */
+-	if (is_active)
++	if (is_on)
+ 		fotg210_disable_unplug(fotg210);
+ 	else
+ 		fotg210_enable_unplug(fotg210);
+@@ -1139,6 +1147,7 @@ static int fotg210_vbus_session(struct usb_gadget *g, int is_active)
+ }
+ 
  static const struct usb_gadget_ops fotg210_gadget_ops = {
 +	.pullup			= fotg210_pullup,
  	.udc_start		= fotg210_udc_start,
  	.udc_stop		= fotg210_udc_stop,
  	.vbus_session		= fotg210_vbus_session,
-@@ -1288,7 +1301,8 @@ int fotg210_udc_probe(struct platform_device *pdev, struct fotg210 *fotg)
+@@ -1288,7 +1297,8 @@ int fotg210_udc_probe(struct platform_device *pdev, struct fotg210 *fotg)
  
  	fotg210_init(fotg210);
  
 -	fotg210_disable_unplug(fotg210);
-+	/* Stay disconnected until there is a gadget driver */
++	/* Stay disconnected until a gadget driver is bound */
 +	fotg210_enable_unplug(fotg210);
  
  	ret = request_irq(irq, fotg210_irq, 0, udc_name, fotg210);

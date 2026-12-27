@@ -83,12 +83,20 @@ and get an address with:
 
 To use both, put the two overlays on the same line, separated by a space.
 
-How to use UART, I2C and SPI
-============================
+How to use UART, I2C, SPI and PWM
+=================================
 
-UART0-2, I2C0-3 and SPI0-1 are supported but disabled, as their pins depend on
-what is connected to the header. Enable them with a device tree overlay that
+UART0-2, I2C0-3, SPI0-1 and PWM are supported but disabled, as their pins depend
+on what is connected to the header. Enable them with a device tree overlay that
 sets the pins too, and add it to the fdtoverlays line above. The chip selects of
 SPI must be GPIOs.
 
 The SPI NOR flash is /dev/mtd0. U-Boot and OpenSBI are at its start.
+
+How to use the ADC
+==================
+
+The files are in /sys/bus/iio/devices/iio:device0. The temperature of the chip in
+thousandths of degree is (in_temp_raw + in_temp_offset) * in_temp_scale, the
+supply voltage in mV is in_voltage12_raw * in_voltage12_scale. The external
+inputs need the "analog" function on their pins, set by an overlay as above.

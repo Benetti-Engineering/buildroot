@@ -1,0 +1,74 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 23:28:00 +0100
+Subject: [PATCH] riscv: dts: bouffalolab: add eFuse and PWM to BL808
+
+Leave PWM disabled, as its pins depend on the board. On Pine64 Ox64 take
+the MAC address of Ethernet from the eFuse.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ .../bl808-pine64-ox64-ethernet.dtso           |  2 ++
+ arch/riscv/boot/dts/bouffalolab/bl808.dtsi    | 28 +++++++++++++++++++
+ 2 files changed, 30 insertions(+)
+
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64-ethernet.dtso b/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64-ethernet.dtso
+index 122e77eb2259..ce3831821c45 100644
+--- a/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64-ethernet.dtso
++++ b/arch/riscv/boot/dts/bouffalolab/bl808-pine64-ox64-ethernet.dtso
+@@ -18,6 +18,8 @@
+ };
+ 
+ &emac {
++	nvmem-cells = <&mac_address>;
++	nvmem-cell-names = "mac-address";
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&emac_pins>;
+ 	status = "okay";
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+index c9b98a3ce686..f2e8104248d8 100644
+--- a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
++++ b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+@@ -149,6 +149,18 @@ i2c0: i2c@2000a300 {
+ 			status = "disabled";
+ 		};
+ 
++		pwm: pwm@2000a400 {
++			compatible = "bflb,bl808-pwm";
++			reg = <0x2000a400 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <33>;
++			clocks = <&glb CLK_GLB_PWM>, <&xtal>;
++			clock-names = "bus", "xtal";
++			resets = <&glb RST_GLB_PWM>;
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
+ 		wdt: watchdog@2000a500 {
+ 			compatible = "bflb,bl808-timer";
+ 			reg = <0x2000a500 0x100>;
+@@ -198,6 +210,22 @@ usb2_phy: phy@2000e500 {
+ 			status = "disabled";
+ 		};
+ 
++		efuse: efuse@20056000 {
++			compatible = "bflb,bl808-efuse";
++			reg = <0x20056000 0x1000>;
++			clocks = <&glb CLK_GLB_EFUSE>;
++
++			nvmem-layout {
++				compatible = "fixed-layout";
++				#address-cells = <1>;
++				#size-cells = <1>;
++
++				mac_address: mac-address@14 {
++					reg = <0x14 0x6>;
++				};
++			};
++		};
++
+ 		sdhci: mmc@20060000 {
+ 			compatible = "bflb,bl808-sdhci";
+ 			reg = <0x20060000 0x200>;

@@ -19,7 +19,7 @@ Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
  1 file changed, 78 insertions(+), 10 deletions(-)
 
 diff --git a/drivers/net/ethernet/ethoc.c b/drivers/net/ethernet/ethoc.c
-index 4815b204e898..fae1f196764f 100644
+index 590df2fb0b46..245d39c5fb77 100644
 --- a/drivers/net/ethernet/ethoc.c
 +++ b/drivers/net/ethernet/ethoc.c
 @@ -17,6 +17,8 @@
@@ -73,7 +73,7 @@ index 4815b204e898..fae1f196764f 100644
   * @big_endian: just big or little (endian)
   * @num_bd:	number of buffer descriptors
   * @num_tx:	number of send buffers
-@@ -197,6 +216,7 @@ MODULE_PARM_DESC(buffer_size, "DMA buffer allocation size");
+@@ -198,6 +217,7 @@ MODULE_PARM_DESC(buffer_size, "DMA buffer allocation size");
  struct ethoc {
  	void __iomem *iobase;
  	void __iomem *membase;
@@ -81,7 +81,7 @@ index 4815b204e898..fae1f196764f 100644
  	bool big_endian;
  
  	unsigned int num_bd;
-@@ -264,18 +284,33 @@ static inline void ethoc_write_bd(struct ethoc *dev, int index,
+@@ -266,18 +286,33 @@ static inline void ethoc_write_bd(struct ethoc *dev, int index,
  	ethoc_write(dev, offset + 4, bd->addr);
  }
  
@@ -120,7 +120,7 @@ index 4815b204e898..fae1f196764f 100644
  }
  
  static inline void ethoc_ack_irq(struct ethoc *dev, u32 mask)
-@@ -311,7 +346,7 @@ static int ethoc_init_ring(struct ethoc *dev, unsigned long mem_start)
+@@ -313,7 +348,7 @@ static int ethoc_init_ring(struct ethoc *dev, unsigned long mem_start)
  
  	/* setup transmission buffers */
  	bd.addr = mem_start;
@@ -129,7 +129,7 @@ index 4815b204e898..fae1f196764f 100644
  	vma = dev->membase;
  
  	for (i = 0; i < dev->num_tx; i++) {
-@@ -353,7 +388,7 @@ static int ethoc_reset(struct ethoc *dev)
+@@ -355,7 +390,7 @@ static int ethoc_reset(struct ethoc *dev)
  
  	/* enable FCS generation and automatic padding */
  	mode = ethoc_read(dev, MODER);
@@ -138,7 +138,7 @@ index 4815b204e898..fae1f196764f 100644
  	ethoc_write(dev, MODER, mode);
  
  	/* set full-duplex mode */
-@@ -560,7 +595,7 @@ static irqreturn_t ethoc_interrupt(int irq, void *dev_id)
+@@ -562,7 +597,7 @@ static irqreturn_t ethoc_interrupt(int irq, void *dev_id)
  	 * for all events that are currently masked.  This behaviour
  	 * is not particularly well documented but reasonable...
  	 */
@@ -147,7 +147,7 @@ index 4815b204e898..fae1f196764f 100644
  	pending = ethoc_read(priv, INT_SOURCE);
  	pending &= mask;
  
-@@ -697,6 +732,7 @@ static void ethoc_mdio_poll(struct net_device *dev)
+@@ -699,6 +734,7 @@ static void ethoc_mdio_poll(struct net_device *dev)
  static int ethoc_mdio_probe(struct net_device *dev)
  {
  	struct ethoc *priv = netdev_priv(dev);
@@ -155,7 +155,7 @@ index 4815b204e898..fae1f196764f 100644
  	struct phy_device *phy;
  	int err;
  
-@@ -712,11 +748,16 @@ static int ethoc_mdio_probe(struct net_device *dev)
+@@ -714,11 +750,16 @@ static int ethoc_mdio_probe(struct net_device *dev)
  	priv->old_link = -1;
  
  	err = phy_connect_direct(dev, phy, ethoc_mdio_poll,
@@ -173,7 +173,7 @@ index 4815b204e898..fae1f196764f 100644
  
  	return 0;
  }
-@@ -1015,6 +1056,15 @@ static const struct net_device_ops ethoc_netdev_ops = {
+@@ -1017,6 +1058,15 @@ static const struct net_device_ops ethoc_netdev_ops = {
  	.ndo_start_xmit = ethoc_start_xmit,
  };
  
@@ -189,7 +189,7 @@ index 4815b204e898..fae1f196764f 100644
  /**
   * ethoc_probe - initialize OpenCores ethernet MAC
   * @pdev:	platform device
-@@ -1026,6 +1076,7 @@ static int ethoc_probe(struct platform_device *pdev)
+@@ -1028,6 +1078,7 @@ static int ethoc_probe(struct platform_device *pdev)
  	struct resource *mmio = NULL;
  	struct resource *mem = NULL;
  	struct ethoc *priv = NULL;
@@ -197,7 +197,7 @@ index 4815b204e898..fae1f196764f 100644
  	int num_bd;
  	int ret = 0;
  	struct ethoc_platform_data *pdata = dev_get_platdata(&pdev->dev);
-@@ -1085,6 +1136,9 @@ static int ethoc_probe(struct platform_device *pdev)
+@@ -1087,6 +1138,9 @@ static int ethoc_probe(struct platform_device *pdev)
  	/* setup driver-private data */
  	priv = netdev_priv(netdev);
  	priv->netdev = netdev;
@@ -207,27 +207,27 @@ index 4815b204e898..fae1f196764f 100644
  
  	priv->iobase = devm_ioremap(&pdev->dev, netdev->base_addr,
  			resource_size(mmio));
-@@ -1149,6 +1203,19 @@ static int ethoc_probe(struct platform_device *pdev)
- 			eth_clkfreq = clk_get_rate(clk);
+@@ -1154,6 +1208,19 @@ static int ethoc_probe(struct platform_device *pdev)
+ 		}
  	}
  
 +	rst = devm_reset_control_get_optional_exclusive(&pdev->dev, NULL);
 +	if (IS_ERR(rst)) {
 +		ret = dev_err_probe(&pdev->dev, PTR_ERR(rst),
 +				    "failed to get reset\n");
-+		goto free;
++		goto free2;
 +	}
 +
 +	ret = reset_control_reset(rst);
 +	if (ret) {
 +		dev_err(&pdev->dev, "failed to reset\n");
-+		goto free;
++		goto free2;
 +	}
 +
  	/* Allow the platform setup code to pass in a MAC address. */
  	if (pdata) {
  		eth_hw_addr_set(netdev, pdata->hwaddr);
-@@ -1283,7 +1350,8 @@ static int ethoc_resume(struct platform_device *pdev)
+@@ -1291,7 +1358,8 @@ static int ethoc_resume(struct platform_device *pdev)
  #endif
  
  static const struct of_device_id ethoc_match[] = {

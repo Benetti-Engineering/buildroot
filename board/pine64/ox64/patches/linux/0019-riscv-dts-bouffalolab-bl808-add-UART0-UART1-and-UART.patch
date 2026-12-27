@@ -3,6 +3,10 @@ From: Giulio Benetti <giulio.benetti@benettiengineering.com>
 Date: Sat, 26 Dec 2026 00:21:16 +0100
 Subject: [PATCH] riscv: dts: bouffalolab: bl808: add UART0, UART1 and UART2
 
+These are the UARTs of the MCU domain. Leave them disabled, as their pins
+depend on the board, and add to the pin controller the registers that
+select their signals.
+
 Upstream: Not submitted yet
 Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
 ---
