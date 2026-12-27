@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 15:35:28 +0100
+Subject: [PATCH] dt-bindings: arm: rockchip: pmu: Add RV1126B
+
+Add the compatible of the RV1126B power management unit, which holds
+the power domain controller.
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ Documentation/devicetree/bindings/arm/rockchip/pmu.yaml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/arm/rockchip/pmu.yaml b/Documentation/devicetree/bindings/arm/rockchip/pmu.yaml
+index 1cff2328cd01..50a02aef1087 100644
+--- a/Documentation/devicetree/bindings/arm/rockchip/pmu.yaml
++++ b/Documentation/devicetree/bindings/arm/rockchip/pmu.yaml
+@@ -31,6 +31,7 @@ select:
+           - rockchip,rk3576-pmu
+           - rockchip,rk3588-pmu
+           - rockchip,rv1126-pmu
++          - rockchip,rv1126b-pmu
+ 
+   required:
+     - compatible
+@@ -51,6 +52,7 @@ properties:
+           - rockchip,rk3576-pmu
+           - rockchip,rk3588-pmu
+           - rockchip,rv1126-pmu
++          - rockchip,rv1126b-pmu
+       - const: syscon
+       - const: simple-mfd
+ 

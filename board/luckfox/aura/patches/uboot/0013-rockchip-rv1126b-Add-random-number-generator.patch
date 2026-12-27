@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 15:36:01 +0100
+Subject: [PATCH] rockchip: rv1126b: Add random number generator
+
+The RV1126B has the random number generator of the RK3576, which the
+driver supports. Add its node and enable it on the Luckfox Aura, so that
+the board can pass a KASLR seed to the kernel.
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/arm/dts/rv1126b.dtsi              | 8 ++++++++
+ configs/luckfox-aura-rv1126b_defconfig | 1 +
+ 2 files changed, 9 insertions(+)
+
+diff --git a/arch/arm/dts/rv1126b.dtsi b/arch/arm/dts/rv1126b.dtsi
+index a1ff8e4d663..7e49f053c2c 100644
+--- a/arch/arm/dts/rv1126b.dtsi
++++ b/arch/arm/dts/rv1126b.dtsi
+@@ -295,6 +295,14 @@
+ 			status = "disabled";
+ 		};
+ 
++		rng@20950000 {
++			compatible = "rockchip,rv1126b-rng", "rockchip,rk3576-rng";
++			reg = <0x0 0x20950000 0x0 0x200>;
++			interrupts = <GIC_SPI 176 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru HCLK_RKRNG_NS>;
++			resets = <&cru SRST_H_RKRNG_NS>;
++		};
++
+ 		wdt: watchdog@20b60000 {
+ 			compatible = "rockchip,rv1126b-wdt", "snps,dw-wdt";
+ 			reg = <0x0 0x20b60000 0x0 0x100>;
+diff --git a/configs/luckfox-aura-rv1126b_defconfig b/configs/luckfox-aura-rv1126b_defconfig
+index 24fdd486981..d3a6f29c79c 100644
+--- a/configs/luckfox-aura-rv1126b_defconfig
++++ b/configs/luckfox-aura-rv1126b_defconfig
+@@ -24,6 +24,7 @@ CONFIG_CMD_USB=y
+ CONFIG_CMD_ROCKUSB=y
+ CONFIG_CMD_USB_MASS_STORAGE=y
+ # CONFIG_CMD_SETEXPR is not set
++CONFIG_CMD_RNG=y
+ CONFIG_CMD_REGULATOR=y
+ # CONFIG_SPL_DOS_PARTITION is not set
+ # CONFIG_OF_UPSTREAM is not set

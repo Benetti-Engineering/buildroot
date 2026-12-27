@@ -36,12 +36,14 @@ header H6:
 
 Open it at 1500000 8N1, insert the microSD card and power the board.
 
-The Type-C port is a USB device: once connected to a PC it shows up as a serial
-port, that is /dev/ttyGS0 on the board.
+The board is powered by the power-only Type-C connector. The other one is a USB
+3.0 dual role port. Connected to a PC it is a USB device and shows up as a serial
+port, that is /dev/ttyGS0 on the board. With a USB device plugged in it is a USB
+host and supplies 5 V.
 
 What is not supported
 =====================
 
-Wi-Fi, Bluetooth, USB 3.0, the USB role switch of the Type-C port, CPU frequency
-scaling, the thermal sensor, camera, display, audio, the video codec and the
-NPU.
+Wi-Fi, Bluetooth, CPU frequency scaling, camera, audio, the video codec and the
+NPU. The kernel patches add the MIPI DSI display path of the SoC, but no panel is
+described in the device tree.

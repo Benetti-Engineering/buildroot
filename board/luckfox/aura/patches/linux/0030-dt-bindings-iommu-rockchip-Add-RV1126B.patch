@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 15:35:28 +0100
+Subject: [PATCH] dt-bindings: iommu: rockchip: Add RV1126B
+
+The IOMMU of the RV1126B is compatible with the one of the RK3568.
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ Documentation/devicetree/bindings/iommu/rockchip,iommu.yaml | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/iommu/rockchip,iommu.yaml b/Documentation/devicetree/bindings/iommu/rockchip,iommu.yaml
+index 6ce41d11ff5e..342e74e8ee09 100644
+--- a/Documentation/devicetree/bindings/iommu/rockchip,iommu.yaml
++++ b/Documentation/devicetree/bindings/iommu/rockchip,iommu.yaml
+@@ -27,6 +27,7 @@ properties:
+           - enum:
+               - rockchip,rk3576-iommu
+               - rockchip,rk3588-iommu
++              - rockchip,rv1126b-iommu
+           - const: rockchip,rk3568-iommu
+ 
+   reg:

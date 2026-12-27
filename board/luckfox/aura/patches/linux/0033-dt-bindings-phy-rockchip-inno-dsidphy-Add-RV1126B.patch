@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 15:35:29 +0100
+Subject: [PATCH] dt-bindings: phy: rockchip-inno-dsidphy: Add RV1126B
+
+The DSI D-PHY of the RV1126B is compatible with the one of the RV1126.
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ .../bindings/phy/rockchip,px30-dsi-dphy.yaml   | 18 +++++++++++-------
+ 1 file changed, 11 insertions(+), 7 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/phy/rockchip,px30-dsi-dphy.yaml b/Documentation/devicetree/bindings/phy/rockchip,px30-dsi-dphy.yaml
+index 83e7c825860c..3a7d68e31892 100644
+--- a/Documentation/devicetree/bindings/phy/rockchip,px30-dsi-dphy.yaml
++++ b/Documentation/devicetree/bindings/phy/rockchip,px30-dsi-dphy.yaml
+@@ -14,13 +14,17 @@ properties:
+     const: 0
+ 
+   compatible:
+-    enum:
+-      - rockchip,px30-dsi-dphy
+-      - rockchip,rk3128-dsi-dphy
+-      - rockchip,rk3368-dsi-dphy
+-      - rockchip,rk3506-dsi-dphy
+-      - rockchip,rk3568-dsi-dphy
+-      - rockchip,rv1126-dsi-dphy
++    oneOf:
++      - enum:
++          - rockchip,px30-dsi-dphy
++          - rockchip,rk3128-dsi-dphy
++          - rockchip,rk3368-dsi-dphy
++          - rockchip,rk3506-dsi-dphy
++          - rockchip,rk3568-dsi-dphy
++          - rockchip,rv1126-dsi-dphy
++      - items:
++          - const: rockchip,rv1126b-dsi-dphy
++          - const: rockchip,rv1126-dsi-dphy
+ 
+   reg:
+     maxItems: 1

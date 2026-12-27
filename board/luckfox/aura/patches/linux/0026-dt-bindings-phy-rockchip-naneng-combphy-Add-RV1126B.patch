@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 15:35:28 +0100
+Subject: [PATCH] dt-bindings: phy: rockchip: naneng-combphy: Add RV1126B
+
+The RV1126B has one Naneng PHY that only does USB3. Unlike on the other
+SoCs there is no separate pipe clock, so allow two clocks for it and
+keep requiring three for the others. As on the RK3528 and RK3588 both
+resets are needed.
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ .../phy/phy-rockchip-naneng-combphy.yaml      | 21 +++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/phy/phy-rockchip-naneng-combphy.yaml b/Documentation/devicetree/bindings/phy/phy-rockchip-naneng-combphy.yaml
+index 379b08bd9e97..83a95717ebb0 100644
+--- a/Documentation/devicetree/bindings/phy/phy-rockchip-naneng-combphy.yaml
++++ b/Documentation/devicetree/bindings/phy/phy-rockchip-naneng-combphy.yaml
+@@ -17,17 +17,20 @@ properties:
+       - rockchip,rk3568-naneng-combphy
+       - rockchip,rk3576-naneng-combphy
+       - rockchip,rk3588-naneng-combphy
++      - rockchip,rv1126b-naneng-combphy
+ 
+   reg:
+     maxItems: 1
+ 
+   clocks:
++    minItems: 2
+     items:
+       - description: reference clock
+       - description: apb clock
+       - description: pipe clock
+ 
+   clock-names:
++    minItems: 2
+     items:
+       - const: ref
+       - const: apb
+@@ -112,6 +115,7 @@ allOf:
+             enum:
+               - rockchip,rk3528-naneng-combphy
+               - rockchip,rk3588-naneng-combphy
++              - rockchip,rv1126b-naneng-combphy
+     then:
+       properties:
+         resets:
+@@ -120,6 +124,23 @@ allOf:
+           minItems: 2
+       required:
+         - reset-names
++  - if:
++      properties:
++        compatible:
++          contains:
++            const: rockchip,rv1126b-naneng-combphy
++    then:
++      properties:
++        clocks:
++          maxItems: 2
++        clock-names:
++          maxItems: 2
++    else:
++      properties:
++        clocks:
++          minItems: 3
++        clock-names:
++          minItems: 3
+ 
+ additionalProperties: false
+ 
