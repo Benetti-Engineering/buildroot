@@ -196,6 +196,7 @@ config BR2_TARGET_UBOOT_NEEDS_PYTHON3
 
 config BR2_TARGET_UBOOT_NEEDS_PYLIBFDT
 	bool "U-Boot needs pylibfdt"
+	select BR2_TARGET_UBOOT_NEEDS_DTC # or U-Boot builds its own pylibfdt
 	select BR2_TARGET_UBOOT_NEEDS_PYTHON3
 	help
 	  Select this option if your U-Boot board configuration
