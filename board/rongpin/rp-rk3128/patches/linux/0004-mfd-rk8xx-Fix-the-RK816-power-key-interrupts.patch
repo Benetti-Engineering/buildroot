@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 21:27:05 +0100
+Subject: [PATCH] mfd: rk8xx: Fix the RK816 power key interrupts
+
+The RK816 cells reuse the RK805 power key resources, interrupts 0
+(RK805_IRQ_PWRON_RISE) and 7 (RK805_IRQ_PWRON_FALL). In the RK816
+interrupt table, 0 is RK816_IRQ_PWRON_FALL, but 7 is
+RK816_IRQ_RTC_PERIOD instead of RK816_IRQ_PWRON_RISE (1).
+
+rk805-pwrkey takes the first resource as the falling edge (press) and
+the second one as the rising edge (release), so on the RK816 the key
+release is never reported: the key stays pressed after the first press
+and later presses do not reach userspace.
+
+Give the RK816 its own resources, falling edge first, as the RK817 has.
+
+Fixes: e9006f81faf8 ("mfd: rk8xx: Add RK816 support")
+
+Upstream: not yet submitted
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/mfd/rk8xx-core.c | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/mfd/rk8xx-core.c b/drivers/mfd/rk8xx-core.c
+index 9b5fb033e..b064cbd2f 100644
+--- a/drivers/mfd/rk8xx-core.c
++++ b/drivers/mfd/rk8xx-core.c
+@@ -42,6 +42,11 @@ static const struct resource rk805_key_resources[] = {
+ 	DEFINE_RES_IRQ(RK805_IRQ_PWRON_FALL),
+ };
+ 
++static const struct resource rk816_key_resources[] = {
++	DEFINE_RES_IRQ(RK816_IRQ_PWRON_FALL),
++	DEFINE_RES_IRQ(RK816_IRQ_PWRON_RISE),
++};
++
+ static struct resource rk806_pwrkey_resources[] = {
+ 	DEFINE_RES_IRQ(RK806_IRQ_PWRON_FALL),
+ 	DEFINE_RES_IRQ(RK806_IRQ_PWRON_RISE),
+@@ -98,8 +103,8 @@ static const struct mfd_cell rk816s[] = {
+ 	{ .name = "rk808-regulator", },
+ 	{
+ 		.name = "rk805-pwrkey",
+-		.num_resources = ARRAY_SIZE(rk805_key_resources),
+-		.resources = rk805_key_resources,
++		.num_resources = ARRAY_SIZE(rk816_key_resources),
++		.resources = rk816_key_resources,
+ 	},
+ 	{
+ 		.name = "rk808-rtc",
+-- 
+2.47.3
+

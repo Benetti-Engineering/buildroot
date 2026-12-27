@@ -12,6 +12,7 @@ board on the RP3128-B carrier board:
 - RTL8211E Gigabit Ethernet PHY (RGMII)
 - GL850G USB 2.0 hub (two USB-A ports, one 4-pin header), one USB OTG port
 - HDMI output
+- AP6212 WiFi (SDIO) and Bluetooth (UART0) module
 - HYM8563 RTC
 - Recovery (ADC), power, reset and maskrom buttons
 
@@ -19,15 +20,15 @@ The debug UART (UART2) shares its pins with the microSD card slot
 (SDMMC0 D0/D1), so the microSD card slot is not described and the board
 boots from the eMMC.
 
-Not described yet: the AP6212 WiFi/Bluetooth module, audio, MIPI-DSI and
-LVDS display connectors and the DVP camera connector.
+Not described yet: audio, the MIPI-DSI and LVDS display connectors and
+the DVP camera connector.
 
 Upstream: not yet submitted
 Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
 ---
  arch/arm/boot/dts/rockchip/Makefile           |   1 +
- .../dts/rockchip/rk3128-rongpin-rp-rk3128.dts | 487 ++++++++++++++++++
- 2 files changed, 488 insertions(+)
+ .../dts/rockchip/rk3128-rongpin-rp-rk3128.dts | 575 ++++++++++++++++++
+ 2 files changed, 576 insertions(+)
  create mode 100644 arch/arm/boot/dts/rockchip/rk3128-rongpin-rp-rk3128.dts
 
 diff --git a/arch/arm/boot/dts/rockchip/Makefile b/arch/arm/boot/dts/rockchip/Makefile
@@ -44,10 +45,10 @@ index 716f5540e..bb95263ed 100644
  	rk3188-px3-evb.dtb \
 diff --git a/arch/arm/boot/dts/rockchip/rk3128-rongpin-rp-rk3128.dts b/arch/arm/boot/dts/rockchip/rk3128-rongpin-rp-rk3128.dts
 new file mode 100644
-index 000000000..748e1ea7d
+index 000000000..f17b797a0
 --- /dev/null
 +++ b/arch/arm/boot/dts/rockchip/rk3128-rongpin-rp-rk3128.dts
-@@ -0,0 +1,487 @@
+@@ -0,0 +1,575 @@
 +// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 +/*
 + * Rongpin RP-RK3128: RP3128-C core board (RK3128, RK816 PMIC, DDR3, eMMC)
@@ -72,6 +73,7 @@ index 000000000..748e1ea7d
 +	aliases {
 +		ethernet0 = &gmac;
 +		mmc0 = &emmc;
++		mmc1 = &sdio;
 +		rtc0 = &hym8563;
 +	};
 +
@@ -210,6 +212,16 @@ index 000000000..748e1ea7d
 +		regulator-min-microvolt = <5000000>;
 +		regulator-max-microvolt = <5000000>;
 +		vin-supply = <&vdd_5v>;
++	};
++
++	/* AP6212 WiFi/BT module: the RK816 32 kHz output feeds its LPO */
++	sdio_pwrseq: sdio-pwrseq {
++		compatible = "mmc-pwrseq-simple";
++		clocks = <&rk816 1>;
++		clock-names = "ext_clock";
++		pinctrl-names = "default";
++		pinctrl-0 = <&wifi_reg_on>;
++		reset-gpios = <&gpio3 RK_PC4 GPIO_ACTIVE_LOW>;
 +	};
 +};
 +
@@ -435,6 +447,20 @@ index 000000000..748e1ea7d
 +};
 +
 +&pinctrl {
++	bluetooth {
++		bt_host_wake: bt-host-wake {
++			rockchip,pins = <3 RK_PC6 RK_FUNC_GPIO &pcfg_pull_none>;
++		};
++
++		bt_reg_on: bt-reg-on {
++			rockchip,pins = <3 RK_PC5 RK_FUNC_GPIO &pcfg_pull_none>;
++		};
++
++		bt_wake: bt-wake {
++			rockchip,pins = <0 RK_PB4 RK_FUNC_GPIO &pcfg_pull_none>;
++		};
++	};
++
 +	gmac {
 +		phy_rst: phy-rst {
 +			rockchip,pins = <2 RK_PD0 RK_FUNC_GPIO &pcfg_pull_none>;
@@ -476,11 +502,70 @@ index 000000000..748e1ea7d
 +			rockchip,pins = <1 RK_PA3 RK_FUNC_GPIO &pcfg_pull_none>;
 +		};
 +	};
++
++	wifi {
++		wifi_host_wake: wifi-host-wake {
++			rockchip,pins = <3 RK_PC7 RK_FUNC_GPIO &pcfg_pull_none>;
++		};
++
++		wifi_reg_on: wifi-reg-on {
++			rockchip,pins = <3 RK_PC4 RK_FUNC_GPIO &pcfg_pull_none>;
++		};
++	};
 +};
 +
 +&saradc {
 +	vref-supply = <&vcc_io>;
 +	status = "okay";
++};
++
++&sdio {
++	bus-width = <4>;
++	cap-sd-highspeed;
++	cap-sdio-irq;
++	keep-power-in-suspend;
++	mmc-pwrseq = <&sdio_pwrseq>;
++	no-mmc;
++	no-sd;
++	non-removable;
++	pinctrl-names = "default";
++	pinctrl-0 = <&sdio_clk &sdio_cmd &sdio_bus4>;
++	vmmc-supply = <&vcc_io>;
++	vqmmc-supply = <&vcc_io>;
++	#address-cells = <1>;
++	#size-cells = <0>;
++	status = "okay";
++
++	wifi@1 {
++		compatible = "brcm,bcm4329-fmac";
++		reg = <1>;
++		interrupt-names = "host-wake";
++		interrupt-parent = <&gpio3>;
++		interrupts = <RK_PC7 IRQ_TYPE_LEVEL_HIGH>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&wifi_host_wake>;
++	};
++};
++
++/* AP6212 Bluetooth */
++&uart0 {
++	uart-has-rtscts;
++	status = "okay";
++
++	bluetooth {
++		compatible = "brcm,bcm43438-bt";
++		clocks = <&rk816 1>;
++		clock-names = "lpo";
++		device-wakeup-gpios = <&gpio0 RK_PB4 GPIO_ACTIVE_HIGH>;
++		interrupt-names = "host-wakeup";
++		interrupt-parent = <&gpio3>;
++		interrupts = <RK_PC6 IRQ_TYPE_LEVEL_HIGH>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&bt_host_wake &bt_reg_on &bt_wake>;
++		shutdown-gpios = <&gpio3 RK_PC5 GPIO_ACTIVE_HIGH>;
++		vbat-supply = <&vcc_sys>;
++		vddio-supply = <&vcc_io>;
++	};
 +};
 +
 +/* UART1 header */
@@ -533,6 +618,10 @@ index 000000000..748e1ea7d
 +};
 +
 +&vop {
++	status = "okay";
++};
++
++&watchdog {
 +	status = "okay";
 +};
 -- 

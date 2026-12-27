@@ -10,11 +10,12 @@ tree is not in mainline yet: it is added by the patches in
 board/rongpin/rp-rk3128/patches/.
 
 Supported: serial console on UART2, eMMC, Gigabit Ethernet (RTL8211E),
-USB host (GL850G hub) and OTG, HDMI, Mali-400 MP2 GPU, HYM8563 RTC, RK816
-PMIC, power LED, recovery button.
+USB host (GL850G hub) and OTG, HDMI, Mali-400 MP2 GPU, Hantro video
+decoder, AP6212 WiFi (SDIO) and Bluetooth (UART0), HYM8563 RTC, RK816
+PMIC and power key, watchdog, power LED, recovery button.
 
-Not supported yet: the AP6212 WiFi/Bluetooth module, audio, the MIPI-DSI
-and LVDS display connectors, the DVP camera connector.
+Not supported yet: audio, the MIPI-DSI and LVDS display connectors, the
+DVP camera connector.
 
 The debug UART (UART2) shares its pins with the microSD card slot, so the
 microSD card slot is not used: the board boots from the eMMC.
