@@ -1,0 +1,88 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 03:54:49 +0100
+Subject: [PATCH] riscv: dts: bl808: add I2S and audio PLL
+
+Sync the device tree and its headers with the Linux ones.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/dts/bl808.dtsi                    | 23 +++++++++++++++++++-
+ include/dt-bindings/clock/bflb,bl808-clk.h   |  2 ++
+ include/dt-bindings/reset/bflb,bl808-reset.h |  1 +
+ 3 files changed, 25 insertions(+), 1 deletion(-)
+
+diff --git a/arch/riscv/dts/bl808.dtsi b/arch/riscv/dts/bl808.dtsi
+index 85a0b78a467..c6bbdb89dd8 100644
+--- a/arch/riscv/dts/bl808.dtsi
++++ b/arch/riscv/dts/bl808.dtsi
+@@ -72,7 +72,7 @@
+ 			compatible = "bflb,bl808-glb", "simple-mfd";
+ 			reg = <0x20000000 0x1000>;
+ 			ranges = <0x0 0x20000000 0x1000>;
+-			clocks = <&xtal>;
++			clocks = <&xtal>, <&audio_pll>;
+ 			#address-cells = <1>;
+ 			#size-cells = <1>;
+ 			#clock-cells = <1>;
+@@ -119,6 +119,13 @@
+ 			clocks = <&glb CLK_GLB_SEC_ENG>;
+ 		};
+ 
++		audio_pll: clock-controller@20008750 {
++			compatible = "bflb,bl808-audio-pll";
++			reg = <0x20008750 0x30>;
++			clocks = <&xtal>;
++			#clock-cells = <0>;
++		};
++
+ 		uart0: serial@2000a000 {
+ 			compatible = "bflb,bl808-uart";
+ 			reg = <0x2000a000 0x100>;
+@@ -209,6 +216,20 @@
+ 			status = "disabled";
+ 		};
+ 
++		i2s: i2s@2000ab00 {
++			compatible = "bflb,bl808-i2s";
++			reg = <0x2000ab00 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <40>;
++			clocks = <&glb CLK_GLB_I2S>, <&glb CLK_GLB_I2S_REF>;
++			clock-names = "bus", "ref";
++			resets = <&glb RST_GLB_I2S>;
++			dmas = <&dma0 16 1>, <&dma0 17 1>;
++			dma-names = "rx", "tx";
++			#sound-dai-cells = <0>;
++			status = "disabled";
++		};
++
+ 		sflash: spi@2000b000 {
+ 			compatible = "bflb,bl808-sflash";
+ 			reg = <0x2000b000 0x1000>;
+diff --git a/include/dt-bindings/clock/bflb,bl808-clk.h b/include/dt-bindings/clock/bflb,bl808-clk.h
+index 6836f2aa97f..2264e40eb60 100644
+--- a/include/dt-bindings/clock/bflb,bl808-clk.h
++++ b/include/dt-bindings/clock/bflb,bl808-clk.h
+@@ -35,6 +35,8 @@
+ #define CLK_GLB_DMA		23
+ #define CLK_GLB_DMA0		24
+ #define CLK_GLB_DMA2		25
++#define CLK_GLB_I2S		26
++#define CLK_GLB_I2S_REF		27
+ 
+ /* MM_GLB: clocks of the multimedia domain */
+ #define CLK_MM_XCLK		0
+diff --git a/include/dt-bindings/reset/bflb,bl808-reset.h b/include/dt-bindings/reset/bflb,bl808-reset.h
+index d7600fc95a2..962a7eecd14 100644
+--- a/include/dt-bindings/reset/bflb,bl808-reset.h
++++ b/include/dt-bindings/reset/bflb,bl808-reset.h
+@@ -22,6 +22,7 @@
+ #define RST_GLB_SEC_ENG		10
+ #define RST_GLB_PWM		11
+ #define RST_GLB_GPIP		12
++#define RST_GLB_I2S		13
+ 
+ /* MM_GLB: resets of the multimedia domain */
+ #define RST_MM_UART0		0

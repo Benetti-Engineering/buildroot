@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 03:46:56 +0100
+Subject: [PATCH] dmaengine: pl08x: fix residue in the last LLI of cyclic
+ transfers
+
+The last LLI of a cyclic transfer points back to the first one. When it
+is the active one, pl08x_getbytes_chan() follows that pointer and adds
+the whole buffer to the bytes left in the channel, so the residue is
+bigger than the buffer.
+
+snd_dmaengine_pcm_pointer() takes that as position 0, which means that
+the last period is over as soon as it starts. Playback then overwrites
+the period being played and capture reads one that is not there yet.
+
+Return only the bytes left in the channel in that case.
+
+Fixes: 3b24c20b208a ("dmaengine: PL08x: Add cyclic transfer support")
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/dma/amba-pl08x.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/dma/amba-pl08x.c b/drivers/dma/amba-pl08x.c
+index 297715e5d24a..eb4f35c8502e 100644
+--- a/drivers/dma/amba-pl08x.c
++++ b/drivers/dma/amba-pl08x.c
+@@ -787,6 +787,10 @@ static u32 pl08x_getbytes_chan(struct pl08x_dma_chan *plchan)
+ 	llis_va = txd->llis_va;
+ 	llis_bus = txd->llis_bus;
+ 
++	/* The last LLI of a cyclic transfer goes back to the first one */
++	if (txd->cyclic && clli == llis_bus)
++		return bytes;
++
+ 	llis_max_words = pl08x->lli_words * MAX_NUM_TSFR_LLIS;
+ 	BUG_ON(clli < llis_bus || clli >= llis_bus +
+ 						sizeof(u32) * llis_max_words);

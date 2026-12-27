@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 03:46:59 +0100
+Subject: [PATCH] riscv: dts: bouffalolab: add I2S and audio PLL to BL808
+
+Leave I2S disabled, as it needs a codec connected to the header.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/boot/dts/bouffalolab/bl808.dtsi | 23 +++++++++++++++++++++-
+ 1 file changed, 22 insertions(+), 1 deletion(-)
+
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+index 85a0b78a4676..c6bbdb89dd8b 100644
+--- a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
++++ b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+@@ -72,7 +72,7 @@ glb: system-controller@20000000 {
+ 			compatible = "bflb,bl808-glb", "simple-mfd";
+ 			reg = <0x20000000 0x1000>;
+ 			ranges = <0x0 0x20000000 0x1000>;
+-			clocks = <&xtal>;
++			clocks = <&xtal>, <&audio_pll>;
+ 			#address-cells = <1>;
+ 			#size-cells = <1>;
+ 			#clock-cells = <1>;
+@@ -119,6 +119,13 @@ trng: rng@20004200 {
+ 			clocks = <&glb CLK_GLB_SEC_ENG>;
+ 		};
+ 
++		audio_pll: clock-controller@20008750 {
++			compatible = "bflb,bl808-audio-pll";
++			reg = <0x20008750 0x30>;
++			clocks = <&xtal>;
++			#clock-cells = <0>;
++		};
++
+ 		uart0: serial@2000a000 {
+ 			compatible = "bflb,bl808-uart";
+ 			reg = <0x2000a000 0x100>;
+@@ -209,6 +216,20 @@ uart2: serial@2000aa00 {
+ 			status = "disabled";
+ 		};
+ 
++		i2s: i2s@2000ab00 {
++			compatible = "bflb,bl808-i2s";
++			reg = <0x2000ab00 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <40>;
++			clocks = <&glb CLK_GLB_I2S>, <&glb CLK_GLB_I2S_REF>;
++			clock-names = "bus", "ref";
++			resets = <&glb RST_GLB_I2S>;
++			dmas = <&dma0 16 1>, <&dma0 17 1>;
++			dma-names = "rx", "tx";
++			#sound-dai-cells = <0>;
++			status = "disabled";
++		};
++
+ 		sflash: spi@2000b000 {
+ 			compatible = "bflb,bl808-sflash";
+ 			reg = <0x2000b000 0x1000>;

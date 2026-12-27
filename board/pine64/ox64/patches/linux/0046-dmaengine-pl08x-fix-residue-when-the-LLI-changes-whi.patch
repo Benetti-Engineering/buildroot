@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 03:46:56 +0100
+Subject: [PATCH] dmaengine: pl08x: fix residue when the LLI changes while
+ reading it
+
+pl08x_getbytes_chan() reads the pointer to the next LLI and then the
+bytes left in the active one. If the channel moves to the next LLI
+between the two reads, that LLI is counted twice and the residue is too
+big by its size.
+
+With cyclic transfers this makes the position go back, that ALSA takes
+as a wrap around of the buffer and then as an underrun or an overrun.
+
+Read the pointer again after the bytes, and start over if it has
+changed.
+
+Fixes: e8689e63d4d2 ("dmaengine: driver for the ARM PL080/PL081 PrimeCells v5")
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/dma/amba-pl08x.c | 11 ++++++++---
+ 1 file changed, 8 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/dma/amba-pl08x.c b/drivers/dma/amba-pl08x.c
+index eb4f35c8502e..8480c5bc40d4 100644
+--- a/drivers/dma/amba-pl08x.c
++++ b/drivers/dma/amba-pl08x.c
+@@ -776,10 +776,15 @@ static u32 pl08x_getbytes_chan(struct pl08x_dma_chan *plchan)
+ 	 * Follow the LLIs to get the number of remaining
+ 	 * bytes in the currently active transaction.
+ 	 */
+-	clli = readl(ch->reg_lli) & ~PL080_LLI_LM_AHB2;
++	do {
++		clli = readl(ch->reg_lli);
+ 
+-	/* First get the remaining bytes in the active transfer */
+-	bytes = get_bytes_in_phy_channel(ch);
++		/* First get the remaining bytes in the active transfer */
++		bytes = get_bytes_in_phy_channel(ch);
++
++		/* Read again if the channel has moved to the next LLI meanwhile */
++	} while (readl(ch->reg_lli) != clli);
++	clli &= ~PL080_LLI_LM_AHB2;
+ 
+ 	if (!clli)
+ 		return bytes;
