@@ -83,13 +83,13 @@ and get an address with:
 
 To use both, put the two overlays on the same line, separated by a space.
 
-How to use UART, I2C, SPI, PWM, I2S and PDM
-===========================================
+How to use UART, I2C, SPI, PWM, I2S, PDM, IR and DAC
+====================================================
 
-UART0-2, I2C0-3, SPI0-1, PWM, I2S and PDM are supported but disabled, as their
-pins depend on what is connected to the header. Enable them with a device tree
-overlay that sets the pins too, and add it to the fdtoverlays line above. The
-chip selects of SPI must be GPIOs.
+UART0-2, I2C0-3, SPI0-1, PWM, I2S, PDM, the IR receiver and the DAC are
+supported but disabled, as their pins depend on what is connected to the header.
+Enable them with a device tree overlay that sets the pins too, and add it to the
+fdtoverlays line above. The chip selects of SPI must be GPIOs.
 
 For I2S the overlay needs a sound card too, for example a simple-audio-card, and
 the driver of the external codec must be enabled in the kernel. The signal of
@@ -101,12 +101,24 @@ on the second. The overlay needs a simple-audio-card here too, with a
 "dmic-codec" as codec. The pins with the PDM function are GPIO0-5, 10, 16-21,
 25-27 and 34-39.
 
+The IR receiver needs a demodulator on one of the pins from GPIO9 to GPIO23,
+with the "ir-rx" function. NEC and RC5 are enabled in the kernel, and choosing
+one in /sys/class/rc/rc0/protocols makes it decode the keys. The raw pulses are
+in /dev/lirc0.
+
+The DAC has output A on GPIO11 and output B on GPIO4, that is a pin of the SD
+card. They need the "analog" function. The files are in the directory of
+/sys/bus/iio/devices whose name file is bl808-dac: write 0 to
+out_voltage0_powerdown to enable output A, and a value from 0 to 1023 to
+out_voltage0_raw for a voltage from 0.2 V to 1.8 V.
+
 The SPI NOR flash is /dev/mtd0. U-Boot and OpenSBI are at its start.
 
 How to use the ADC
 ==================
 
-The files are in /sys/bus/iio/devices/iio:device0. The temperature of the chip in
-thousandths of degree is (in_temp_raw + in_temp_offset) * in_temp_scale, the
-supply voltage in mV is in_voltage12_raw * in_voltage12_scale. The external
-inputs need the "analog" function on their pins, set by an overlay as above.
+The files are in the directory of /sys/bus/iio/devices whose name file is
+bl808-adc. The temperature of the chip in thousandths of degree is (in_temp_raw
++ in_temp_offset) * in_temp_scale, the supply voltage in mV is in_voltage12_raw
+* in_voltage12_scale. The external inputs need the "analog" function on their
+pins, set by an overlay as above.

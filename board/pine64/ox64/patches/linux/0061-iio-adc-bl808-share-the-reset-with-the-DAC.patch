@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 21:46:18 +0100
+Subject: [PATCH] iio: adc: bl808: share the reset with the DAC
+
+The ADC and the DAC are in the same block, that has a single reset.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/iio/adc/bl808-adc.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/iio/adc/bl808-adc.c b/drivers/iio/adc/bl808-adc.c
+index daf470269d8c..4414c5e9d598 100644
+--- a/drivers/iio/adc/bl808-adc.c
++++ b/drivers/iio/adc/bl808-adc.c
+@@ -379,7 +379,8 @@ static int bl808_adc_probe(struct platform_device *pdev)
+ 	if (IS_ERR(clk))
+ 		return dev_err_probe(dev, PTR_ERR(clk), "failed to get ADC clock\n");
+ 
+-	rst = devm_reset_control_get_exclusive_deasserted(dev, NULL);
++	/* The DAC has the same one */
++	rst = devm_reset_control_get_shared_deasserted(dev, NULL);
+ 	if (IS_ERR(rst))
+ 		return dev_err_probe(dev, PTR_ERR(rst), "failed to get reset\n");
+ 

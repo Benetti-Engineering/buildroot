@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 21:46:21 +0100
+Subject: [PATCH] riscv: dts: bouffalolab: add DAC to BL808
+
+Leave it disabled, as it needs two pins that are often used by something
+else. Its registers were in the region of the ADC, so make that smaller.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/boot/dts/bouffalolab/bl808.dtsi | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+index 45f2fea57837..b0a3183f2ba3 100644
+--- a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
++++ b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+@@ -101,7 +101,7 @@ pinctrl: pinctrl@8c4 {
+ 
+ 		adc: adc@20002000 {
+ 			compatible = "bflb,bl808-adc";
+-			reg = <0x20002000 0x100>, <0x2000f90c 0x30>;
++			reg = <0x20002000 0x40>, <0x2000f90c 0x30>;
+ 			reg-names = "gpip", "aon";
+ 			interrupt-parent = <&mcu_intc>;
+ 			interrupts = <25>;
+@@ -113,6 +113,17 @@ adc: adc@20002000 {
+ 			#io-channel-cells = <1>;
+ 		};
+ 
++		dac: dac@20002040 {
++			compatible = "bflb,bl808-dac";
++			reg = <0x20002040 0x10>, <0x20000120 0x10>;
++			reg-names = "gpip", "glb";
++			clocks = <&glb CLK_GLB_GPIP>, <&glb CLK_GLB_DAC>;
++			clock-names = "bus", "dac";
++			resets = <&glb RST_GLB_GPIP>;
++			#io-channel-cells = <1>;
++			status = "disabled";
++		};
++
+ 		trng: rng@20004200 {
+ 			compatible = "bflb,bl808-trng";
+ 			reg = <0x20004200 0x100>;

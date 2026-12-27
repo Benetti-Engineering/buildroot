@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 21:35:08 +0100
+Subject: [PATCH] riscv: dts: bouffalolab: add IR receiver to BL808
+
+Leave it disabled, as it needs a demodulator connected to the header.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/boot/dts/bouffalolab/bl808.dtsi | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+index dd9fb3e4a42a..45f2fea57837 100644
+--- a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
++++ b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+@@ -88,7 +88,7 @@ mcu_intc: interrupt-controller@50 {
+ 
+ 			pinctrl: pinctrl@8c4 {
+ 				compatible = "bflb,bl808-pinctrl";
+-				reg = <0x8c4 0xb8>, <0x154 0x8>;
++				reg = <0x8c4 0xb8>, <0x154 0x8>, <0x144 0x4>;
+ 				interrupt-parent = <&mcu_intc>;
+ 				interrupts = <44>;
+ 				gpio-controller;
+@@ -194,6 +194,17 @@ wdt: watchdog@2000a500 {
+ 			resets = <&glb RST_GLB_TIMER>;
+ 		};
+ 
++		ir: ir-receiver@2000a600 {
++			compatible = "bflb,bl808-ir";
++			reg = <0x2000a600 0x100>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <20>;
++			clocks = <&glb CLK_GLB_IR>, <&glb CLK_GLB_IR_REF>;
++			clock-names = "bus", "ref";
++			resets = <&glb RST_GLB_IR>;
++			status = "disabled";
++		};
++
+ 		i2c1: i2c@2000a900 {
+ 			compatible = "bflb,bl808-i2c";
+ 			reg = <0x2000a900 0x100>;

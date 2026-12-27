@@ -1,0 +1,121 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 21:35:05 +0100
+Subject: [PATCH] clk: bl808: add clocks and reset of IR
+
+IR has the gate of its bus clock and a reference clock, divided from the
+crystal, that it measures the pulses with.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/clk/clk-bl808.c                      | 30 ++++++++++++++++++--
+ include/dt-bindings/clock/bflb,bl808-clk.h   |  2 ++
+ include/dt-bindings/reset/bflb,bl808-reset.h |  1 +
+ 3 files changed, 30 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/clk/clk-bl808.c b/drivers/clk/clk-bl808.c
+index 85d51e67a335..8cf8783ef045 100644
+--- a/drivers/clk/clk-bl808.c
++++ b/drivers/clk/clk-bl808.c
+@@ -30,6 +30,9 @@
+ #define GLB_DMA_CFG0			0x130
+ #define  GLB_DMA0_CH_CLK_EN		GENMASK(31, 24)
+ #define GLB_DMA_CFG2			0x138
++#define GLB_IR_CFG0			0x140
++#define  GLB_IR_CLK_EN			23
++#define  GLB_IR_CLK_DIV			16
+ #define GLB_UART_CFG0			0x150
+ #define  GLB_UART_CLK_SEL_XCLK		BIT(22)
+ #define  GLB_UART_CLK_SEL_160M		BIT(7)
+@@ -83,6 +86,7 @@
+ #define  GLB_CGEN_I2C0			19
+ #define  GLB_CGEN_PWM			20
+ #define  GLB_CGEN_TIMER			21
++#define  GLB_CGEN_IR			22
+ #define  GLB_CGEN_I2C1			25
+ #define  GLB_CGEN_UART2			26
+ #define  GLB_CGEN_I2S			27
+@@ -341,7 +345,7 @@ static int bl808_glb_pdm_init(struct device *dev, struct bl808_clk *priv)
+ 
+ /*
+  * These run from the bus clock, that is not described: the rate is unknown. ADC
+- * has the clock of its converter too.
++ * and IR have another clock too.
+  */
+ static int bl808_glb_bus_init(struct device *dev, struct bl808_clk *priv)
+ {
+@@ -355,6 +359,7 @@ static int bl808_glb_bus_init(struct device *dev, struct bl808_clk *priv)
+ 		{ "efuse", CLK_GLB_EFUSE, GLB_CGEN_EFUSE },
+ 		{ "pwm", CLK_GLB_PWM, GLB_CGEN_PWM },
+ 		{ "gpip", CLK_GLB_GPIP, GLB_CGEN_GPIP },
++		{ "ir", CLK_GLB_IR, GLB_CGEN_IR },
+ 	};
+ 	const struct clk_parent_data xtal = { .index = 0 };
+ 	struct clk_hw *div;
+@@ -400,7 +405,25 @@ static int bl808_glb_bus_init(struct device *dev, struct bl808_clk *priv)
+ 						    GLB_ADC_CLK_EN, 0,
+ 						    &priv->lock);
+ 
+-	return PTR_ERR_OR_ZERO(priv->hws.hws[CLK_GLB_ADC]);
++	if (IS_ERR(priv->hws.hws[CLK_GLB_ADC]))
++		return PTR_ERR(priv->hws.hws[CLK_GLB_ADC]);
++
++	div = devm_clk_hw_register_divider_parent_data(dev, "ir_ref_div", &xtal,
++						       CLK_SET_RATE_GATE,
++						       priv->base + GLB_IR_CFG0,
++						       GLB_IR_CLK_DIV, 6, 0,
++						       &priv->lock);
++	if (IS_ERR(div))
++		return PTR_ERR(div);
++
++	priv->hws.hws[CLK_GLB_IR_REF] =
++		devm_clk_hw_register_gate_parent_hw(dev, "ir_ref", div,
++						    CLK_SET_RATE_PARENT,
++						    priv->base + GLB_IR_CFG0,
++						    GLB_IR_CLK_EN, 0,
++						    &priv->lock);
++
++	return PTR_ERR_OR_ZERO(priv->hws.hws[CLK_GLB_IR_REF]);
+ }
+ 
+ /* The UARTs of the MCU domain share the same clock and have a gate each */
+@@ -582,11 +605,12 @@ static const struct bl808_reset_map bl808_glb_resets[] = {
+ 	[RST_GLB_GPIP]	= { GLB_SWRST_CFG1, 2 },
+ 	[RST_GLB_I2S]	= { GLB_SWRST_CFG1, 27 },
+ 	[RST_GLB_PDM]	= { GLB_SWRST_CFG1, 28 },
++	[RST_GLB_IR]	= { GLB_SWRST_CFG1, 22 },
+ };
+ 
+ static const struct bl808_clk_desc bl808_glb_desc = {
+ 	.init		= bl808_glb_init,
+-	.num_clks	= CLK_GLB_PDM_REF + 1,
++	.num_clks	= CLK_GLB_IR_REF + 1,
+ 	.resets		= bl808_glb_resets,
+ 	.num_resets	= ARRAY_SIZE(bl808_glb_resets),
+ };
+diff --git a/include/dt-bindings/clock/bflb,bl808-clk.h b/include/dt-bindings/clock/bflb,bl808-clk.h
+index d053cf60fc7c..5e023e9c36cd 100644
+--- a/include/dt-bindings/clock/bflb,bl808-clk.h
++++ b/include/dt-bindings/clock/bflb,bl808-clk.h
+@@ -39,6 +39,8 @@
+ #define CLK_GLB_I2S_REF		27
+ #define CLK_GLB_PDM		28
+ #define CLK_GLB_PDM_REF		29
++#define CLK_GLB_IR		30
++#define CLK_GLB_IR_REF		31
+ 
+ /* MM_GLB: clocks of the multimedia domain */
+ #define CLK_MM_XCLK		0
+diff --git a/include/dt-bindings/reset/bflb,bl808-reset.h b/include/dt-bindings/reset/bflb,bl808-reset.h
+index e7faa2cdcd6a..2e42f41321d8 100644
+--- a/include/dt-bindings/reset/bflb,bl808-reset.h
++++ b/include/dt-bindings/reset/bflb,bl808-reset.h
+@@ -24,6 +24,7 @@
+ #define RST_GLB_GPIP		12
+ #define RST_GLB_I2S		13
+ #define RST_GLB_PDM		14
++#define RST_GLB_IR		15
+ 
+ /* MM_GLB: resets of the multimedia domain */
+ #define RST_MM_UART0		0
