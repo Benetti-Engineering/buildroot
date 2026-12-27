@@ -186,5 +186,12 @@ module and loaded by udev. Check that it probed:
   # ls /dev/accel
   # dmesg | grep -i rocket
 
-The image has no userspace for it yet: running models needs the Teflon
-TensorFlow Lite delegate of Mesa.
+Mesa is built only for its rocket NPU driver and the Teflon TensorFlow
+Lite delegate, /usr/lib/libteflon.so: the Mali blob still provides EGL,
+OpenGL ES and GBM. Load it as an external delegate from a TensorFlow
+Lite program. The image has no such program yet: with Python and the
+tflite_runtime package, outside of Buildroot, it is:
+
+  delegate = tflite_runtime.interpreter.load_delegate("libteflon.so")
+
+Set TEFLON_DEBUG=verbose to see which operations run on the NPU.
