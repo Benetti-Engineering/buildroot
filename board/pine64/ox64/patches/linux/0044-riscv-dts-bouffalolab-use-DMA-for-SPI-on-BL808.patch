@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 01:56:57 +0100
+Subject: [PATCH] riscv: dts: bouffalolab: use DMA for SPI on BL808
+
+SPI0 is in the MCU domain and uses DMA0, SPI1 is in the multimedia one and
+uses DMA2.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/boot/dts/bouffalolab/bl808.dtsi | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+index ab3efbdb71c5..85a0b78a4676 100644
+--- a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
++++ b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+@@ -146,6 +146,8 @@ spi0: spi@2000a200 {
+ 			interrupts = <27>;
+ 			clocks = <&glb CLK_GLB_SPI0>;
+ 			resets = <&glb RST_GLB_SPI0>;
++			dmas = <&dma0 10 1>, <&dma0 11 1>;
++			dma-names = "rx", "tx";
+ 			#address-cells = <1>;
+ 			#size-cells = <0>;
+ 			status = "disabled";
+@@ -378,6 +380,8 @@ spi1: spi@30008000 {
+ 			interrupts = <23 IRQ_TYPE_LEVEL_HIGH>;
+ 			clocks = <&mm_glb CLK_MM_SPI>;
+ 			resets = <&mm_glb RST_MM_SPI>;
++			dmas = <&dma2 2 1>, <&dma2 3 1>;
++			dma-names = "rx", "tx";
+ 			#address-cells = <1>;
+ 			#size-cells = <0>;
+ 			status = "disabled";

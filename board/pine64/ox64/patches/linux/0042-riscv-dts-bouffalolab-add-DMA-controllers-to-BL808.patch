@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 01:54:02 +0100
+Subject: [PATCH] riscv: dts: bouffalolab: add DMA controllers to BL808
+
+Add DMA0, in the MCU domain, and DMA2, in the multimedia one. DMA1 shares
+its request lines with DMA0, so leave it out.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/boot/dts/bouffalolab/bl808.dtsi | 32 ++++++++++++++++++++++
+ 1 file changed, 32 insertions(+)
+
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+index 07d18b3378b1..ab3efbdb71c5 100644
+--- a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
++++ b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+@@ -216,6 +216,21 @@ sflash: spi@2000b000 {
+ 			status = "disabled";
+ 		};
+ 
++		dma0: dma-controller@2000c000 {
++			compatible = "bflb,bl808-dma", "arm,primecell";
++			arm,primecell-periphid = <0x00041080>;
++			reg = <0x2000c000 0x1000>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <15>;
++			clocks = <&glb CLK_GLB_DMA0>;
++			clock-names = "apb_pclk";
++			lli-bus-interface-ahb1;
++			mem-bus-interface-ahb1;
++			memcpy-burst-size = <4>;
++			memcpy-bus-width = <32>;
++			#dma-cells = <2>;
++		};
++
+ 		usb2_phy: phy@2000e500 {
+ 			compatible = "bflb,bl808-usb2-phy";
+ 			reg = <0x2000e500 0x8>;
+@@ -301,6 +316,23 @@ usb: usb@20072000 {
+ 			status = "disabled";
+ 		};
+ 
++		dma2: dma-controller@30001000 {
++			compatible = "bflb,bl808-mm-dma", "arm,primecell";
++			arm,primecell-periphid = <0x00041080>;
++			reg = <0x30001000 0x1000>;
++			interrupts = <24 IRQ_TYPE_LEVEL_HIGH>, <25 IRQ_TYPE_LEVEL_HIGH>,
++				     <26 IRQ_TYPE_LEVEL_HIGH>, <27 IRQ_TYPE_LEVEL_HIGH>,
++				     <28 IRQ_TYPE_LEVEL_HIGH>, <29 IRQ_TYPE_LEVEL_HIGH>,
++				     <30 IRQ_TYPE_LEVEL_HIGH>, <31 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&glb CLK_GLB_DMA2>;
++			clock-names = "apb_pclk";
++			lli-bus-interface-ahb1;
++			mem-bus-interface-ahb1;
++			memcpy-burst-size = <16>;
++			memcpy-bus-width = <32>;
++			#dma-cells = <2>;
++		};
++
+ 		uart3: serial@30002000 {
+ 			compatible = "bflb,bl808-uart";
+ 			reg = <0x30002000 0x1000>;

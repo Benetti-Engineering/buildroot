@@ -1,0 +1,96 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 01:58:39 +0100
+Subject: [PATCH] riscv: dts: bl808: add DMA controllers
+
+Sync the device tree and its header with the Linux ones.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/dts/bl808.dtsi                  | 36 ++++++++++++++++++++++
+ include/dt-bindings/clock/bflb,bl808-clk.h |  3 ++
+ 2 files changed, 39 insertions(+)
+
+diff --git a/arch/riscv/dts/bl808.dtsi b/arch/riscv/dts/bl808.dtsi
+index 07d18b3378b..85a0b78a467 100644
+--- a/arch/riscv/dts/bl808.dtsi
++++ b/arch/riscv/dts/bl808.dtsi
+@@ -146,6 +146,8 @@
+ 			interrupts = <27>;
+ 			clocks = <&glb CLK_GLB_SPI0>;
+ 			resets = <&glb RST_GLB_SPI0>;
++			dmas = <&dma0 10 1>, <&dma0 11 1>;
++			dma-names = "rx", "tx";
+ 			#address-cells = <1>;
+ 			#size-cells = <0>;
+ 			status = "disabled";
+@@ -216,6 +218,21 @@
+ 			status = "disabled";
+ 		};
+ 
++		dma0: dma-controller@2000c000 {
++			compatible = "bflb,bl808-dma", "arm,primecell";
++			arm,primecell-periphid = <0x00041080>;
++			reg = <0x2000c000 0x1000>;
++			interrupt-parent = <&mcu_intc>;
++			interrupts = <15>;
++			clocks = <&glb CLK_GLB_DMA0>;
++			clock-names = "apb_pclk";
++			lli-bus-interface-ahb1;
++			mem-bus-interface-ahb1;
++			memcpy-burst-size = <4>;
++			memcpy-bus-width = <32>;
++			#dma-cells = <2>;
++		};
++
+ 		usb2_phy: phy@2000e500 {
+ 			compatible = "bflb,bl808-usb2-phy";
+ 			reg = <0x2000e500 0x8>;
+@@ -301,6 +318,23 @@
+ 			status = "disabled";
+ 		};
+ 
++		dma2: dma-controller@30001000 {
++			compatible = "bflb,bl808-mm-dma", "arm,primecell";
++			arm,primecell-periphid = <0x00041080>;
++			reg = <0x30001000 0x1000>;
++			interrupts = <24 IRQ_TYPE_LEVEL_HIGH>, <25 IRQ_TYPE_LEVEL_HIGH>,
++				     <26 IRQ_TYPE_LEVEL_HIGH>, <27 IRQ_TYPE_LEVEL_HIGH>,
++				     <28 IRQ_TYPE_LEVEL_HIGH>, <29 IRQ_TYPE_LEVEL_HIGH>,
++				     <30 IRQ_TYPE_LEVEL_HIGH>, <31 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&glb CLK_GLB_DMA2>;
++			clock-names = "apb_pclk";
++			lli-bus-interface-ahb1;
++			mem-bus-interface-ahb1;
++			memcpy-burst-size = <16>;
++			memcpy-bus-width = <32>;
++			#dma-cells = <2>;
++		};
++
+ 		uart3: serial@30002000 {
+ 			compatible = "bflb,bl808-uart";
+ 			reg = <0x30002000 0x1000>;
+@@ -346,6 +380,8 @@
+ 			interrupts = <23 IRQ_TYPE_LEVEL_HIGH>;
+ 			clocks = <&mm_glb CLK_MM_SPI>;
+ 			resets = <&mm_glb RST_MM_SPI>;
++			dmas = <&dma2 2 1>, <&dma2 3 1>;
++			dma-names = "rx", "tx";
+ 			#address-cells = <1>;
+ 			#size-cells = <0>;
+ 			status = "disabled";
+diff --git a/include/dt-bindings/clock/bflb,bl808-clk.h b/include/dt-bindings/clock/bflb,bl808-clk.h
+index b593c105bf9..6836f2aa97f 100644
+--- a/include/dt-bindings/clock/bflb,bl808-clk.h
++++ b/include/dt-bindings/clock/bflb,bl808-clk.h
+@@ -32,6 +32,9 @@
+ #define CLK_GLB_PWM		20
+ #define CLK_GLB_GPIP		21
+ #define CLK_GLB_ADC		22
++#define CLK_GLB_DMA		23
++#define CLK_GLB_DMA0		24
++#define CLK_GLB_DMA2		25
+ 
+ /* MM_GLB: clocks of the multimedia domain */
+ #define CLK_MM_XCLK		0

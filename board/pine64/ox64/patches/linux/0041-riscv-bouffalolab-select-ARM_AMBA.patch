@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 01:54:02 +0100
+Subject: [PATCH] riscv: bouffalolab: select ARM_AMBA
+
+The DMA controllers of BL808 are PL080 derivatives, and their driver is on
+the AMBA bus.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/Kconfig.socs | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/arch/riscv/Kconfig.socs b/arch/riscv/Kconfig.socs
+index 849ed5f0c04b..17d7aac2d2b5 100644
+--- a/arch/riscv/Kconfig.socs
++++ b/arch/riscv/Kconfig.socs
+@@ -15,6 +15,7 @@ config ARCH_ANLOGIC
+ config ARCH_BOUFFALOLAB
+ 	bool "Bouffalo Lab SoCs"
+ 	depends on MMU
++	select ARM_AMBA
+ 	select ERRATA_THEAD
+ 	help
+ 	  This enables support for Bouffalo Lab SoC platform hardware.
