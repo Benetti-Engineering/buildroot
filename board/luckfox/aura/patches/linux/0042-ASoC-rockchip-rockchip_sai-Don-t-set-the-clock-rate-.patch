@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 21:40:04 +0100
+Subject: [PATCH] ASoC: rockchip: rockchip_sai: Don't set the clock rate under
+ a spinlock
+
+rockchip_sai_hw_params() calls clk_set_rate() with xfer_lock held and the
+interrupts disabled. clk_set_rate() takes a mutex, so it may sleep. Set the
+rate before taking the lock, nothing in the locked section is needed for
+it.
+
+Fixes: cc78d1eaabad ("ASoC: rockchip: add Serial Audio Interface (SAI) driver")
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ sound/soc/rockchip/rockchip_sai.c | 17 ++++++++++-------
+ 1 file changed, 10 insertions(+), 7 deletions(-)
+
+diff --git a/sound/soc/rockchip/rockchip_sai.c b/sound/soc/rockchip/rockchip_sai.c
+index b625d69f76c8..db11a47bd06a 100644
+--- a/sound/soc/rockchip/rockchip_sai.c
++++ b/sound/soc/rockchip/rockchip_sai.c
+@@ -627,6 +627,16 @@ static int rockchip_sai_hw_params(struct snd_pcm_substream *substream,
+ 
+ 	val |= SAI_XCR_CSR(lanes);
+ 
++	/* This may sleep, so it has to come before the lock */
++	if (sai->is_master_mode) {
++		ret = clk_set_rate(sai->mclk, sai->mclk_rate);
++		if (ret) {
++			dev_err(sai->dev, "Failed to set mclk to %u: %pe\n",
++				sai->mclk_rate, ERR_PTR(ret));
++			goto err_pm_put;
++		}
++	}
++
+ 	spin_lock_irqsave(&sai->xfer_lock, flags);
+ 
+ 	regmap_update_bits(sai->regmap, reg, SAI_XCR_VDW_MASK | SAI_XCR_CSR_MASK, val);
+@@ -666,13 +676,6 @@ static int rockchip_sai_hw_params(struct snd_pcm_substream *substream,
+ 
+ 	if (sai->is_master_mode) {
+ 		bclk_rate = sai->fw_ratio * slot_width * ch_per_lane * params_rate(params);
+-		ret = clk_set_rate(sai->mclk, sai->mclk_rate);
+-		if (ret) {
+-			dev_err(sai->dev, "Failed to set mclk to %u: %pe\n",
+-				sai->mclk_rate, ERR_PTR(ret));
+-			goto err_xfer_unlock;
+-		}
+-
+ 		mclk_rate = clk_get_rate(sai->mclk);
+ 		if (mclk_rate < bclk_rate) {
+ 			dev_err(sai->dev, "Mismatch mclk: %u, at least %u\n",

@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 21:40:05 +0100
+Subject: [PATCH] ASoC: dt-bindings: rockchip,rk3576-sai: Add RV1126B
+ compatible
+
+The SAI controllers of the RV1126B have the same registers as the ones of
+the RK3576.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ .../devicetree/bindings/sound/rockchip,rk3576-sai.yaml      | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/Documentation/devicetree/bindings/sound/rockchip,rk3576-sai.yaml b/Documentation/devicetree/bindings/sound/rockchip,rk3576-sai.yaml
+index 149da9a91451..f8b60d739e2d 100644
+--- a/Documentation/devicetree/bindings/sound/rockchip,rk3576-sai.yaml
++++ b/Documentation/devicetree/bindings/sound/rockchip,rk3576-sai.yaml
+@@ -18,7 +18,11 @@ allOf:
+ 
+ properties:
+   compatible:
+-    const: rockchip,rk3576-sai
++    oneOf:
++      - const: rockchip,rk3576-sai
++      - items:
++          - const: rockchip,rv1126b-sai
++          - const: rockchip,rk3576-sai
+ 
+   reg:
+     maxItems: 1

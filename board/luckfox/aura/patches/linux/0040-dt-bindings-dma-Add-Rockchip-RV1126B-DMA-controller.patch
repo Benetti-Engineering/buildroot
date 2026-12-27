@@ -1,0 +1,88 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 21:40:02 +0100
+Subject: [PATCH] dt-bindings: dma: Add Rockchip RV1126B DMA controller
+
+The RV1126B doesn't have the PL330 of the other Rockchip SoCs but a DMA
+controller of Rockchip's own, with one logical channel for each peripheral
+request line.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ .../bindings/dma/rockchip,rv1126b-dma.yaml    | 66 +++++++++++++++++++
+ 1 file changed, 66 insertions(+)
+ create mode 100644 Documentation/devicetree/bindings/dma/rockchip,rv1126b-dma.yaml
+
+diff --git a/Documentation/devicetree/bindings/dma/rockchip,rv1126b-dma.yaml b/Documentation/devicetree/bindings/dma/rockchip,rv1126b-dma.yaml
+new file mode 100644
+index 000000000000..77b4b7fd6880
+--- /dev/null
++++ b/Documentation/devicetree/bindings/dma/rockchip,rv1126b-dma.yaml
+@@ -0,0 +1,66 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/dma/rockchip,rv1126b-dma.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: Rockchip RV1126B DMA Controller
++
++maintainers:
++  - Giulio Benetti <giulio.benetti@benettiengineering.com>
++
++description:
++  Linked list DMA controller for transfers between memory and peripherals and
++  from memory to memory. Each peripheral request line is wired to the logical
++  channel of the same number.
++
++allOf:
++  - $ref: dma-controller.yaml#
++
++properties:
++  compatible:
++    const: rockchip,rv1126b-dma
++
++  reg:
++    maxItems: 1
++
++  interrupts:
++    maxItems: 1
++
++  clocks:
++    items:
++      - description: AXI clock of the data path
++      - description: APB clock of the registers
++
++  clock-names:
++    items:
++      - const: aclk
++      - const: pclk
++
++  "#dma-cells":
++    const: 1
++    description: The cell is the number of the peripheral request line.
++
++required:
++  - compatible
++  - reg
++  - interrupts
++  - clocks
++  - clock-names
++  - "#dma-cells"
++
++unevaluatedProperties: false
++
++examples:
++  - |
++    #include <dt-bindings/clock/rockchip,rv1126b-cru.h>
++    #include <dt-bindings/interrupt-controller/arm-gic.h>
++
++    dma-controller@20b80000 {
++      compatible = "rockchip,rv1126b-dma";
++      reg = <0x20b80000 0x2000>;
++      interrupts = <GIC_SPI 81 IRQ_TYPE_LEVEL_HIGH>;
++      clocks = <&cru ACLK_RKDMA>, <&cru PCLK_RKDMA>;
++      clock-names = "aclk", "pclk";
++      #dma-cells = <1>;
++    };

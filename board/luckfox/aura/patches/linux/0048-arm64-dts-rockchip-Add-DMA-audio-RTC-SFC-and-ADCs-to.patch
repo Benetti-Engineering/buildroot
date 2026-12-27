@@ -1,0 +1,252 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 21:40:09 +0100
+Subject: [PATCH] arm64: dts: rockchip: Add DMA, audio, RTC, SFC and ADCs to
+ RV1126B
+
+Add the DMA controller with the channels of the SPI controllers, the three
+SAI controllers, the audio DAC with its pins, the RTC, the serial flash
+controller and the other two SARADCs.
+
+Run the audio PLL at 983.04 MHz and derive 45.1584, 49.152 and 32.768 MHz
+from it, which are exact for all the usual sample rates.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ .../boot/dts/rockchip/rv1126b-pinctrl.dtsi    |  30 ++++
+ arch/arm64/boot/dts/rockchip/rv1126b.dtsi     | 131 +++++++++++++++++-
+ 2 files changed, 159 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/rockchip/rv1126b-pinctrl.dtsi b/arch/arm64/boot/dts/rockchip/rv1126b-pinctrl.dtsi
+index 28f1f5bea93f..22d3e203f575 100644
+--- a/arch/arm64/boot/dts/rockchip/rv1126b-pinctrl.dtsi
++++ b/arch/arm64/boot/dts/rockchip/rv1126b-pinctrl.dtsi
+@@ -37,6 +37,36 @@ pcfg_pull_up_drv_2_75: pcfg-pull-up-drv-2-75 {
+ 		drive-strength = <11>;
+ 	};
+ 
++	dsm_aud {
++		/omit-if-no-ref/
++		dsm_aud_ln: dsm-aud-ln {
++			rockchip,pins =
++				/* dsm_aud_ln */
++				<7 RK_PA3 4 &pcfg_pull_down>;
++		};
++
++		/omit-if-no-ref/
++		dsm_aud_lp: dsm-aud-lp {
++			rockchip,pins =
++				/* dsm_aud_lp */
++				<7 RK_PA5 4 &pcfg_pull_down>;
++		};
++
++		/omit-if-no-ref/
++		dsm_aud_rn: dsm-aud-rn {
++			rockchip,pins =
++				/* dsm_aud_rn */
++				<7 RK_PB0 4 &pcfg_pull_down>;
++		};
++
++		/omit-if-no-ref/
++		dsm_aud_rp: dsm-aud-rp {
++			rockchip,pins =
++				/* dsm_aud_rp */
++				<7 RK_PB1 4 &pcfg_pull_down>;
++		};
++	};
++
+ 	eth {
+ 		/omit-if-no-ref/
+ 		ethm0_miim: ethm0-miim {
+diff --git a/arch/arm64/boot/dts/rockchip/rv1126b.dtsi b/arch/arm64/boot/dts/rockchip/rv1126b.dtsi
+index f710a9ef0441..f75a1d9108d4 100644
+--- a/arch/arm64/boot/dts/rockchip/rv1126b.dtsi
++++ b/arch/arm64/boot/dts/rockchip/rv1126b.dtsi
+@@ -283,8 +283,22 @@ cru: clock-controller@20000000 {
+ 			clock-names = "xin24m";
+ 			#clock-cells = <1>;
+ 			#reset-cells = <1>;
+-			assigned-clocks = <&cru PLL_GPLL>, <&cru PLL_CPLL>;
+-			assigned-clock-rates = <1188000000>, <1000000000>;
++			assigned-clocks = <&cru PLL_GPLL>, <&cru PLL_CPLL>,
++					  <&cru PLL_AUPLL>,
++					  <&cru CLK_AUDIO_FRAC0_SRC>,
++					  <&cru CLK_AUDIO_FRAC1_SRC>,
++					  <&cru CLK_CM_FRAC2_SRC>,
++					  <&cru CLK_AUDIO_FRAC0>,
++					  <&cru CLK_AUDIO_FRAC1>,
++					  <&cru CLK_CM_FRAC2>;
++			assigned-clock-rates = <1188000000>, <1000000000>,
++					       <983040000>,
++					       <983040000>,
++					       <983040000>,
++					       <983040000>,
++					       <45158400>,
++					       <49152000>,
++					       <32768000>;
+ 		};
+ 
+ 		grf: syscon@20100000 {
+@@ -392,6 +406,60 @@ rng@20950000 {
+ 			resets = <&cru SRST_H_RKRNG_NS>;
+ 		};
+ 
++		sai0: sai@20960000 {
++			compatible = "rockchip,rv1126b-sai", "rockchip,rk3576-sai";
++			reg = <0x0 0x20960000 0x0 0x1000>;
++			interrupts = <GIC_SPI 179 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru MCLK_SAI0>, <&cru HCLK_SAI0>;
++			clock-names = "mclk", "hclk";
++			dmas = <&dmac 17>, <&dmac 16>;
++			dma-names = "tx", "rx";
++			resets = <&cru SRST_M_SAI0>, <&cru SRST_H_SAI0>;
++			reset-names = "m", "h";
++			#sound-dai-cells = <0>;
++			status = "disabled";
++		};
++
++		sai1: sai@20970000 {
++			compatible = "rockchip,rv1126b-sai", "rockchip,rk3576-sai";
++			reg = <0x0 0x20970000 0x0 0x1000>;
++			interrupts = <GIC_SPI 180 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru MCLK_SAI1>, <&cru HCLK_SAI1>;
++			clock-names = "mclk", "hclk";
++			dmas = <&dmac 19>, <&dmac 18>;
++			dma-names = "tx", "rx";
++			resets = <&cru SRST_M_SAI1>, <&cru SRST_H_SAI1>;
++			reset-names = "m", "h";
++			#sound-dai-cells = <0>;
++			status = "disabled";
++		};
++
++		sai2: sai@20980000 {
++			compatible = "rockchip,rv1126b-sai", "rockchip,rk3576-sai";
++			reg = <0x0 0x20980000 0x0 0x1000>;
++			interrupts = <GIC_SPI 181 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru MCLK_SAI2>, <&cru HCLK_SAI2>;
++			clock-names = "mclk", "hclk";
++			dmas = <&dmac 21>, <&dmac 20>;
++			dma-names = "tx", "rx";
++			resets = <&cru SRST_M_SAI2>, <&cru SRST_H_SAI2>;
++			reset-names = "m", "h";
++			#sound-dai-cells = <0>;
++			status = "disabled";
++		};
++
++		audio_dac: audio-codec@209a0000 {
++			compatible = "rockchip,rv1126b-dsm";
++			reg = <0x0 0x209a0000 0x0 0x1000>;
++			clocks = <&cru MCLK_RKDSM>, <&cru HCLK_RKDSM>;
++			clock-names = "mclk", "hclk";
++			resets = <&cru SRST_M_RKDSM>;
++			rockchip,grf = <&grf>;
++			rockchip,ioc-grf = <&ioc_grf>;
++			#sound-dai-cells = <0>;
++			status = "disabled";
++		};
++
+ 		wdt: watchdog@20b60000 {
+ 			compatible = "rockchip,rv1126b-wdt", "snps,dw-wdt";
+ 			reg = <0x0 0x20b60000 0x0 0x100>;
+@@ -401,6 +469,15 @@ wdt: watchdog@20b60000 {
+ 			status = "disabled";
+ 		};
+ 
++		dmac: dma-controller@20b80000 {
++			compatible = "rockchip,rv1126b-dma";
++			reg = <0x0 0x20b80000 0x0 0x2000>;
++			interrupts = <GIC_SPI 81 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru ACLK_RKDMA>, <&cru PCLK_RKDMA>;
++			clock-names = "aclk", "pclk";
++			#dma-cells = <1>;
++		};
++
+ 		otp: efuse@20b90000 {
+ 			compatible = "rockchip,rv1126b-otp";
+ 			reg = <0x0 0x20b90000 0x0 0x4000>;
+@@ -575,6 +652,8 @@ spi0: spi@211e0000 {
+ 			interrupts = <GIC_SPI 192 IRQ_TYPE_LEVEL_HIGH>;
+ 			clocks = <&cru CLK_SPI0>, <&cru PCLK_SPI0>;
+ 			clock-names = "spiclk", "apb_pclk";
++			dmas = <&dmac 41>, <&dmac 40>;
++			dma-names = "tx", "rx";
+ 			num-cs = <2>;
+ 			#address-cells = <1>;
+ 			#size-cells = <0>;
+@@ -587,6 +666,8 @@ spi1: spi@211f0000 {
+ 			interrupts = <GIC_SPI 193 IRQ_TYPE_LEVEL_HIGH>;
+ 			clocks = <&cru CLK_SPI1>, <&cru PCLK_SPI1>;
+ 			clock-names = "spiclk", "apb_pclk";
++			dmas = <&dmac 43>, <&dmac 42>;
++			dma-names = "tx", "rx";
+ 			num-cs = <2>;
+ 			#address-cells = <1>;
+ 			#size-cells = <0>;
+@@ -605,6 +686,17 @@ gic: interrupt-controller@21201000 {
+ 			#interrupt-cells = <3>;
+ 		};
+ 
++		rtc: rtc@21280000 {
++			compatible = "rockchip,rv1126b-rtc";
++			reg = <0x0 0x21280000 0x0 0x1000>;
++			interrupts = <GIC_SPI 215 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru PCLK_RTC_TEST>;
++			assigned-clocks = <&cru PCLK_RTC_TEST>;
++			assigned-clock-rates = <50000000>;
++			rockchip,grf = <&grf>;
++			status = "disabled";
++		};
++
+ 		usb2phy: usb2phy@21400000 {
+ 			compatible = "rockchip,rv1126b-usb2phy";
+ 			reg = <0x0 0x21400000 0x0 0x10000>;
+@@ -647,6 +739,17 @@ usb3phy: phy@21410000 {
+ 			status = "disabled";
+ 		};
+ 
++		sfc: spi@21460000 {
++			compatible = "rockchip,sfc";
++			reg = <0x0 0x21460000 0x0 0x4000>;
++			interrupts = <GIC_SPI 191 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru SCLK_2X_FSPI0>, <&cru HCLK_FSPI0>;
++			clock-names = "clk_sfc", "hclk_sfc";
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
+ 		emmc: mmc@21470000 {
+ 			compatible = "rockchip,rv1126b-dw-mshc", "rockchip,rk3288-dw-mshc";
+ 			reg = <0x0 0x21470000 0x0 0x4000>;
+@@ -750,6 +853,30 @@ gmac_mtl_tx_setup: tx-queues-config {
+ 			};
+ 		};
+ 
++		saradc1: adc@21cb0000 {
++			compatible = "rockchip,rv1126b-saradc";
++			reg = <0x0 0x21cb0000 0x0 0x10000>;
++			interrupts = <GIC_SPI 212 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_SARADC1>, <&cru PCLK_SARADC1>;
++			clock-names = "saradc", "apb_pclk";
++			resets = <&cru SRST_P_SARADC1>;
++			reset-names = "saradc-apb";
++			#io-channel-cells = <1>;
++			status = "disabled";
++		};
++
++		saradc2: adc@21cc0000 {
++			compatible = "rockchip,rv1126b-saradc";
++			reg = <0x0 0x21cc0000 0x0 0x10000>;
++			interrupts = <GIC_SPI 213 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_SARADC2>, <&cru PCLK_SARADC2>;
++			clock-names = "saradc", "apb_pclk";
++			resets = <&cru SRST_P_SARADC2>;
++			reset-names = "saradc-apb";
++			#io-channel-cells = <1>;
++			status = "disabled";
++		};
++
+ 		sdmmc0: mmc@21d60000 {
+ 			compatible = "rockchip,rv1126b-dw-mshc", "rockchip,rk3288-dw-mshc";
+ 			reg = <0x0 0x21d60000 0x0 0x4000>;

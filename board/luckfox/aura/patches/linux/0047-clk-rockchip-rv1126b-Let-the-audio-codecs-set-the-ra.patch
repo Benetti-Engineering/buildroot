@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 21:40:08 +0100
+Subject: [PATCH] clk: rockchip: rv1126b: Let the audio codecs set the rate of
+ MCLK_SAI2
+
+The master clocks of the DAC and of the ADC inside of the SoC are gates of
+the one of SAI2, so without CLK_SET_RATE_PARENT setting their rate has no
+effect. Both need a fixed rate for each family of sample rates.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/clk/rockchip/clk-rv1126b.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/clk/rockchip/clk-rv1126b.c b/drivers/clk/rockchip/clk-rv1126b.c
+index 3e27bfc14854..8859957c252f 100644
+--- a/drivers/clk/rockchip/clk-rv1126b.c
++++ b/drivers/clk/rockchip/clk-rv1126b.c
+@@ -943,7 +943,7 @@ static struct rockchip_clk_branch rv1126b_clk_branches[] __initdata = {
+ 			RV1126B_BUSCLKGATE_CON(5), 6, GFLAGS),
+ 	GATE(HCLK_RKDSM, "hclk_rkdsm", "hclk_bus_root", 0,
+ 			RV1126B_BUSCLKGATE_CON(5), 8, GFLAGS),
+-	GATE(MCLK_RKDSM, "mclk_rkdsm", "mclk_sai2", 0,
++	GATE(MCLK_RKDSM, "mclk_rkdsm", "mclk_sai2", CLK_SET_RATE_PARENT,
+ 			RV1126B_BUSCLKGATE_CON(5), 9, GFLAGS),
+ 	GATE(HCLK_PDM, "hclk_pdm", "hclk_bus_root", 0,
+ 			RV1126B_BUSCLKGATE_CON(5), 10, GFLAGS),
+@@ -953,7 +953,7 @@ static struct rockchip_clk_branch rv1126b_clk_branches[] __initdata = {
+ 			RV1126B_BUSCLKGATE_CON(5), 12, GFLAGS),
+ 	GATE(PCLK_AUDIO_ADC_BUS, "pclk_audio_adc_bus", "pclk_bus_root", 0,
+ 			RV1126B_BUSCLKGATE_CON(5), 13, GFLAGS),
+-	GATE(MCLK_AUDIO_ADC_BUS, "mclk_audio_adc_bus", "mclk_sai2", 0,
++	GATE(MCLK_AUDIO_ADC_BUS, "mclk_audio_adc_bus", "mclk_sai2", CLK_SET_RATE_PARENT,
+ 			RV1126B_BUSCLKGATE_CON(5), 14, GFLAGS),
+ 	FACTOR(MCLK_AUDIO_ADC_DIV4_BUS, "mclk_audio_adc_div4_bus", "mclk_audio_adc_bus", 0, 1, 4),
+ 	GATE(PCLK_RKCE, "pclk_rkce", "pclk_bus_root", CLK_IS_CRITICAL,

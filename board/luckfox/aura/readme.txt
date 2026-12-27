@@ -41,9 +41,21 @@ The board is powered by the power-only Type-C connector. The other one is a USB
 port, that is /dev/ttyGS0 on the board. With a USB device plugged in it is a USB
 host and supplies 5 V.
 
+Audio and RTC
+=============
+
+The headphone jack is the ALSA card "Luckfox Aura". To play a test tone, add
+BR2_PACKAGE_ALSA_UTILS and BR2_PACKAGE_ALSA_UTILS_SPEAKER_TEST and run this with a
+low volume first:
+
+  # speaker-test -c 2 -r 48000 -t sine
+
+The RTC keeps the time while the board is off if a battery is connected to the
+2-pin connector H5. "hwclock -w" sets it from the system time.
+
 What is not supported
 =====================
 
-Wi-Fi, Bluetooth, CPU frequency scaling, camera, audio, the video codec and the
-NPU. The kernel patches add the MIPI DSI display path of the SoC, but no panel is
-described in the device tree.
+Wi-Fi, Bluetooth, CPU frequency scaling, camera, the microphones, the video codec
+and the NPU. The kernel patches add the MIPI DSI display path of the SoC, but no
+panel is described in the device tree.

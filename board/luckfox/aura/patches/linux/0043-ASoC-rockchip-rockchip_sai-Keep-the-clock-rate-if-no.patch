@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 21:40:04 +0100
+Subject: [PATCH] ASoC: rockchip: rockchip_sai: Keep the clock rate if none was
+ requested
+
+If the machine driver doesn't call set_sysclk(), hw_params() asks for a
+master clock of 0 Hz and then fails, because the result is too low for the
+bit clock.
+
+On the RV1126B, the DAC inside of the SoC runs from a gate of the master
+clock of SAI2 and needs the same rate for all the sample rates of a family.
+A fixed ratio to the sample rate can't describe that, so the DAC driver has
+to choose the rate. Leave the clock alone if no rate was requested. The
+checks of the resulting rate stay in place.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ sound/soc/rockchip/rockchip_sai.c | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/sound/soc/rockchip/rockchip_sai.c b/sound/soc/rockchip/rockchip_sai.c
+index db11a47bd06a..a72c83a3bf71 100644
+--- a/sound/soc/rockchip/rockchip_sai.c
++++ b/sound/soc/rockchip/rockchip_sai.c
+@@ -627,8 +627,11 @@ static int rockchip_sai_hw_params(struct snd_pcm_substream *substream,
+ 
+ 	val |= SAI_XCR_CSR(lanes);
+ 
+-	/* This may sleep, so it has to come before the lock */
+-	if (sai->is_master_mode) {
++	/*
++	 * This may sleep, so it has to come before the lock. Without a rate
++	 * from set_sysclk(), somebody else is in charge of the clock.
++	 */
++	if (sai->is_master_mode && sai->mclk_rate) {
+ 		ret = clk_set_rate(sai->mclk, sai->mclk_rate);
+ 		if (ret) {
+ 			dev_err(sai->dev, "Failed to set mclk to %u: %pe\n",
