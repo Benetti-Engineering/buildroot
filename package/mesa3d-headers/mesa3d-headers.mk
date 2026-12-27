@@ -4,10 +4,10 @@
 #
 ################################################################################
 
-# mesa3d-headers is inherently incompatible with mesa3d, so error out
-# if both are enabled.
-ifeq ($(BR_BUILDING)$(BR2_PACKAGE_MESA3D)$(BR2_PACKAGE_MESA3D_HEADERS),yyy)
-$(error mesa3d-headers enabled, but mesa3d enabled too)
+# mesa3d-headers is inherently incompatible with mesa3d when it builds
+# OpenGL, as both install the same headers, so error out in that case.
+ifeq ($(BR_BUILDING)$(BR2_PACKAGE_MESA3D_OPENGL)$(BR2_PACKAGE_MESA3D_HEADERS),yyy)
+$(error mesa3d-headers enabled, but mesa3d with OpenGL enabled too)
 endif
 
 # Not possible to directly refer to mesa3d variables, because of
