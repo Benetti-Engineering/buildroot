@@ -11,11 +11,12 @@ board/rongpin/rp-rk3128/patches/.
 
 Supported: serial console on UART2, eMMC, Gigabit Ethernet (RTL8211E),
 USB host (GL850G hub) and OTG, HDMI, Mali-400 MP2 GPU, Hantro video
-decoder, AP6212 WiFi (SDIO) and Bluetooth (UART0), HYM8563 RTC, RK816
-PMIC and power key, watchdog, power LED, recovery button.
+decoder, AP6212 WiFi (SDIO) and Bluetooth (UART0), audio (headphones,
+speaker, microphone), HYM8563 RTC, RK816 PMIC and power key, watchdog,
+power LED, recovery button.
 
-Not supported yet: audio, the MIPI-DSI and LVDS display connectors, the
-DVP camera connector.
+Not supported yet: the MIPI-DSI and LVDS display connectors, the DVP
+camera connector, HDMI audio, headphone detection.
 
 The debug UART (UART2) shares its pins with the microSD card slot, so the
 microSD card slot is not used: the board boots from the eMMC.
@@ -41,6 +42,23 @@ rockchip-mali package with the mali-utgard-driver kernel module, which
 replaces the mainline lima driver. Test it on the HDMI output with:
 
     # glmark2-es2-drm
+
+Audio
+=====
+
+The audio codec of the RK3128 has no driver in mainline Linux: it is
+added by the patches in board/rongpin/rp-rk3128/patches/linux/. The
+headphone jack and the speaker connector play at the same time, as
+headphone detection is not supported. Switch each one with:
+
+    # amixer set Headphones off
+    # amixer set Speaker off
+
+Test the playback and the microphone with:
+
+    # speaker-test -c 2 -t wav
+    # arecord -f S16_LE -r 48000 -c 2 -d 5 /tmp/test.wav
+    # aplay /tmp/test.wav
 
 How to build
 ============

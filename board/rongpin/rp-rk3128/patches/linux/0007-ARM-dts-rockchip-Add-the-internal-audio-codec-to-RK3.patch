@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 28 Dec 2026 00:46:45 +0100
+Subject: [PATCH] ARM: dts: rockchip: Add the internal audio codec to RK3128
+
+Add the audio codec embedded in the RK3128. It is connected to the
+2-channel I2S controller.
+
+Upstream: not yet submitted
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/arm/boot/dts/rockchip/rk3128.dtsi | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/arch/arm/boot/dts/rockchip/rk3128.dtsi b/arch/arm/boot/dts/rockchip/rk3128.dtsi
+index c49099954..5ad6d2731 100644
+--- a/arch/arm/boot/dts/rockchip/rk3128.dtsi
++++ b/arch/arm/boot/dts/rockchip/rk3128.dtsi
+@@ -587,6 +587,17 @@ usb2phy_otg: otg-port {
+ 		};
+ 	};
+ 
++	codec: audio-codec@20030000 {
++		compatible = "rockchip,rk3128-codec";
++		reg = <0x20030000 0x4000>;
++		interrupts = <GIC_SPI 64 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cru PCLK_ACODEC>, <&cru SCLK_I2S1>;
++		clock-names = "pclk", "mclk";
++		rockchip,grf = <&grf>;
++		#sound-dai-cells = <0>;
++		status = "disabled";
++	};
++
+ 	hdmi: hdmi@20034000 {
+ 		compatible = "rockchip,rk3128-inno-hdmi";
+ 		reg = <0x20034000 0x4000>;
+-- 
+2.47.3
+
