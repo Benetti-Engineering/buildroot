@@ -200,9 +200,15 @@ endif
 
 # APIs
 
-# Always enable OpenGL:
-#   - Building OpenGL ES without OpenGL is not supported, so always keep opengl enabled.
+# Build OpenGL only for one of its APIs: building OpenGL ES without
+# OpenGL is not supported, and without any of them Mesa installs no
+# OpenGL header, so that it can be used next to mesa3d-headers (for
+# example for the Teflon delegate next to a GPU blob).
+ifeq ($(BR2_PACKAGE_MESA3D_OPENGL),y)
 MESA3D_CONF_OPTS += -Dopengl=true
+else
+MESA3D_CONF_OPTS += -Dopengl=false
+endif
 
 ifeq ($(BR2_PACKAGE_MESA3D_GALLIUM_VA),y)
 MESA3D_CONF_OPTS += -Dgallium-va=enabled
@@ -226,7 +232,7 @@ endif
 # libGL is only provided for a full xorg stack, without libglvnd
 ifeq ($(BR2_PACKAGE_MESA3D_OPENGL_GLX),y)
 MESA3D_PROVIDES += $(if $(BR2_PACKAGE_LIBGLVND),,libgl)
-else
+else ifeq ($(BR2_PACKAGE_MESA3D_OPENGL),y)
 define MESA3D_REMOVE_OPENGL_HEADERS
 	rm -rf $(STAGING_DIR)/usr/include/GL/
 endef
