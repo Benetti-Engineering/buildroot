@@ -83,18 +83,23 @@ and get an address with:
 
 To use both, put the two overlays on the same line, separated by a space.
 
-How to use UART, I2C, SPI, PWM and I2S
-======================================
+How to use UART, I2C, SPI, PWM, I2S and PDM
+===========================================
 
-UART0-2, I2C0-3, SPI0-1, PWM and I2S are supported but disabled, as their pins
-depend on what is connected to the header. Enable them with a device tree overlay
-that sets the pins too, and add it to the fdtoverlays line above. The chip selects
-of SPI must be GPIOs.
+UART0-2, I2C0-3, SPI0-1, PWM, I2S and PDM are supported but disabled, as their
+pins depend on what is connected to the header. Enable them with a device tree
+overlay that sets the pins too, and add it to the fdtoverlays line above. The
+chip selects of SPI must be GPIOs.
 
 For I2S the overlay needs a sound card too, for example a simple-audio-card, and
-the driver of the external codec must be enabled in the kernel. The signal of each
-pin depends on its number: GPIO0 is the bit clock, GPIO1 the frame clock, GPIO2
-the data input, GPIO3 the data output, and so on every four pins.
+the driver of the external codec must be enabled in the kernel. The signal of
+each pin depends on its number: GPIO0 is the bit clock, GPIO1 the frame clock,
+GPIO2 the data input, GPIO3 the data output, and so on every four pins.
+
+PDM records from digital microphones, up to two on the first data line and one
+on the second. The overlay needs a simple-audio-card here too, with a
+"dmic-codec" as codec. The pins with the PDM function are GPIO0-5, 10, 16-21,
+25-27 and 34-39.
 
 The SPI NOR flash is /dev/mtd0. U-Boot and OpenSBI are at its start.
 
