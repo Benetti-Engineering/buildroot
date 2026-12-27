@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 00:39:20 +0100
+Subject: [PATCH] dt-bindings: spi: spi-rockchip: Add RV1126B
+
+The SPI controllers are compatible with the one of RK3066.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ Documentation/devicetree/bindings/spi/spi-rockchip.yaml | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/spi/spi-rockchip.yaml b/Documentation/devicetree/bindings/spi/spi-rockchip.yaml
+index ce6762c92fda..e284d570c32c 100644
+--- a/Documentation/devicetree/bindings/spi/spi-rockchip.yaml
++++ b/Documentation/devicetree/bindings/spi/spi-rockchip.yaml
+@@ -41,6 +41,7 @@ properties:
+               - rockchip,rk3576-spi
+               - rockchip,rk3588-spi
+               - rockchip,rv1126-spi
++              - rockchip,rv1126b-spi
+           - const: rockchip,rk3066-spi
+ 
+   reg:

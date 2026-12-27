@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 00:39:19 +0100
+Subject: [PATCH] dt-bindings: rng: rockchip,rk3588-rng: Add RV1126B
+
+The generator is compatible with the one of RK3576.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ .../devicetree/bindings/rng/rockchip,rk3588-rng.yaml   | 10 +++++++---
+ 1 file changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/rng/rockchip,rk3588-rng.yaml b/Documentation/devicetree/bindings/rng/rockchip,rk3588-rng.yaml
+index fcc5be80142d..cf12e34f89a8 100644
+--- a/Documentation/devicetree/bindings/rng/rockchip,rk3588-rng.yaml
++++ b/Documentation/devicetree/bindings/rng/rockchip,rk3588-rng.yaml
+@@ -13,9 +13,13 @@ maintainers:
+ 
+ properties:
+   compatible:
+-    enum:
+-      - rockchip,rk3576-rng
+-      - rockchip,rk3588-rng
++    oneOf:
++      - enum:
++          - rockchip,rk3576-rng
++          - rockchip,rk3588-rng
++      - items:
++          - const: rockchip,rv1126b-rng
++          - const: rockchip,rk3576-rng
+ 
+   reg:
+     maxItems: 1

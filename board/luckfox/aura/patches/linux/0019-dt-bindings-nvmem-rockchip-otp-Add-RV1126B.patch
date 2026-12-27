@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 00:39:17 +0100
+Subject: [PATCH] dt-bindings: nvmem: rockchip,otp: Add RV1126B
+
+The controller has the same clocks and resets as the one of RK3568.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ Documentation/devicetree/bindings/nvmem/rockchip,otp.yaml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/nvmem/rockchip,otp.yaml b/Documentation/devicetree/bindings/nvmem/rockchip,otp.yaml
+index 7e4d5e1c4ced..ee52610ad9c4 100644
+--- a/Documentation/devicetree/bindings/nvmem/rockchip,otp.yaml
++++ b/Documentation/devicetree/bindings/nvmem/rockchip,otp.yaml
+@@ -19,6 +19,7 @@ properties:
+       - rockchip,rk3568-otp
+       - rockchip,rk3576-otp
+       - rockchip,rk3588-otp
++      - rockchip,rv1126b-otp
+ 
+   reg:
+     maxItems: 1
+@@ -104,6 +105,7 @@ allOf:
+             enum:
+               - rockchip,rk3562-otp
+               - rockchip,rk3568-otp
++              - rockchip,rv1126b-otp
+     then:
+       properties:
+         clocks:
