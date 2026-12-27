@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 28 Dec 2026 00:43:18 +0100
+Subject: [PATCH] arm64: dts: rockchip: Add the audio ADC to RV1126B
+
+Add the audio ADC that takes its master clock from SAI2. The second one
+runs from the low power clocks of the PMU and is left out for now.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/arm64/boot/dts/rockchip/rv1126b.dtsi | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/rockchip/rv1126b.dtsi b/arch/arm64/boot/dts/rockchip/rv1126b.dtsi
+index f75a1d9108d4..b193d0fec02c 100644
+--- a/arch/arm64/boot/dts/rockchip/rv1126b.dtsi
++++ b/arch/arm64/boot/dts/rockchip/rv1126b.dtsi
+@@ -514,6 +514,17 @@ tsadc: tsadc@20bb0000 {
+ 			rockchip,hw-tshut-polarity = <0>;
+ 		};
+ 
++		audio_adc: audio-codec@20bf0000 {
++			compatible = "rockchip,rv1126b-audio-adc";
++			reg = <0x0 0x20bf0000 0x0 0x1000>;
++			clocks = <&cru MCLK_AUDIO_ADC_BUS>, <&cru PCLK_AUDIO_ADC_BUS>;
++			clock-names = "mclk", "pclk";
++			resets = <&cru SRST_M_AUDIO_ADC_BUS>;
++			rockchip,grf = <&grf>;
++			#sound-dai-cells = <0>;
++			status = "disabled";
++		};
++
+ 		i2c0: i2c@21100000 {
+ 			compatible = "rockchip,rv1126b-i2c", "rockchip,rk3399-i2c";
+ 			reg = <0x0 0x21100000 0x0 0x1000>;
+@@ -910,6 +921,7 @@ sdmmc1: mmc@21f60000 {
+ 			max-frequency = <200000000>;
+ 			status = "disabled";
+ 		};
++
+ 		dsi_dphy: phy@22110000 {
+ 			compatible = "rockchip,rv1126b-dsi-dphy", "rockchip,rv1126-dsi-dphy";
+ 			reg = <0x0 0x22110000 0x0 0x500>;

@@ -50,12 +50,22 @@ low volume first:
 
   # speaker-test -c 2 -r 48000 -t sine
 
+To record from the microphone input, add BR2_PACKAGE_ALSA_UTILS_APLAY and
+BR2_PACKAGE_ALSA_UTILS_AMIXER and run:
+
+  # amixer -c 0 sset 'Mic' 16
+  # arecord -D plughw:0,1 -f S16_LE -c 2 -r 48000 -d 5 test.wav
+
+Only one of the two audio ADCs of the SoC is supported, so either the
+microphone of the board or the MIC0 test points are recorded, not both.
+
 The RTC keeps the time while the board is off if a battery is connected to the
 2-pin connector H5. "hwclock -w" sets it from the system time.
 
 What is not supported
 =====================
 
-Wi-Fi, Bluetooth, CPU frequency scaling, camera, the microphones, the video codec
-and the NPU. The kernel patches add the MIPI DSI display path of the SoC, but no
-panel is described in the device tree.
+Wi-Fi and Bluetooth: the SDIO and UART buses of the module are enabled, but
+there is no driver for the module itself. CPU frequency scaling, camera, the
+video codec and the NPU. The kernel patches add the MIPI DSI display path of
+the SoC, but no panel is described in the device tree.

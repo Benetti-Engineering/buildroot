@@ -1,0 +1,99 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 28 Dec 2026 00:43:19 +0100
+Subject: [PATCH] arm64: dts: rockchip: Enable the microphone input on Luckfox
+ Aura
+
+Add a capture link from the audio ADC of the SoC to SAI2, next to the one
+for the headphones.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ .../dts/rockchip/rv1126b-luckfox-aura.dts     | 52 +++++++++++++++----
+ 1 file changed, 42 insertions(+), 10 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura.dts b/arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura.dts
+index 6e337de19a1b..5fed17224372 100644
+--- a/arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura.dts
++++ b/arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura.dts
+@@ -47,22 +47,46 @@ led-0 {
+ 		};
+ 	};
+ 
++	/* Playback and capture share the clocks of SAI2 */
+ 	sound {
+ 		compatible = "simple-audio-card";
+ 		simple-audio-card,name = "Luckfox Aura";
+-		simple-audio-card,format = "i2s";
+-		simple-audio-card,bitclock-master = <&sound_cpu>;
+-		simple-audio-card,frame-master = <&sound_cpu>;
+-		simple-audio-card,widgets = "Headphone", "Headphones";
++		simple-audio-card,widgets = "Headphone", "Headphones",
++					    "Microphone", "Microphone";
+ 		simple-audio-card,routing = "Headphones", "OUTL",
+-					    "Headphones", "OUTR";
++					    "Headphones", "OUTR",
++					    "MIC", "Microphone";
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		simple-audio-card,dai-link@0 {
++			reg = <0>;
++			format = "i2s";
++			bitclock-master = <&playback_cpu>;
++			frame-master = <&playback_cpu>;
++
++			playback_cpu: cpu {
++				sound-dai = <&sai2>;
++			};
+ 
+-		sound_cpu: simple-audio-card,cpu {
+-			sound-dai = <&sai2>;
++			codec {
++				sound-dai = <&audio_dac>;
++			};
+ 		};
+ 
+-		simple-audio-card,codec {
+-			sound-dai = <&audio_dac>;
++		simple-audio-card,dai-link@1 {
++			reg = <1>;
++			format = "i2s";
++			bitclock-master = <&capture_cpu>;
++			frame-master = <&capture_cpu>;
++
++			capture_cpu: cpu {
++				sound-dai = <&sai2>;
++			};
++
++			codec {
++				sound-dai = <&audio_adc>;
++			};
+ 		};
+ 	};
+ 
+@@ -149,6 +173,14 @@ typec_switch_ss: endpoint {
+ 	};
+ };
+ 
++/*
++ * One of the two audio ADCs of the SoC. The first has its input on test points
++ * and the second has the microphone of the board.
++ */
++&audio_adc {
++	status = "okay";
++};
++
+ &audio_dac {
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&dsm_aud_ln>, <&dsm_aud_lp>, <&dsm_aud_rn>, <&dsm_aud_rp>;
+@@ -279,7 +311,7 @@ &rtc {
+ 	status = "okay";
+ };
+ 
+-/* Wired to the audio DAC inside of the SoC, no pins needed */
++/* Wired to the audio DAC and ADC inside of the SoC, no pins needed */
+ &sai2 {
+ 	status = "okay";
+ };
