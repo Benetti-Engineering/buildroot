@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sun, 27 Dec 2026 00:40:32 +0100
+Subject: [PATCH] dt-bindings: mfd: x-powers,axp152: Add AXP853T
+
+The AXP853T is the PMIC that goes with the Allwinner T507. Its
+datasheet describes the same outputs, voltage ranges, register layout,
+interrupts and power key settings as the AXP15060, so add it with the
+AXP15060 as fallback.
+
+Upstream: not submitted yet
+---
+ Documentation/devicetree/bindings/mfd/x-powers,axp152.yaml | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/mfd/x-powers,axp152.yaml b/Documentation/devicetree/bindings/mfd/x-powers,axp152.yaml
+index 45f015d63df1..a441ff1aa494 100644
+--- a/Documentation/devicetree/bindings/mfd/x-powers,axp152.yaml
++++ b/Documentation/devicetree/bindings/mfd/x-powers,axp152.yaml
+@@ -122,6 +122,9 @@ properties:
+       - items:
+           - const: x-powers,axp818
+           - const: x-powers,axp813
++      - items:
++          - const: x-powers,axp853t
++          - const: x-powers,axp15060
+ 
+   reg:
+     maxItems: 1

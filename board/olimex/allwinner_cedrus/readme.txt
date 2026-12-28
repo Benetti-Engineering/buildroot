@@ -15,12 +15,15 @@ use only the Cedrus driver of Linux and the v4l2codecs plugin of GStreamer.
   olimex_a33_olinuxino_cedrus           A33   M2 H264 VP8  linear  none
   olimex_a64_olinuxino_cedrus           A64   M2 H264 VP8  linear  HDMI
                                               H265
+  rongpin_pro_t507_cedrus               T507  M2 H264 VP8  linear  none
+                                              H265
 
 M2 is MPEG-2. Cedrus does not support encoding. "none" means that the device
 tree of the board has no display in Linux: only decoding can be tested.
 
 Linux and U-Boot are commits of their development branches ("master" of Linux,
-"main" of U-Boot), not releases.
+"main" of U-Boot), not releases. The support of the PRO-T507 is not in mainline
+yet, its patches are in board/rongpin/pro-t507-cedrus/patches.
 
 The video engine of the A10, A13 and A20 only writes NV12 in 32x32 tiles. The
 display engine can show it directly. The two GStreamer patches of this directory
@@ -76,7 +79,7 @@ where /dev/videoN is the device listed for cedrus. The number can change when th
 SoC has other video devices.
 
 The GStreamer decoders (v4l2slh264dec, v4l2slmpeg2dec, v4l2slvp8dec, and
-v4l2slh265dec on the A64):
+v4l2slh265dec on the A64 and T507):
 
   # gst-inspect-1.0 v4l2codecs
 

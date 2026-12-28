@@ -1,0 +1,13 @@
+# Line out of the internal audio codec
+CONFIG_SND_SUN4I_CODEC=m
+# Data link of the 3G/4G modems of the mini-PCIe slot
+CONFIG_USB_NET_QMI_WWAN=m
+# Second Ethernet port (IP101GR)
+CONFIG_ICPLUS_PHY=m
+# ADC inputs and ADC key
+CONFIG_SUN20I_GPADC=m
+CONFIG_KEYBOARD_SUN4I_LRADC=m
+# GPU power domain
+CONFIG_SUN50I_H6_PRCM_PPU=y
+# Power key of the AXP853T PMIC
+CONFIG_INPUT_AXP20X_PEK=m

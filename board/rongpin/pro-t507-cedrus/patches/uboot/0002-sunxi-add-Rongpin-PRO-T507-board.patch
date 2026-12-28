@@ -1,0 +1,386 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Wed, 16 Dec 2026 23:51:24 +0100
+Subject: [PATCH] sunxi: add Rongpin PRO-T507 board
+
+The Rongpin PRO-T507 is a development board built around the Allwinner
+T507, the industrial variant of the H616 die.
+
+Add its device tree (the same as the one proposed for Linux) and a
+defconfig. The DRAM settings are the LPDDR4 ones of the [dram_para]
+section in Rongpin's SDK, which are also in the boot0 of its factory
+images. That boot0 always uses for LPDDR4 the DRAM PHY pin mapping that
+U-Boot calls address map 1.
+
+The board has an AXP853T PMIC on R_I2C. As Rongpin's SDK does, the SPL
+switches on the outputs that are off at power-up but that the board
+needs: DCDC4 at 0.9V (VDD-GPU), BLDO1 at 1.8V (VCC-HDMI), BLDO4 at
+1.8V (VCC-PE: the 5V/3.3V enable, USB VBUS switches, USB hub reset,
+I2C2), CLDO2 at 1.8V (VCC-PG: SDIO Wi-Fi and Bluetooth UART) and CLDO3
+at 3.3V (VCC-PI: RGMII). The other regulators keep their power-up
+settings.
+
+Upstream: not yet submitted
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ configs/rongpin_pro_t507_defconfig            |  29 ++
+ .../sun50i-t507-rongpin-pro-t507.dts          | 314 ++++++++++++++++++
+ 2 files changed, 343 insertions(+)
+ create mode 100644 configs/rongpin_pro_t507_defconfig
+ create mode 100644 dts/upstream/src/arm64/allwinner/sun50i-t507-rongpin-pro-t507.dts
+
+diff --git a/configs/rongpin_pro_t507_defconfig b/configs/rongpin_pro_t507_defconfig
+new file mode 100644
+index 00000000..423e7e14
+--- /dev/null
++++ b/configs/rongpin_pro_t507_defconfig
+@@ -0,0 +1,29 @@
++CONFIG_ARM=y
++CONFIG_ARCH_SUNXI=y
++CONFIG_DEFAULT_DEVICE_TREE="allwinner/sun50i-t507-rongpin-pro-t507"
++CONFIG_DRAM_CLK=720
++CONFIG_SPL=y
++CONFIG_DRAM_SUNXI_DX_ODT=0x0c0c0c0c
++CONFIG_DRAM_SUNXI_DX_DRI=0x0e0e0e0e
++CONFIG_DRAM_SUNXI_CA_DRI=0x0e0e
++CONFIG_DRAM_SUNXI_ODT_EN=0x7887bbbb
++CONFIG_DRAM_SUNXI_TPR6=0x37808080
++CONFIG_DRAM_SUNXI_TPR10=0x402f6633
++CONFIG_DRAM_SUNXI_TPR11=0x272b2b27
++CONFIG_DRAM_SUNXI_TPR12=0x09090909
++CONFIG_DRAM_SUNXI_PHY_ADDR_MAP_1=y
++CONFIG_MACH_SUN50I_H616=y
++CONFIG_SUNXI_DRAM_H616_LPDDR4=y
++CONFIG_MMC_SUNXI_SLOT_EXTRA=2
++CONFIG_R_I2C_ENABLE=y
++# CONFIG_SYS_MALLOC_CLEAR_ON_INIT is not set
++CONFIG_SPL_I2C=y
++CONFIG_SPL_SYS_I2C_LEGACY=y
++CONFIG_SYS_I2C_MVTWSI=y
++CONFIG_SYS_I2C_SLAVE=0x7f
++CONFIG_SYS_I2C_SPEED=400000
++CONFIG_AXP858_POWER=y
++CONFIG_AXP_BLDO1_VOLT=1800
++CONFIG_AXP_BLDO4_VOLT=1800
++CONFIG_AXP_CLDO2_VOLT=1800
++CONFIG_AXP_CLDO3_VOLT=3300
+diff --git a/dts/upstream/src/arm64/allwinner/sun50i-t507-rongpin-pro-t507.dts b/dts/upstream/src/arm64/allwinner/sun50i-t507-rongpin-pro-t507.dts
+new file mode 100644
+index 00000000..54fc5c33
+--- /dev/null
++++ b/dts/upstream/src/arm64/allwinner/sun50i-t507-rongpin-pro-t507.dts
+@@ -0,0 +1,314 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * Rongpin PRO-T507 development board: a PRO-T507-C core board (T507,
++ * LPDDR4, eMMC, AXP853T PMIC) on a PRO-T507-B base board.
++ *
++ * The Allwinner T507 is the industrial variant of the H616 die.
++ *
++ * The board's PMIC (AXP853T) has no mainline driver yet, so every supply
++ * is described as a fixed, always-on regulator left at its power-on
++ * default. Not described: the second Ethernet port (IP101GR on EMAC1),
++ * HDMI and LVDS, whose SoC blocks have no mainline support yet, the
++ * AC107 microphone codec, the touch panel and the CAN transceiver
++ * (not populated).
++ */
++
++/dts-v1/;
++
++#include "sun50i-h616.dtsi"
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/input/input.h>
++#include <dt-bindings/leds/common.h>
++#include <dt-bindings/thermal/thermal.h>
++
++/ {
++	model = "Rongpin PRO-T507";
++	compatible = "rongpin,pro-t507", "allwinner,sun50i-h616";
++
++	aliases {
++		ethernet0 = &emac0;
++		mmc0 = &mmc0;
++		mmc1 = &mmc2;
++		mmc2 = &mmc1;
++		rtc0 = &hym8563;
++		rtc1 = &rtc;
++		serial0 = &uart0;
++		serial1 = &uart1;
++		serial5 = &uart5;
++	};
++
++	chosen {
++		stdout-path = "serial0:115200n8";
++	};
++
++	fan: fan {
++		compatible = "gpio-fan";
++		gpios = <&pio 4 10 GPIO_ACTIVE_HIGH>;	/* PE10 */
++		gpio-fan,speed-map = <0 0>, <5000 1>;
++		#cooling-cells = <2>;
++	};
++
++	leds {
++		compatible = "gpio-leds";
++
++		led-0 {
++			function = LED_FUNCTION_HEARTBEAT;
++			color = <LED_COLOR_ID_RED>;
++			gpios = <&pio 4 17 GPIO_ACTIVE_HIGH>;	/* PE17 */
++			linux,default-trigger = "heartbeat";
++		};
++	};
++
++	reg_vcc3v3: regulator-vcc3v3 {
++		/* PMIC output, left at its power-on default */
++		compatible = "regulator-fixed";
++		regulator-name = "vcc-3v3";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		regulator-always-on;
++	};
++
++	reg_vdd_12v: regulator-vdd-12v {
++		/* 12V DC input */
++		compatible = "regulator-fixed";
++		regulator-name = "vdd-12v";
++		regulator-min-microvolt = <12000000>;
++		regulator-max-microvolt = <12000000>;
++		regulator-always-on;
++	};
++
++	reg_vdd_5v: regulator-vdd-5v {
++		/* SY8113B buck: HDMI, USB and LVDS 5V */
++		compatible = "regulator-fixed";
++		regulator-name = "vdd-5v";
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		vin-supply = <&reg_vdd_12v>;
++		gpio = <&pio 4 11 GPIO_ACTIVE_HIGH>;	/* PE11 */
++		enable-active-high;
++		regulator-always-on;
++	};
++
++	reg_usb0_vbus: regulator-usb0-vbus {
++		/* LPW5206 switch of the OTG port */
++		compatible = "regulator-fixed";
++		regulator-name = "usb0-vbus";
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		vin-supply = <&reg_vdd_5v>;
++		gpio = <&pio 4 2 GPIO_ACTIVE_HIGH>;	/* PE2 */
++		enable-active-high;
++	};
++
++	reg_usb_hub_vbus: regulator-usb-hub-vbus {
++		/* LPW5206 switches of the four ports of the USB hub */
++		compatible = "regulator-fixed";
++		regulator-name = "usb-hub-vbus";
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		vin-supply = <&reg_vdd_5v>;
++		gpio = <&pio 4 3 GPIO_ACTIVE_HIGH>;	/* PE3 */
++		enable-active-high;
++	};
++
++	wifi_pwrseq: pwrseq {
++		compatible = "mmc-pwrseq-simple";
++		clocks = <&rtc CLK_OSC32K_FANOUT>;
++		clock-names = "ext_clock";
++		pinctrl-0 = <&x32clk_fanout_pin>;
++		pinctrl-names = "default";
++		reset-gpios = <&pio 4 5 GPIO_ACTIVE_LOW>;	/* PE5 WL-REG-ON */
++	};
++};
++
++&{/thermal-zones/cpu-thermal/trips} {
++	cpu_fan: cpu-trip-fan {
++		temperature = <55000>;
++		type = "active";
++		hysteresis = <5000>;
++	};
++};
++
++&{/thermal-zones/cpu-thermal} {
++	cooling-maps {
++		map0 {
++			trip = <&cpu_fan>;
++			cooling-device = <&fan THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++		};
++	};
++};
++
++/* Line out to the VA2213 speaker amplifier, enabled by PE13 */
++&codec {
++	allwinner,audio-routing = "Line Out", "LINEOUT";
++	allwinner,pa-gpios = <&pio 4 13 GPIO_ACTIVE_HIGH>;	/* PE13 */
++	status = "okay";
++};
++
++/* OTG port */
++&ehci0 {
++	status = "okay";
++};
++
++/* GL850G USB hub: two type-A ports and two headers */
++&ehci1 {
++	status = "okay";
++};
++
++/* mini-PCIe slot for a 3G/4G modem */
++&ehci2 {
++	status = "okay";
++};
++
++/* RTL8211F gigabit PHY, clocked by the 25MHz output of the SoC (PI16) */
++&emac0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&ext_rgmii_pins>;
++	phy-mode = "rgmii-id";
++	phy-handle = <&ext_rgmii_phy>;
++	phy-supply = <&reg_vcc3v3>;
++	status = "okay";
++};
++
++&gpu {
++	status = "okay";
++};
++
++/* RTC behind a level shifter, also on the I2C2 header */
++&i2c2 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c2_pe_pins>;
++	status = "okay";
++
++	hym8563: rtc@51 {
++		compatible = "haoyu,hym8563";
++		reg = <0x51>;
++		#clock-cells = <0>;
++		clock-output-names = "hym8563-clkout";
++	};
++};
++
++&ir {
++	status = "okay";
++};
++
++&mdio0 {
++	ext_rgmii_phy: ethernet-phy@1 {
++		compatible = "ethernet-phy-id001c.c916";
++		reg = <1>;
++		clocks = <&ccu CLK_EMAC_25M>;
++		reset-gpios = <&pio 8 6 GPIO_ACTIVE_LOW>;	/* PI6 */
++		reset-assert-us = <10000>;
++		reset-deassert-us = <80000>;
++	};
++};
++
++/* microSD card slot */
++&mmc0 {
++	vmmc-supply = <&reg_vcc3v3>;
++	cd-gpios = <&pio 5 6 GPIO_ACTIVE_LOW>;	/* PF6 */
++	disable-wp;
++	bus-width = <4>;
++	status = "okay";
++};
++
++/* AP6212 Wi-Fi */
++&mmc1 {
++	vmmc-supply = <&reg_vcc3v3>;
++	mmc-pwrseq = <&wifi_pwrseq>;
++	bus-width = <4>;
++	non-removable;
++	status = "okay";
++
++	brcmf: wifi@1 {
++		compatible = "brcm,bcm4329-fmac";
++		reg = <1>;
++		interrupt-parent = <&pio>;
++		interrupts = <4 4 IRQ_TYPE_LEVEL_LOW>;	/* PE4 WL-HOST-WAKE */
++		interrupt-names = "host-wake";
++	};
++};
++
++/* on-module eMMC */
++&mmc2 {
++	vmmc-supply = <&reg_vcc3v3>;
++	bus-width = <8>;
++	non-removable;
++	cap-mmc-hw-reset;
++	status = "okay";
++};
++
++&ohci0 {
++	status = "okay";
++};
++
++&ohci1 {
++	status = "okay";
++};
++
++&ohci2 {
++	status = "okay";
++};
++
++&pio {
++	i2c2_pe_pins: i2c2-pe-pins {
++		pins = "PE20", "PE21";
++		function = "i2c2";
++	};
++
++	uart5_ph_pins: uart5-ph-pins {
++		pins = "PH2", "PH3";
++		function = "uart5";
++	};
++};
++
++/* debug console */
++&uart0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart0_ph_pins>;
++	status = "okay";
++};
++
++/* AP6212 Bluetooth */
++&uart1 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart1_pins>, <&uart1_rts_cts_pins>;
++	uart-has-rtscts;
++	status = "okay";
++
++	bluetooth {
++		compatible = "brcm,bcm43438-bt";
++		clocks = <&rtc CLK_OSC32K_FANOUT>;
++		clock-names = "lpo";
++		vbat-supply = <&reg_vcc3v3>;
++		device-wakeup-gpios = <&pio 4 7 GPIO_ACTIVE_HIGH>;	/* PE7 */
++		host-wakeup-gpios = <&pio 4 6 GPIO_ACTIVE_HIGH>;	/* PE6 */
++		shutdown-gpios = <&pio 4 8 GPIO_ACTIVE_HIGH>;	/* PE8 */
++		max-speed = <1500000>;
++	};
++};
++
++/* 3.3V TTL serial port on header J412 */
++&uart5 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart5_ph_pins>;
++	status = "okay";
++};
++
++/*
++ * The OTG connector has no ID pin: PE9 pulls the ID line (PE0) low
++ * through a transistor to switch to host mode.
++ */
++&usbotg {
++	dr_mode = "otg";
++	status = "okay";
++};
++
++&usbphy {
++	usb0_id_det-gpios = <&pio 4 0 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;	/* PE0 */
++	usb0_vbus_det-gpios = <&pio 4 1 GPIO_ACTIVE_HIGH>;	/* PE1 */
++	usb0_vbus-supply = <&reg_usb0_vbus>;
++	usb1_vbus-supply = <&reg_usb_hub_vbus>;
++	status = "okay";
++};
