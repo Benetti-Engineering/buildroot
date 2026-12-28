@@ -1,0 +1,47 @@
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Subject: [PATCH] meson: check for backtrace before using it
+
+The Linux build assumes execinfo.h and backtrace are provided by
+libc, which is not the case with musl. Check for the function and
+omit the stack trace when unavailable.
+
+Fixes: 1a30f89a20be ("Commit for macOS support.")
+
+Upstream: https://github.com/pistacheio/pistache/pull/1368
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+diff --git a/meson.build b/meson.build
+--- a/meson.build
++++ b/meson.build
+@@ -195,6 +195,10 @@
+         endif
+ endif
+ 
++if host_machine.system() == 'linux' and not compiler.has_function('backtrace', prefix: '#include <execinfo.h>')
++        add_project_arguments('-DPISTACHE_NO_BACKTRACE', language: 'cpp')
++endif
++
+ if host_machine.system().endswith('bsd')
+         # libexecinfo is included for the 'backtrace' function
+         libexecinfo_dep = compiler.find_library('execinfo')
+diff --git a/src/common/pist_check.cc b/src/common/pist_check.cc
+--- a/src/common/pist_check.cc
++++ b/src/common/pist_check.cc
+@@ -28,7 +28,7 @@
+ #include <windows.h> // required for dbghelp.h
+ #include <dbghelp.h>
+ // See pist_timelog.h for usage
+-#else
++#elif !defined(PISTACHE_NO_BACKTRACE)
+ #include <cxxabi.h> // for abi::__cxa_demangle
+ #include <execinfo.h>
+ #include <dlfcn.h> // Dl_info
+@@ -131,6 +131,8 @@
+     }
+ }
+ 
++#elif defined(PISTACHE_NO_BACKTRACE)
++static void logStackTrace(int) {}
+ #else
+ static void logStackTrace(int pri)
+ {
