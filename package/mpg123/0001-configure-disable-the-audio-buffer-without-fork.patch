@@ -1,0 +1,35 @@
+From 5c7106cf5f4c990125a7b3044a9c87fb2db64185 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 28 Dec 2026 17:53:18 +0100
+Subject: [PATCH] configure: disable the audio buffer without fork()
+
+The audio buffer runs in a separate process, started with fork(). Systems
+without an MMU don't provide it, so the build fails there:
+
+  src/libout123/buffer.c:103:34: error: implicit declaration of function 'fork'
+
+configure already checks for fork(), but uses the result only for the
+network support. Use it to disable the buffer too.
+
+Upstream: TODO link
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ configure.ac | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/configure.ac b/configure.ac
+index 63231e2..016839b 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -1509,6 +1509,11 @@ AC_CHECK_FUNCS( mkfifo, [ have_mkfifo=yes ], [ have_mkfifo=no ] )
+ 
+ AC_CHECK_FUNCS( fork execvp, [ have_fork=yes ], [have_fork=no; break] )
+ 
++dnl The audio buffer runs in a forked process.
++if test "x$have_fork" != "xyes"; then
++  buffer=disabled
++fi
++
+ AC_CHECK_FUNCS( ctermid )
+ 
+ dnl For Windows and OS/2.

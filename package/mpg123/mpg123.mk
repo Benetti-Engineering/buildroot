@@ -12,6 +12,8 @@ MPG123_LICENSE = LGPL-2.1
 MPG123_LICENSE_FILES = COPYING
 MPG123_CPE_ID_VENDOR = mpg123
 MPG123_DEPENDENCIES = host-pkgconf
+# 0001-configure-disable-the-audio-buffer-without-fork.patch
+MPG123_AUTORECONF = YES
 
 # mpg123 has some assembly function that is not present in Thumb mode:
 # Error: selected processor does not support `smull r3,ip,r2,r10' in Thumb mode
