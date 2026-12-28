@@ -1,0 +1,47 @@
+From 64ccb9faf69b76aec91956756e58318d22b520f6 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Wed, 9 Dec 2026 21:33:18 +0100
+Subject: [PATCH] libdill.h: make the i386 dill_setjmp() position independent
+
+On i386, dill_setjmp() loads the absolute address of the resume label
+with "movl $LJMPRET, %ecx", which needs a text relocation when the code
+is position independent. Linking libdill as a shared library then
+fails with toolchains that do not allow text relocations:
+
+ld: .libs/libdill_la-cr.o: warning: relocation in read-only section `.text'
+ld: read-only segment has dynamic relocations
+
+Compute the address relative to the program counter instead, and tell
+the compiler that ecx and the flags are clobbered.
+
+Upstream: https://github.com/sustrik/libdill/pull/246
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ libdill.h | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/libdill.h b/libdill.h
+index 7063aa0..1a8448d 100644
+--- a/libdill.h
++++ b/libdill.h
+@@ -189,7 +189,10 @@ DILL_EXPORT __attribute__((noinline)) void dill_epilogue(void);
+ #elif defined(__i386__) && !defined DILL_ARCH_FALLBACK
+ #define dill_setjmp(ctx) __extension__ ({\
+     int ret;\
+-    asm("movl   $LJMPRET%=, %%ecx\n\t"\
++    asm("call   LJMPPC%=\n\t"\
++        "LJMPPC%=:\n\t"\
++        "popl   %%ecx\n\t"\
++        "addl   $(LJMPRET%=-LJMPPC%=), %%ecx\n\t"\
+         "movl   %%ebx, (%%edx)\n\t"\
+         "movl   %%esi, 4(%%edx)\n\t"\
+         "movl   %%edi, 8(%%edx)\n\t"\
+@@ -198,7 +201,7 @@ DILL_EXPORT __attribute__((noinline)) void dill_epilogue(void);
+         "movl   %%ecx, 20(%%edx)\n\t"\
+         "xorl   %%eax, %%eax\n\t"\
+         "LJMPRET%=:\n\t"\
+-        : "=a" (ret) : "d" (ctx) : "memory");\
++        : "=a" (ret) : "d" (ctx) : "memory", "ecx", "cc");\
+     ret;\
+ })
+ #define dill_longjmp(ctx) \
