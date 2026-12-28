@@ -1,0 +1,5 @@
+# Video engine, not in the arm64 defconfig
+CONFIG_VIDEO_SUNXI=y
+CONFIG_VIDEO_SUNXI_CEDRUS=m
+# Frame buffers of the video engine, 1080p H.264 with 16 reference frames
+CONFIG_CMA_SIZE_MBYTES=128

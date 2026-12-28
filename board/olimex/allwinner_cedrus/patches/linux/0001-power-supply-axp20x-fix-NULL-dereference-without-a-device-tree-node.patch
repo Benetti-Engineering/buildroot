@@ -1,0 +1,75 @@
+From 4fa0240a7290a92571cb6a672a01b54e6398fea8 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 28 Dec 2026 02:15:44 +0100
+Subject: [PATCH] power: supply: axp20x: Fix NULL dereference without a device
+ tree node
+
+The mfd core creates the power supply devices of the PMIC even when the
+device tree has no node for them, it only skips the disabled ones. Such a
+device has no of_node, so of_device_get_match_data() returns NULL and the
+probe functions dereference it:
+
+  axp20x-battery-power-supply: Failed to locate of_node [id: -1]
+  Unable to handle kernel NULL pointer dereference at virtual address 00000020 when read
+  PC is at axp20x_power_probe+0x90/0x17c
+
+This stops the boot of the boards which only describe the PMIC itself,
+such as sun4i-a10-olinuxino-lime, sun5i-a13-olinuxino and
+sun7i-a20-olinuxino-lime.
+
+of_device_is_available() returns false without a node, so the check that
+was dropped as redundant also covered this case. Return -ENODEV when there
+is no match data, as before.
+
+Fixes: c9ed44ab230f ("power: supply: axp20x*: Drop check for disabled devices")
+Cc: stable@vger.kernel.org # v7.4
+
+Upstream: not submitted yet
+---
+ drivers/power/supply/axp20x_ac_power.c  | 2 ++
+ drivers/power/supply/axp20x_battery.c   | 2 ++
+ drivers/power/supply/axp20x_usb_power.c | 2 ++
+ 3 files changed, 6 insertions(+)
+
+diff --git a/drivers/power/supply/axp20x_ac_power.c b/drivers/power/supply/axp20x_ac_power.c
+index 0c101df8cb79..d80bdf1cf9e8 100644
+--- a/drivers/power/supply/axp20x_ac_power.c
++++ b/drivers/power/supply/axp20x_ac_power.c
+@@ -332,6 +332,8 @@ static int axp20x_ac_power_probe(struct platform_device *pdev)
+ 	}
+ 
+ 	axp_data = of_device_get_match_data(&pdev->dev);
++	if (!axp_data)
++		return -ENODEV;
+ 
+ 	power = devm_kzalloc_flex(&pdev->dev, *power, irqs,
+ 				  axp_data->num_irq_names);
+diff --git a/drivers/power/supply/axp20x_battery.c b/drivers/power/supply/axp20x_battery.c
+index 4af1a209c9cf..d9b690745153 100644
+--- a/drivers/power/supply/axp20x_battery.c
++++ b/drivers/power/supply/axp20x_battery.c
+@@ -1110,6 +1110,8 @@ static int axp20x_power_probe(struct platform_device *pdev)
+ 	psy_cfg.fwnode = dev_fwnode(&pdev->dev);
+ 
+ 	axp20x_batt->data = (struct axp_data *)of_device_get_match_data(dev);
++	if (!axp20x_batt->data)
++		return -ENODEV;
+ 
+ 	ret = axp20x_batt->data->cfg_iio_chan(pdev, axp20x_batt);
+ 	if (ret)
+diff --git a/drivers/power/supply/axp20x_usb_power.c b/drivers/power/supply/axp20x_usb_power.c
+index edbd33566fa4..0b445a2a3fba 100644
+--- a/drivers/power/supply/axp20x_usb_power.c
++++ b/drivers/power/supply/axp20x_usb_power.c
+@@ -929,6 +929,8 @@ static int axp20x_usb_power_probe(struct platform_device *pdev)
+ 		return dev_err_probe(dev, -EINVAL, "Parent drvdata not set\n");
+ 
+ 	axp_data = of_device_get_match_data(dev);
++	if (!axp_data)
++		return -ENODEV;
+ 
+ 	power = devm_kzalloc_flex(dev, *power, irqs, axp_data->num_irq_names);
+ 	if (!power)
+-- 
+2.47.3
+

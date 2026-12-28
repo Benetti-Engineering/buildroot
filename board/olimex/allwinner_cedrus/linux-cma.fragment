@@ -1,0 +1,2 @@
+# Frame buffers of the video engine, 1080p H.264 with 16 reference frames
+CONFIG_CMA_SIZE_MBYTES=96
