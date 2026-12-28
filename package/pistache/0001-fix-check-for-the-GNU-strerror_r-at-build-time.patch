@@ -1,0 +1,134 @@
+From 51b29bf1f1f2e2869fbb3c1a4be2ccf098f5d46e Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 28 Dec 2026 17:53:40 +0100
+Subject: [PATCH] fix: check for the GNU strerror_r at build time
+
+Pistache needs a strerror_r that returns char *. It is assumed to be there
+on Linux, but musl only provides the XSI variant, which returns int, so the
+build fails in http.cc.
+
+Replace the preprocessor conditions with a check in meson and CMake, and
+use the existing pist_strerror_r wrapper when the check fails. The macro is
+used in an installed header, so export the result as a public flag.
+
+Fixes: cbb826ab621e ("Fix: Updates in Response to @kiplingw Feedback")
+Upstream: https://github.com/pistacheio/pistache/pull/1368
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ include/pistache/pist_strerror_r.h |  3 +--
+ include/pistache/winornix.h        | 13 ++++++-------
+ src/CMakeLists.txt                 | 19 +++++++++++++++++++
+ src/common/pist_strerror_r.cc      |  3 +--
+ src/meson.build                    | 15 +++++++++++++++
+ 5 files changed, 42 insertions(+), 11 deletions(-)
+
+diff --git a/include/pistache/pist_strerror_r.h b/include/pistache/pist_strerror_r.h
+index 78c84b0..5dc93a6 100644
+--- a/include/pistache/pist_strerror_r.h
++++ b/include/pistache/pist_strerror_r.h
+@@ -15,8 +15,7 @@
+ 
+ /* ------------------------------------------------------------------------- */
+ 
+-#if !defined(__linux__) && ((!defined(__GNUC__)) || (defined(__MINGW32__)) \
+-      || (defined(__clang__)) || (defined(__NetBSD__)) || (defined(__APPLE__)))
++#ifdef PISTACHE_USE_STRERROR_R_WRAPPER
+ 
+ /* ------------------------------------------------------------------------- */
+ // Note: We provide the GNU-specific/POSIX style (which returns char *), not
+diff --git a/include/pistache/winornix.h b/include/pistache/winornix.h
+index e849bb0..906f555 100644
+--- a/include/pistache/winornix.h
++++ b/include/pistache/winornix.h
+@@ -179,15 +179,14 @@ typedef int PST_SOCK_OPT_VAL_T;
+ #include PST_MAXPATH_HDR
+ 
+ // Use #include PST_STRERROR_R_HDR
+-// mingw gcc doesn't define strerror_r (Oct/2024)
+-// gcc on macOS does define strerror_r, but the XSI version not the POSIX one
+-#if defined(__linux__) || (defined(__GNUC__) && (!defined(__MINGW32__)) && \
+-      (!defined(__clang__)) && (!defined(__NetBSD__)) && (!defined(__APPLE__)))
+-#define PST_STRERROR_R_HDR "string.h"
+-#define PST_STRERROR_R strerror_r // returns char *
+-#else
++// The build system defines PISTACHE_USE_STRERROR_R_WRAPPER when there is no
++// strerror_r returning char * (e.g. musl, macOS, *BSD, Windows)
++#ifdef PISTACHE_USE_STRERROR_R_WRAPPER
+ #define PST_STRERROR_R_HDR "pistache/pist_strerror_r.h"
+ #define PST_STRERROR_R pist_strerror_r // returns char *
++#else
++#define PST_STRERROR_R_HDR "string.h"
++#define PST_STRERROR_R strerror_r // returns char *
+ #endif
+ 
+ // Convenience macros to declare se_err for PST_STRERROR_R/PST_STRERROR_R_ERRNO
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 6725202..d4b7780 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -59,6 +59,25 @@ add_library(pistache_static STATIC $<TARGET_OBJECTS:pistache>)
+ target_link_libraries(pistache_static PRIVATE Threads::Threads ${CMAKE_REQUIRED_LIBRARIES})
+ target_include_directories(pistache_static INTERFACE ${PISTACHE_INCLUDE})
+ 
++# Pistache needs the GNU strerror_r, which returns char *. The XSI one
++# returns int, and some systems have none: use our wrapper there.
++include(CheckCXXSourceCompiles)
++check_cxx_source_compiles("
++#include <string.h>
++#include <type_traits>
++int main() {
++    char buf[64];
++    static_assert(std::is_same<decltype(strerror_r(0, buf, sizeof(buf))), char *>::value);
++    return 0;
++}" PISTACHE_HAVE_GNU_STRERROR_R)
++if (NOT PISTACHE_HAVE_GNU_STRERROR_R)
++    target_compile_definitions(pistache PUBLIC PISTACHE_USE_STRERROR_R_WRAPPER)
++    target_compile_definitions(pistache_static PUBLIC PISTACHE_USE_STRERROR_R_WRAPPER)
++    if (BUILD_SHARED_LIBS)
++        target_compile_definitions(pistache_shared PUBLIC PISTACHE_USE_STRERROR_R_WRAPPER)
++    endif ()
++endif ()
++
+ if (PISTACHE_USE_SSL)
+     target_compile_definitions(pistache PUBLIC PISTACHE_USE_SSL)
+     target_compile_definitions(pistache_static PUBLIC PISTACHE_USE_SSL)
+diff --git a/src/common/pist_strerror_r.cc b/src/common/pist_strerror_r.cc
+index 93a6f27..19b7542 100644
+--- a/src/common/pist_strerror_r.cc
++++ b/src/common/pist_strerror_r.cc
+@@ -260,8 +260,7 @@ extern "C" char * pist_strerror_r(int errnum, char *buf, size_t buflen)
+ 
+ /* ------------------------------------------------------------------------- */
+ 
+-#elif !defined(__linux__) && ((!defined(__GNUC__)) || (defined(__MINGW32__)) \
+-      || (defined(__clang__)) || (defined(__NetBSD__)) || (defined(__APPLE__)))
++#elif defined(PISTACHE_USE_STRERROR_R_WRAPPER)
+ 
+ #include <pistache/ps_strl.h>
+ 
+diff --git a/src/meson.build b/src/meson.build
+index f35c321..0185b5d 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -47,6 +47,21 @@ pistache_client_src = [
+ 
+ public_args = []
+ 
++# Pistache needs the GNU strerror_r, which returns char *. The XSI one
++# returns int, and some systems have none: use our wrapper there.
++gnu_strerror_r_check_code = '''
++#include <string.h>
++#include <type_traits>
++int main() {
++	char buf[64];
++	static_assert(std::is_same<decltype(strerror_r(0, buf, sizeof(buf))), char *>::value, "");
++	return 0;
++}
++'''
++if not compiler.compiles(gnu_strerror_r_check_code, name: 'strerror_r returns char *')
++	public_args += '-DPISTACHE_USE_STRERROR_R_WRAPPER'
++endif
++
+ if get_option('PISTACHE_USE_SSL')
+ 	public_args += '-DPISTACHE_USE_SSL'
+ endif
