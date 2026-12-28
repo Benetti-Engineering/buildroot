@@ -13,6 +13,9 @@ LTP_TESTSUITE_LICENSE_FILES = COPYING
 
 LTP_TESTSUITE_DEPENDENCIES += host-pkgconf
 
+# 0001-configure-detect-the-assembler-and-the-linker.patch
+LTP_TESTSUITE_AUTORECONF = YES
+
 LTP_TESTSUITE_CONF_OPTS += --disable-metadata
 
 ifeq ($(BR2_PACKAGE_LTP_TESTSUITE_OPEN_POSIX),y)
