@@ -1,0 +1,52 @@
+From 2ef5b2235dc5ec3f74fa6223c192729b9ec37ae6 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Wed, 9 Dec 2026 21:31:06 +0100
+Subject: [PATCH] makefile: use pkg-config to get the crypto library flags
+
+The security backends are linked with -lnettle, -lgnutls, -lgcrypt or
+-lcrypto only. This is not enough for static linking, as the
+dependencies of these libraries must be linked too, e.g. with
+libgcrypt:
+
+libgcrypt-1.12.3/src/gcrypt-int.h:344:(.text+0x4): undefined reference to `gpg_strerror'
+
+Get the flags from pkg-config when it knows the library, and fall back
+to the previous flags otherwise.
+
+Upstream: submitted to linuxptp-devel@lists.nwtime.org on 2026-12-09
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ makefile | 13 +++++++++----
+ 1 file changed, 9 insertions(+), 4 deletions(-)
+
+diff --git a/makefile b/makefile
+index 3c2406b..cd04e1c 100644
+--- a/makefile
++++ b/makefile
+@@ -48,17 +48,22 @@ ifeq (,$(findstring -DUSE_OPENSSL, $(EXTRA_CFLAGS)))
+ incdefs := $(filter-out -DHAVE_OPENSSL, $(incdefs))
+ endif
+ 
++# Use pkg-config when available, so that the dependencies of the
++# library are also linked, which is required for static linking.
++PKG_CONFIG ?= pkg-config
++pkg_libs = $(shell $(PKG_CONFIG) --libs $(1) 2>/dev/null || echo $(2))
++
+ ifneq (,$(findstring -DHAVE_NETTLE, $(incdefs)))
+-LDLIBS += -lnettle
++LDLIBS += $(call pkg_libs,nettle,-lnettle)
+ SECURITY += sad_nettle.o
+ else ifneq (,$(findstring -DHAVE_GNUTLS, $(incdefs)))
+-LDLIBS += -lgnutls
++LDLIBS += $(call pkg_libs,gnutls,-lgnutls)
+ SECURITY += sad_gnutls.o
+ else ifneq (,$(findstring -DHAVE_GNUPG, $(incdefs)))
+-LDLIBS += -lgcrypt
++LDLIBS += $(call pkg_libs,libgcrypt,-lgcrypt)
+ SECURITY += sad_gnupg.o
+ else ifneq (,$(findstring -DHAVE_OPENSSL, $(incdefs)))
+-LDLIBS += -lcrypto
++LDLIBS += $(call pkg_libs,libcrypto,-lcrypto)
+ SECURITY += sad_openssl.o
+ endif
+ 

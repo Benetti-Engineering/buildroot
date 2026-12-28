@@ -10,9 +10,21 @@ LINUXPTP_SITE = https://downloads.nwtime.org/linuxptp
 LINUXPTP_LICENSE = GPL-2.0+
 LINUXPTP_LICENSE_FILES = COPYING
 LINUXPTP_CPE_ID_VALID = YES
+LINUXPTP_DEPENDENCIES = host-pkgconf
+
+# The security backend is chosen from the headers found in staging,
+# in this order of preference.
+ifeq ($(BR2_PACKAGE_NETTLE),y)
+LINUXPTP_DEPENDENCIES += nettle
+else ifeq ($(BR2_PACKAGE_GNUTLS),y)
+LINUXPTP_DEPENDENCIES += gnutls
+else ifeq ($(BR2_PACKAGE_LIBGCRYPT),y)
+LINUXPTP_DEPENDENCIES += libgcrypt
+endif
 
 LINUXPTP_MAKE_ENV = \
 	$(TARGET_MAKE_ENV) \
+	PKG_CONFIG="$(PKG_CONFIG_HOST_BINARY)" \
 	CROSS_COMPILE="$(TARGET_CROSS)" \
 	KBUILD_OUTPUT=$(STAGING_DIR)
 
