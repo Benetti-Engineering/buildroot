@@ -1,0 +1,81 @@
+From 2525841ffd0ae715012e6676f622f6791bcce52f Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 28 Dec 2026 17:55:09 +0100
+Subject: [PATCH] meson: link with libatomic when C11 atomics need it
+
+On SPARC v8 the compiler provides stdatomic.h, but implements
+atomic_fetch_add() and atomic_fetch_sub() as calls into libatomic, so
+libdbus fails to link with undefined references to __atomic_fetch_add_4
+and __atomic_fetch_sub_4.
+
+Check whether the atomic operations link, and add libatomic to the
+dependencies if they only link with it. If libatomic isn't available
+either, use the existing fallbacks.
+
+Fixes: 88b57499846a ("sysdeps: Use C11 stdatomic.h where possible")
+Upstream: https://gitlab.freedesktop.org/dbus/dbus/-/merge_requests/620
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ dbus/meson.build |  1 +
+ meson.build      | 29 ++++++++++++++++++++++++++++-
+ 2 files changed, 29 insertions(+), 1 deletion(-)
+
+diff --git a/dbus/meson.build b/dbus/meson.build
+index d2acd05..ade3574 100644
+--- a/dbus/meson.build
++++ b/dbus/meson.build
+@@ -22,6 +22,7 @@
+ dbus_dependencies = [
+     threads,
+     adt_libs,
++    atomic_dep,
+     network_libs,
+     systemd,
+     valgrind.partial_dependency(compile_args: true),
+diff --git a/meson.build b/meson.build
+index c8db71a..15372dd 100644
+--- a/meson.build
++++ b/meson.build
+@@ -757,7 +757,6 @@ check_headers = [
+     'linux/magic.h',
+     'locale.h',
+     'signal.h',
+-    'stdatomic.h',
+     'syslog.h',
+     'sys/prctl.h',
+     'sys/random.h',
+@@ -780,6 +779,34 @@ have_backtrace = (cc.has_header('execinfo.h', args: compile_args_c)
+ )
+ config.set('HAVE_BACKTRACE', have_backtrace)
+ 
++# On some architectures the compiler implements C11 atomic operations as
++# calls into libatomic
++stdatomic_code = '''
++    #include <stdatomic.h>
++    int main(void)
++    {
++      atomic_int a = 0;
++      return atomic_fetch_add (&a, 1);
++    }
++    '''
++atomic_dep = []
++have_stdatomic = cc.links(stdatomic_code,
++    args: compile_args_c,
++    name: 'C11 atomic operations',
++)
++if not have_stdatomic
++    libatomic = cc.find_library('atomic', required: false)
++    have_stdatomic = libatomic.found() and cc.links(stdatomic_code,
++        args: compile_args_c,
++        dependencies: libatomic,
++        name: 'C11 atomic operations with libatomic',
++    )
++    if have_stdatomic
++        atomic_dep = libatomic
++    endif
++endif
++config.set('HAVE_STDATOMIC_H', have_stdatomic ? 1 : false)
++
+ # Can't use cc.has_function here because atomic operations are not
+ # exactly functions
+ config.set10(
