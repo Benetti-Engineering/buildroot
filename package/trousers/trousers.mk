@@ -14,8 +14,11 @@ TROUSERS_INSTALL_STAGING = YES
 TROUSERS_AUTORECONF = YES
 TROUSERS_DEPENDENCIES = host-pkgconf openssl
 
+# libtrousers uses iconv(), but the configure script does not check
+# for it, so link explicitly with libiconv when it is needed.
 ifeq ($(BR2_PACKAGE_LIBICONV),y)
 TROUSERS_DEPENDENCIES += libiconv
+TROUSERS_CONF_ENV += LIBS="-liconv"
 endif
 
 ifeq ($(BR2_arc770d)$(BR2_arc750d),y)
