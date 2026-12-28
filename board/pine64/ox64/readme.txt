@@ -114,6 +114,16 @@ out_voltage0_raw for a voltage from 0.2 V to 1.8 V.
 
 The SPI NOR flash is /dev/mtd0. U-Boot and OpenSBI are at its start.
 
+How to power off
+================
+
+The board has no power switch, so "poweroff" puts the chip in hibernation, where
+only the RTC keeps running. To wake it up remove and apply the power again, or
+set an alarm before powering off, here after one minute:
+
+  # echo +60 > /sys/class/rtc/rtc0/wakealarm
+  # poweroff
+
 How to use the ADC
 ==================
 

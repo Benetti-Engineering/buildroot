@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 28 Dec 2026 00:05:09 +0100
+Subject: [PATCH] riscv: dts: bl808: add AES accelerator
+
+Sync the device tree with the Linux one.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/dts/bl808.dtsi | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/arch/riscv/dts/bl808.dtsi b/arch/riscv/dts/bl808.dtsi
+index b0a3183f2ba..1b0c608a368 100644
+--- a/arch/riscv/dts/bl808.dtsi
++++ b/arch/riscv/dts/bl808.dtsi
+@@ -124,6 +124,12 @@
+ 			status = "disabled";
+ 		};
+ 
++		aes: crypto@20004100 {
++			compatible = "bflb,bl808-aes";
++			reg = <0x20004100 0x100>;
++			clocks = <&glb CLK_GLB_SEC_ENG>;
++		};
++
+ 		trng: rng@20004200 {
+ 			compatible = "bflb,bl808-trng";
+ 			reg = <0x20004200 0x100>;

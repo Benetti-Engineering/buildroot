@@ -1,0 +1,114 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 28 Dec 2026 00:40:29 +0100
+Subject: [PATCH] lib: utils/reset: bl808: Add shutdown
+
+Nothing can remove the power from the BL808, so on shutdown hibernate with
+only the always-on domain supplied, that is the lowest consumption that
+software can reach. The retention RAM is kept, as it is used together with
+the RTC.
+
+All the wake-up sources but the alarm of the RTC are disabled, so that the
+chip stays off unless the operating system has set an alarm. A wake-up is a
+cold boot.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ lib/utils/reset/fdt_reset_bl808.c | 52 ++++++++++++++++++++++++++++++-
+ 1 file changed, 51 insertions(+), 1 deletion(-)
+
+diff --git a/lib/utils/reset/fdt_reset_bl808.c b/lib/utils/reset/fdt_reset_bl808.c
+index af46be9a..b1034bce 100644
+--- a/lib/utils/reset/fdt_reset_bl808.c
++++ b/lib/utils/reset/fdt_reset_bl808.c
+@@ -4,6 +4,7 @@
+  * Copyright (c) 2026 Giulio Benetti <giulio.benetti@benettiengineering.com>
+  */
+ 
++#include <sbi/riscv_asm.h>
+ #include <sbi/riscv_io.h>
+ #include <sbi/sbi_bitops.h>
+ #include <sbi/sbi_error.h>
+@@ -14,17 +15,31 @@
+ #define GLB_SWRST_CFG2			0x548
+ #define GLB_CTRL_PWRON_RST		BIT(0)
+ 
+-/* The clock source of the MCU domain is selected in the always-on domain */
++/* The always-on domain, that also selects the clock of the MCU domain */
+ #define HBN_OFFSET			0xf000
++#define HBN_CTL				0x00
++#define HBN_CTL_PWR_ON_OPTION		BIT(25)
++#define HBN_CTL_PWRDN_HBN_CORE		BIT(9)
++#define HBN_CTL_MODE			BIT(7)
++#define HBN_IRQ_MODE			0x14
++#define HBN_IRQ_MODE_PIN_WAKEUP_EN	BIT(27)
++#define HBN_IRQ_MODE_ACOMP_EN		(0xfU << 20)
++#define HBN_IRQ_MODE_BOR_EN		BIT(18)
++#define HBN_IRQ_MODE_PIN_WAKEUP_MASK	(0x1ffU << 4)
++#define HBN_IRQ_CLR			0x1c
+ #define HBN_GLB				0x30
+ #define HBN_ROOT_CLK_SEL_PLL		BIT(1)
+ #define HBN_ROOT_CLK_SEL_XTAL		BIT(0)
++#define HBN_SRAM			0x34
++#define HBN_SRAM_RETRAM_SLP		BIT(7)
++#define HBN_SRAM_RETRAM_RET		BIT(6)
+ 
+ static volatile char *glb_base;
+ 
+ static int bl808_system_reset_check(u32 type, u32 reason)
+ {
+ 	switch (type) {
++	case SBI_SRST_RESET_TYPE_SHUTDOWN:
+ 	case SBI_SRST_RESET_TYPE_COLD_REBOOT:
+ 	case SBI_SRST_RESET_TYPE_WARM_REBOOT:
+ 		return 1;
+@@ -33,6 +48,38 @@ static int bl808_system_reset_check(u32 type, u32 reason)
+ 	return 0;
+ }
+ 
++/*
++ * There is no way to remove the power, so hibernate with only the always-on
++ * domain supplied. The alarm of the RTC is left as the only wake-up source,
++ * and a wake-up is a cold boot.
++ */
++static void bl808_system_shutdown(void)
++{
++	volatile char *hbn = glb_base + HBN_OFFSET;
++	u32 val;
++
++	val = readl(hbn + HBN_IRQ_MODE);
++	val &= ~(HBN_IRQ_MODE_PIN_WAKEUP_EN | HBN_IRQ_MODE_ACOMP_EN |
++		 HBN_IRQ_MODE_BOR_EN);
++	writel(val | HBN_IRQ_MODE_PIN_WAKEUP_MASK, hbn + HBN_IRQ_MODE);
++
++	/* An event that is already pending would wake up at once */
++	writel(~0U, hbn + HBN_IRQ_CLR);
++	writel(0, hbn + HBN_IRQ_CLR);
++
++	/* Keep the retention RAM, that is used together with the RTC */
++	val = readl(hbn + HBN_SRAM) & ~HBN_SRAM_RETRAM_SLP;
++	writel(val | HBN_SRAM_RETRAM_RET, hbn + HBN_SRAM);
++
++	val = readl(hbn + HBN_CTL);
++	val &= ~(HBN_CTL_PWR_ON_OPTION | HBN_CTL_PWRDN_HBN_CORE);
++	writel(val, hbn + HBN_CTL);
++	writel(val | HBN_CTL_MODE, hbn + HBN_CTL);
++
++	while (1)
++		wfi();
++}
++
+ static void bl808_system_reset(u32 type, u32 reason)
+ {
+ 	volatile char *hbn_glb = glb_base + HBN_OFFSET + HBN_GLB;
+@@ -42,6 +89,9 @@ static void bl808_system_reset(u32 type, u32 reason)
+ 	writel(readl(hbn_glb) & ~HBN_ROOT_CLK_SEL_XTAL, hbn_glb);
+ 	writel(readl(hbn_glb) & ~HBN_ROOT_CLK_SEL_PLL, hbn_glb);
+ 
++	if (type == SBI_SRST_RESET_TYPE_SHUTDOWN)
++		bl808_system_shutdown();
++
+ 	/* The reset is triggered by the rising edge */
+ 	writel(readl(swrst) & ~GLB_CTRL_PWRON_RST, swrst);
+ 	writel(readl(swrst) | GLB_CTRL_PWRON_RST, swrst);

@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 28 Dec 2026 00:04:34 +0100
+Subject: [PATCH] riscv: dts: bouffalolab: add AES accelerator to BL808
+
+Add the node of the AES accelerator of Bouffalo Lab BL808. It has no pins,
+so it is always enabled.
+
+Upstream: Not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/riscv/boot/dts/bouffalolab/bl808.dtsi | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+index b0a3183f2ba3..1b0c608a368c 100644
+--- a/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
++++ b/arch/riscv/boot/dts/bouffalolab/bl808.dtsi
+@@ -124,6 +124,12 @@ dac: dac@20002040 {
+ 			status = "disabled";
+ 		};
+ 
++		aes: crypto@20004100 {
++			compatible = "bflb,bl808-aes";
++			reg = <0x20004100 0x100>;
++			clocks = <&glb CLK_GLB_SEC_ENG>;
++		};
++
+ 		trng: rng@20004200 {
+ 			compatible = "bflb,bl808-trng";
+ 			reg = <0x20004200 0x100>;
