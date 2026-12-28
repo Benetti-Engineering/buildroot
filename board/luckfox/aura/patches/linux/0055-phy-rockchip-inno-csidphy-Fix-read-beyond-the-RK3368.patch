@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Mon, 28 Dec 2026 20:06:47 +0100
+Subject: [PATCH] phy: rockchip: inno-csidphy: Fix read beyond the RK3368 GRF
+ table
+
+rockchip_inno_csidphy_power_on() looks up the clock lane and data lane
+enable entries in the GRF register table of every SoC, but the RK3368
+table has one entry only, for the force RX mode field. The two lookups
+read what follows the table, and if the byte taken as "valid" is not
+zero, a meaningless value is written to the GRF.
+
+Give all the tables the full size, so that the fields a SoC does not
+have are zero and skipped.
+
+Fixes: bd1f775d6027 ("phy/rockchip: add Innosilicon-based CSI dphy")
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/phy/rockchip/phy-rockchip-inno-csidphy.c | 11 ++++++-----
+ 1 file changed, 6 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/phy/rockchip/phy-rockchip-inno-csidphy.c b/drivers/phy/rockchip/phy-rockchip-inno-csidphy.c
+index 1d4e15750278..fd563b2448dd 100644
+--- a/drivers/phy/rockchip/phy-rockchip-inno-csidphy.c
++++ b/drivers/phy/rockchip/phy-rockchip-inno-csidphy.c
+@@ -89,6 +89,7 @@ enum dphy_reg_id {
+ 	GRF_DPHY_CSIPHY_FORCERXMODE,
+ 	GRF_DPHY_CSIPHY_CLKLANE_EN,
+ 	GRF_DPHY_CSIPHY_DATALANE_EN,
++	GRF_DPHY_REG_MAX,
+ };
+ 
+ struct dphy_reg {
+@@ -101,29 +102,29 @@ struct dphy_reg {
+ #define PHY_REG(_offset, _width, _shift) \
+ 	{ .offset = _offset, .mask = BIT(_width) - 1, .shift = _shift, .valid = 1, }
+ 
+-static const struct dphy_reg rk1808_grf_dphy_regs[] = {
++static const struct dphy_reg rk1808_grf_dphy_regs[GRF_DPHY_REG_MAX] = {
+ 	[GRF_DPHY_CSIPHY_FORCERXMODE] = PHY_REG(RK1808_GRF_PD_VI_CON_OFFSET, 4, 0),
+ 	[GRF_DPHY_CSIPHY_CLKLANE_EN] = PHY_REG(RK1808_GRF_PD_VI_CON_OFFSET, 1, 8),
+ 	[GRF_DPHY_CSIPHY_DATALANE_EN] = PHY_REG(RK1808_GRF_PD_VI_CON_OFFSET, 4, 4),
+ };
+ 
+-static const struct dphy_reg rk3326_grf_dphy_regs[] = {
++static const struct dphy_reg rk3326_grf_dphy_regs[GRF_DPHY_REG_MAX] = {
+ 	[GRF_DPHY_CSIPHY_FORCERXMODE] = PHY_REG(RK3326_GRF_PD_VI_CON_OFFSET, 4, 0),
+ 	[GRF_DPHY_CSIPHY_CLKLANE_EN] = PHY_REG(RK3326_GRF_PD_VI_CON_OFFSET, 1, 8),
+ 	[GRF_DPHY_CSIPHY_DATALANE_EN] = PHY_REG(RK3326_GRF_PD_VI_CON_OFFSET, 4, 4),
+ };
+ 
+-static const struct dphy_reg rk3368_grf_dphy_regs[] = {
++static const struct dphy_reg rk3368_grf_dphy_regs[GRF_DPHY_REG_MAX] = {
+ 	[GRF_DPHY_CSIPHY_FORCERXMODE] = PHY_REG(RK3368_GRF_SOC_CON6_OFFSET, 4, 8),
+ };
+ 
+-static const struct dphy_reg rk3568_grf_dphy_regs[] = {
++static const struct dphy_reg rk3568_grf_dphy_regs[GRF_DPHY_REG_MAX] = {
+ 	[GRF_DPHY_CSIPHY_FORCERXMODE] = PHY_REG(RK3568_GRF_VI_CON0, 4, 0),
+ 	[GRF_DPHY_CSIPHY_DATALANE_EN] = PHY_REG(RK3568_GRF_VI_CON0, 4, 4),
+ 	[GRF_DPHY_CSIPHY_CLKLANE_EN] = PHY_REG(RK3568_GRF_VI_CON0, 1, 8),
+ };
+ 
+-static const struct dphy_reg rk3588_grf_dphy_regs[] = {
++static const struct dphy_reg rk3588_grf_dphy_regs[GRF_DPHY_REG_MAX] = {
+ 	[GRF_DPHY_CSIPHY_FORCERXMODE] = PHY_REG(RK3588_CSIDPHY_GRF_CON0, 4, 0),
+ 	[GRF_DPHY_CSIPHY_DATALANE_EN] = PHY_REG(RK3588_CSIDPHY_GRF_CON0, 4, 4),
+ 	[GRF_DPHY_CSIPHY_CLKLANE_EN] = PHY_REG(RK3588_CSIDPHY_GRF_CON0, 1, 8),

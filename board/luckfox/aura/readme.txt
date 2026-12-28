@@ -66,6 +66,7 @@ What is not supported
 =====================
 
 Wi-Fi and Bluetooth: the SDIO and UART buses of the module are enabled, but
-there is no driver for the module itself. CPU frequency scaling, camera, the
-video codec and the NPU. The kernel patches add the MIPI DSI display path of
-the SoC, but no panel is described in the device tree.
+there is no driver for the module itself. CPU frequency scaling, the video
+codec, the ISP and the NPU. The kernel patches add the MIPI DSI display path
+and the MIPI CSI-2 camera capture path of the SoC, but no panel and no camera
+sensor are described in the device tree.
