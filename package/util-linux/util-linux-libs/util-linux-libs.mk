@@ -13,6 +13,15 @@ UTIL_LINUX_LIBS_DL_SUBDIR = $(UTIL_LINUX_DL_SUBDIR)
 UTIL_LINUX_LIBS_CPE_ID_VENDOR = $(UTIL_LINUX_CPE_ID_VENDOR)
 UTIL_LINUX_LIBS_CPE_ID_PRODUCT = $(UTIL_LINUX_CPE_ID_PRODUCT)
 
+# Same sources as util-linux, so use its patches too
+define UTIL_LINUX_LIBS_APPLY_UTIL_LINUX_PATCHES
+	$(foreach dir,$(call pkg-patches-dirs,UTIL_LINUX),\
+		$(APPLY_PATCHES) $(@D) $(dir) \*.patch$(sep)\
+	)
+endef
+UTIL_LINUX_LIBS_POST_PATCH_HOOKS += UTIL_LINUX_LIBS_APPLY_UTIL_LINUX_PATCHES
+UTIL_LINUX_LIBS_IGNORE_CVES = $(UTIL_LINUX_IGNORE_CVES)
+
 # README.licensing claims that some files are GPL-2.0 only, but this is not
 # true. Some files are GPL-3.0+ but only in tests and optionally in hwclock
 # (but we disable that option). rfkill uses an ISC-style license.
