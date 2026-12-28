@@ -1,0 +1,99 @@
+From b6a27dd433a1e8aa772823a7bf8b27d76f5be857 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Sat, 26 Dec 2026 21:59:00 +0100
+Subject: [PATCH] kms++util: always embed a static pixpat
+
+pixpat is only used by kms++util, which already links it statically,
+but both_libraries() also builds and installs a shared library. This
+breaks the build on toolchains without shared library support.
+
+Build pixpat as a static library and embed it in kms++util, whatever
+the default_library of kms++ is. Don't install the pixpat library,
+header and pkg-config file from kms++, as nothing needs them there.
+
+A standalone pixpat build still produces both libraries by default.
+
+Fixes: 4e2b291a4acd ("Merge commit 'e0b7d30fd437292c88141fb08d60681870b86c6e' as 'subprojects/pixpat'")
+Upstream: https://github.com/tomba/kmsxx/pull/87
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ kms++util/meson.build          |  8 ++++++--
+ subprojects/pixpat/meson.build | 35 +++++++++++++++++-----------------
+ 2 files changed, 24 insertions(+), 19 deletions(-)
+
+diff --git a/kms++util/meson.build b/kms++util/meson.build
+index dcdae8f..7eb5e85 100644
+--- a/kms++util/meson.build
++++ b/kms++util/meson.build
+@@ -40,8 +40,12 @@ if thread_dep.found()
+ endif
+ 
+ pixpat_proj = subproject('pixpat',
+-    default_options : ['config=pixpat-native/profiles/pattern_only.toml'])
+-libpixpat_dep = pixpat_proj.get_variable('libpixpat_static_dep')
++    default_options : [
++        'config=pixpat-native/profiles/pattern_only.toml',
++        # Embed pixpat into kms++util
++        'default_library=static',
++    ])
++libpixpat_dep = pixpat_proj.get_variable('libpixpat_dep')
+ 
+ libkmsxxutil_deps = [ libkmsxx_dep, thread_dep, libpixpat_dep ]
+ 
+diff --git a/subprojects/pixpat/meson.build b/subprojects/pixpat/meson.build
+index ae918e5..d4ebab8 100644
+--- a/subprojects/pixpat/meson.build
++++ b/subprojects/pixpat/meson.build
+@@ -6,6 +6,7 @@ project('pixpat', 'cpp',
+         # debug / debugoptimized (the project default) so deep-level
+         # invariant checks remain a debugging aid.
+         'b_ndebug=if-release',
++        'default_library=both',
+     ],
+     version : '1.1.0',
+     # 1.1 for meson.options support.
+@@ -79,27 +80,27 @@ public_includes = include_directories('pixpat-native/inc')
+ 
+ pixpat_args = ['-fvisibility-inlines-hidden']
+ 
+-libpixpat = both_libraries('pixpat',
+-                           pixpat_sources, generated,
+-                           install : true,
+-                           include_directories : [private_includes, config_includes],
+-                           cpp_args : pixpat_args,
+-                           dependencies : [threads_dep],
+-                           gnu_symbol_visibility : 'hidden',
+-                           version : meson.project_version())
++# As a subproject, pixpat is internal to the parent project
++install_pixpat = not meson.is_subproject()
+ 
+-libpixpat_dep = declare_dependency(include_directories : public_includes,
+-                                   link_with : libpixpat.get_shared_lib())
++libpixpat = library('pixpat',
++                    pixpat_sources, generated,
++                    install : install_pixpat,
++                    include_directories : [private_includes, config_includes],
++                    cpp_args : pixpat_args,
++                    dependencies : [threads_dep],
++                    gnu_symbol_visibility : 'hidden',
++                    version : meson.project_version())
+ 
+-# Internal dep that embeds pixpat into the linking target, so consumers can
+-# avoid a runtime libpixpat.so dep.
+-libpixpat_static_dep = declare_dependency(include_directories : public_includes,
+-                                          link_with : libpixpat.get_static_lib())
++libpixpat_dep = declare_dependency(include_directories : public_includes,
++                                   link_with : libpixpat)
+ 
+-install_headers('pixpat-native/inc/pixpat/pixpat.h', subdir : 'pixpat')
++if install_pixpat
++    install_headers('pixpat-native/inc/pixpat/pixpat.h', subdir : 'pixpat')
+ 
+-pkg = import('pkgconfig')
+-pkg.generate(libpixpat.get_shared_lib())
++    pkg = import('pkgconfig')
++    pkg.generate(libpixpat)
++endif
+ 
+ if have_both
+     subdir('pixpat-native/tests')
