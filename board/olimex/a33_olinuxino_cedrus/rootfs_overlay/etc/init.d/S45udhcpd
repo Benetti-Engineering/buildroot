@@ -1,0 +1,36 @@
+#!/bin/sh
+
+DAEMON="udhcpd"
+PIDFILE="/var/run/$DAEMON.pid"
+
+start() {
+	printf "Starting %s: " "$DAEMON"
+	mkdir -p /var/lib/misc
+	touch /var/lib/misc/udhcpd.leases
+	start-stop-daemon --start --background --make-pidfile \
+		--pidfile "$PIDFILE" --exec /usr/sbin/udhcpd -- -f -S /etc/udhcpd.conf
+	status=$?
+	[ "$status" -eq 0 ] && echo "OK" || echo "FAIL"
+	return "$status"
+}
+
+stop() {
+	printf "Stopping %s: " "$DAEMON"
+	start-stop-daemon --stop --pidfile "$PIDFILE"
+	status=$?
+	[ "$status" -eq 0 ] && echo "OK" || echo "FAIL"
+	rm -f "$PIDFILE"
+	return "$status"
+}
+
+case "$1" in
+	start|stop)
+		"$1";;
+	restart)
+		stop
+		sleep 1
+		start;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"
+		exit 1
+esac

@@ -1,0 +1,27 @@
+# Peripherals of the A33-OLinuXino that sunxi_defconfig leaves disabled
+
+# CPU thermal sensor and GPIOs of the AXP223
+CONFIG_SUN4I_GPADC=y
+CONFIG_SENSORS_IIO_HWMON=y
+CONFIG_PINCTRL_AXP209=y
+
+# Sound card: simple-audio-card node
+CONFIG_SND_SIMPLE_CARD=y
+
+# Crypto engine
+CONFIG_CRYPTO=y
+CONFIG_CRYPTO_HW=y
+CONFIG_CRYPTO_DEV_ALLWINNER=y
+CONFIG_CRYPTO_DEV_SUN4I_SS=y
+
+# LCD-OLinuXino panels and console on them
+CONFIG_DRM_PANEL_OLIMEX_LCD_OLINUXINO=y
+CONFIG_FB=y
+CONFIG_DRM_FBDEV_EMULATION=y
+CONFIG_FRAMEBUFFER_CONSOLE=y
+
+# Network over the USB-OTG connector, the board has no Ethernet
+CONFIG_USB_ETH=y
+
+# Statistics to check the CPU frequencies
+CONFIG_CPU_FREQ_STAT=y

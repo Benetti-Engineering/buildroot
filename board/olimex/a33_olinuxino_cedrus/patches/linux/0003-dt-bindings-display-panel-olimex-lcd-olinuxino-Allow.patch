@@ -1,0 +1,32 @@
+From 2720b5d8ccf5b209d2edbb95d07ba4d319bbf180 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 22:37:21 +0100
+Subject: [PATCH] dt-bindings: display: panel: olimex,lcd-olinuxino: Allow the
+ port node
+
+The panel is connected to a display controller through the OF graph, but
+the schema does not list the port and refuses it because of
+additionalProperties. Allow the port of panel-common.yaml.
+
+Fixes: 8b9e7ace123d ("dt-bindings: display: convert olimex,lcd-olinuxino to DT Schema")
+
+Upstream: not submitted yet
+---
+ .../devicetree/bindings/display/panel/olimex,lcd-olinuxino.yaml  | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/display/panel/olimex,lcd-olinuxino.yaml b/Documentation/devicetree/bindings/display/panel/olimex,lcd-olinuxino.yaml
+index e5d8785fdf90..c027dfca03a5 100644
+--- a/Documentation/devicetree/bindings/display/panel/olimex,lcd-olinuxino.yaml
++++ b/Documentation/devicetree/bindings/display/panel/olimex,lcd-olinuxino.yaml
+@@ -43,6 +43,7 @@ properties:
+ 
+   backlight: true
+   enable-gpios: true
++  port: true
+   power-supply: true
+ 
+ required:
+-- 
+2.47.3
+

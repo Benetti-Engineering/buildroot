@@ -1,0 +1,40 @@
+From a64e1c9d4feeddae256da732820f7295cdccb063 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 22:37:04 +0100
+Subject: [PATCH] ARM: dts: sun8i: a33-olinuxino: Add the U-Boot button
+
+The button marked UBOOT is connected to LRADC0, with a 100 kOhm pull-up
+to ALDO3 and 6.81 kOhm in series with the button. ALDO3 is at 3.3 V, so
+the input is at 210 mV when the button is pressed.
+
+Upstream: not submitted yet
+---
+ arch/arm/boot/dts/allwinner/sun8i-a33-olinuxino.dts | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/arch/arm/boot/dts/allwinner/sun8i-a33-olinuxino.dts b/arch/arm/boot/dts/allwinner/sun8i-a33-olinuxino.dts
+index 09699d370dd5..bbea28768cbf 100644
+--- a/arch/arm/boot/dts/allwinner/sun8i-a33-olinuxino.dts
++++ b/arch/arm/boot/dts/allwinner/sun8i-a33-olinuxino.dts
+@@ -85,6 +85,18 @@ &ehci0 {
+ 	status = "okay";
+ };
+ 
++&lradc {
++	vref-supply = <&reg_aldo3>;
++	status = "okay";
++
++	button-210 {
++		label = "U-Boot";
++		linux,code = <KEY_SETUP>;
++		channel = <0>;
++		voltage = <210398>;
++	};
++};
++
+ &mmc0 {
+ 	vmmc-supply = <&reg_dcdc1>;
+ 	bus-width = <4>;
+-- 
+2.47.3
+

@@ -1,0 +1,121 @@
+From 99d3016a2f7818edd533b490b790bfc12a630718 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 22:37:42 +0100
+Subject: [PATCH] ARM: dts: sun8i: a33-olinuxino: Add an overlay for the
+ LCD-OLinuXino
+
+The LCD connector of the A33-OLinuXino takes the LCD-OLinuXino panels of
+Olimex, which are sold separately. They have an EEPROM with their
+timings on I2C0, read by the olimex,lcd-olinuxino driver, so a single
+overlay is enough for all of them.
+
+The panel is powered by DC1SW and enabled by PB2, and the backlight uses
+PWM0. DC1SW also supplies the EEPROM, which the driver reads before it
+enables the panel supply, so keep it always on.
+
+Upstream: not submitted yet
+---
+ arch/arm/boot/dts/allwinner/Makefile          |  3 +
+ .../allwinner/sun8i-a33-olinuxino-lcd.dtso    | 69 +++++++++++++++++++
+ 2 files changed, 72 insertions(+)
+ create mode 100644 arch/arm/boot/dts/allwinner/sun8i-a33-olinuxino-lcd.dtso
+
+diff --git a/arch/arm/boot/dts/allwinner/Makefile b/arch/arm/boot/dts/allwinner/Makefile
+index 75b2b6a2f7a6..83bee404dd52 100644
+--- a/arch/arm/boot/dts/allwinner/Makefile
++++ b/arch/arm/boot/dts/allwinner/Makefile
+@@ -220,6 +220,7 @@ dtb-$(CONFIG_MACH_SUN8I) += \
+ 	sun8i-a33-inet-d978-rev2.dtb \
+ 	sun8i-a33-ippo-q8h-v1.2.dtb \
+ 	sun8i-a33-olinuxino.dtb \
++	sun8i-a33-olinuxino-lcd.dtb \
+ 	sun8i-a33-q8-tablet.dtb \
+ 	sun8i-a33-sinlinx-sina33.dtb \
+ 	sun8i-a33-vstar.dtb \
+@@ -275,6 +276,8 @@ dtb-$(CONFIG_MACH_SUN8I) += \
+ 	sun8i-v3s-licheepi-zero-dock.dtb \
+ 	sun8i-v3s-netcube-kumquat.dtb \
+ 	sun8i-v40-bananapi-m2-berry.dtb
++sun8i-a33-olinuxino-lcd-dtbs += \
++	sun8i-a33-olinuxino.dtb sun8i-a33-olinuxino-lcd.dtbo
+ sun8i-h2-plus-orangepi-zero-interface-board-dtbs += \
+ 	sun8i-h2-plus-orangepi-zero.dtb sun8i-orangepi-zero-interface-board.dtbo
+ sun8i-h3-orangepi-zero-plus2-interface-board-dtbs += \
+diff --git a/arch/arm/boot/dts/allwinner/sun8i-a33-olinuxino-lcd.dtso b/arch/arm/boot/dts/allwinner/sun8i-a33-olinuxino-lcd.dtso
+new file mode 100644
+index 000000000000..a1db502e25c7
+--- /dev/null
++++ b/arch/arm/boot/dts/allwinner/sun8i-a33-olinuxino-lcd.dtso
+@@ -0,0 +1,69 @@
++// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
++/*
++ * LCD-OLinuXino panels on the LCD connector of the A33-OLinuXino.
++ *
++ * The EEPROM of the panel has its timings, so this works with all of the
++ * panels. The touch controller depends on the model and is not described.
++ */
++
++/dts-v1/;
++/plugin/;
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/pwm/pwm.h>
++
++&{/} {
++	backlight: backlight {
++		compatible = "pwm-backlight";
++		pwms = <&pwm 0 50000 PWM_POLARITY_INVERTED>;
++		brightness-levels = <0 10 20 30 40 50 60 70 80 90 100>;
++		default-brightness-level = <8>;
++	};
++};
++
++&de {
++	status = "okay";
++};
++
++&i2c0 {
++	#address-cells = <1>;
++	#size-cells = <0>;
++	status = "okay";
++
++	panel@50 {
++		compatible = "olimex,lcd-olinuxino";
++		reg = <0x50>;
++		backlight = <&backlight>;
++		enable-gpios = <&pio 1 2 GPIO_ACTIVE_HIGH>; /* PB2 */
++		power-supply = <&reg_dc1sw>;
++
++		port {
++			panel_input: endpoint {
++				remote-endpoint = <&tcon0_out_panel>;
++			};
++		};
++	};
++};
++
++&pwm {
++	pinctrl-names = "default";
++	pinctrl-0 = <&pwm0_pin>;
++	status = "okay";
++};
++
++/* It also supplies the EEPROM, which is read before the panel is enabled */
++&reg_dc1sw {
++	regulator-always-on;
++};
++
++&tcon0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&lcd_rgb666_pins>;
++	status = "okay";
++};
++
++&tcon0_out {
++	tcon0_out_panel: endpoint {
++		remote-endpoint = <&panel_input>;
++	};
++};
+-- 
+2.47.3
+

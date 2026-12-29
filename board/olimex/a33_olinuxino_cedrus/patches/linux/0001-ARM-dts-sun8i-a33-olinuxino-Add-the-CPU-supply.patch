@@ -1,0 +1,39 @@
+From 25e6e25527826c9e154e119b93fe403597583e7f Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 22:37:01 +0100
+Subject: [PATCH] ARM: dts: sun8i: a33-olinuxino: Add the CPU supply
+
+The CPU voltage of the A33-OLinuXino comes from DCDC3 of the AXP223
+(VDD-CPU in the schematic), but the CPU node has no supply. cpufreq then
+changes the frequency according to the operating points of the A33 and
+leaves the voltage as the bootloader set it. The operating points need
+from 1.04 V to 1.2 V, so the CPU can run at 1008 MHz with too low a
+voltage, or at the lowest frequency with a higher one than needed.
+
+Add the supply, as on the other A33 boards.
+
+Fixes: 03749eb88e63 ("ARM: dts: sun8i: add opp-v2 table for A33")
+
+Upstream: not submitted yet
+---
+ arch/arm/boot/dts/allwinner/sun8i-a33-olinuxino.dts | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/arch/arm/boot/dts/allwinner/sun8i-a33-olinuxino.dts b/arch/arm/boot/dts/allwinner/sun8i-a33-olinuxino.dts
+index 6fee8f133508..09699d370dd5 100644
+--- a/arch/arm/boot/dts/allwinner/sun8i-a33-olinuxino.dts
++++ b/arch/arm/boot/dts/allwinner/sun8i-a33-olinuxino.dts
+@@ -73,6 +73,10 @@ &codec {
+ 	status = "okay";
+ };
+ 
++&cpu0 {
++	cpu-supply = <&reg_dcdc3>;
++};
++
+ &dai {
+ 	status = "okay";
+ };
+-- 
+2.47.3
+

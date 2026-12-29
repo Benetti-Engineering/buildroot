@@ -1,0 +1,2 @@
+# Test image: root has no password, so listen only on the USB network
+DROPBEAR_ARGS="-B -p 192.168.7.2:22"
