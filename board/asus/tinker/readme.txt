@@ -61,6 +61,23 @@ is loaded at boot. To pair with a device:
   [bluetooth]# scan on
   [bluetooth]# pair <address>
 
+Video codecs
+============
+
+The image has GStreamer with the plugins for the hardware codecs. To see
+the video devices and the elements for them:
+
+  # v4l2-ctl --list-devices
+  # gst-inspect-1.0 v4l2codecs
+  # gst-inspect-1.0 video4linux2
+
+To play the video of a H.264 file on HDMI:
+
+  # gst-launch-1.0 filesrc location=video.mp4 ! qtdemux ! h264parse ! \
+      v4l2slh264dec ! kmssink
+
+For HEVC use h265parse and v4l2slh265dec instead.
+
 NOTE:
 USB power supply requires more than the standard 500mA USB current, so
 this board must be supplied from a capable port or from an external
