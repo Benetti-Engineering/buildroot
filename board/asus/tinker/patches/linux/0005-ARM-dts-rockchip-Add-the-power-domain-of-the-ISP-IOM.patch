@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 22:30:39 +0100
+Subject: [PATCH] ARM: dts: rockchip: Add the power domain of the ISP IOMMU on
+ rk3288
+
+The ISP and its IOMMU are in the VIO power domain, but the node of the
+IOMMU doesn't say so. The IOMMU isn't used yet, so nothing is broken, but
+its registers can't be accessed when the domain is off.
+
+Fixes: 1cc47e63599c ("ARM: dts: rockchip: add more iommu nodes on rk3288")
+
+Upstream: not submitted yet
+---
+ arch/arm/boot/dts/rockchip/rk3288.dtsi | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/arch/arm/boot/dts/rockchip/rk3288.dtsi b/arch/arm/boot/dts/rockchip/rk3288.dtsi
+index 4f2c048aee54..4fa76d42275f 100644
+--- a/arch/arm/boot/dts/rockchip/rk3288.dtsi
++++ b/arch/arm/boot/dts/rockchip/rk3288.dtsi
+@@ -999,6 +999,7 @@ isp_mmu: iommu@ff914000 {
+ 		clocks = <&cru ACLK_ISP>, <&cru HCLK_ISP>;
+ 		clock-names = "aclk", "iface";
+ 		#iommu-cells = <0>;
++		power-domains = <&power RK3288_PD_VIO>;
+ 		rockchip,disable-mmu-reset;
+ 		status = "disabled";
+ 	};
+-- 
+2.47.3
+

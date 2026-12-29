@@ -86,10 +86,12 @@ For HEVC use h265parse and v4l2slh265dec instead.
 Device tree overlays
 ====================
 
-Two overlays are installed in /boot, but not applied:
+Four overlays are installed in /boot, but not applied:
 
   rk3288-tinker-header.dtbo     I2C1, I2C4 and SPI2 on the 40-pin header
   rk3288-tinker-rpi-7inch.dtbo  Raspberry Pi 7" touch display (800x480)
+  rk3288-tinker-ov5647.dtbo     Raspberry Pi Camera Module 1
+  rk3288-tinker-imx219.dtbo     Raspberry Pi Camera Module 2
 
 To apply one or more of them, add this line to the entry in
 /boot/extlinux/extlinux.conf and reboot:
@@ -98,6 +100,11 @@ To apply one or more of them, add this line to the entry in
 
 Apply the one for the display only with the display connected: without it
 the display driver keeps waiting for it and HDMI doesn't work either.
+
+Apply only one of the two for the cameras. To see the camera and the
+devices to capture from:
+
+  # media-ctl -p
 
 NOTE:
 USB power supply requires more than the standard 500mA USB current, so

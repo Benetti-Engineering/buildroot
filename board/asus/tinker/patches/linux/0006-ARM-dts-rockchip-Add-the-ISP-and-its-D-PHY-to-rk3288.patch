@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 22:30:40 +0100
+Subject: [PATCH] ARM: dts: rockchip: Add the ISP and its D-PHY to rk3288
+
+Add the nodes of the ISP and of the D-PHY that connects it to the MIPI
+sensors.
+
+Upstream: not submitted yet
+---
+ arch/arm/boot/dts/rockchip/rk3288.dtsi | 33 ++++++++++++++++++++++++++
+ 1 file changed, 33 insertions(+)
+
+diff --git a/arch/arm/boot/dts/rockchip/rk3288.dtsi b/arch/arm/boot/dts/rockchip/rk3288.dtsi
+index 4fa76d42275f..cdd799ea8819 100644
+--- a/arch/arm/boot/dts/rockchip/rk3288.dtsi
++++ b/arch/arm/boot/dts/rockchip/rk3288.dtsi
+@@ -894,6 +894,15 @@ io_domains: io-domains {
+ 			status = "disabled";
+ 		};
+ 
++		mipi_dphy_rx0: mipi-dphy-rx0 {
++			compatible = "rockchip,rk3288-mipi-dphy-rx0";
++			clocks = <&cru SCLK_MIPIDSI_24M>, <&cru PCLK_MIPI_CSI>;
++			clock-names = "dphy-ref", "pclk";
++			power-domains = <&power RK3288_PD_VIO>;
++			#phy-cells = <0>;
++			status = "disabled";
++		};
++
+ 		usbphy: usbphy {
+ 			compatible = "rockchip,rk3288-usb-phy";
+ 			#address-cells = <1>;
+@@ -992,6 +1001,30 @@ iep_mmu: iommu@ff900800 {
+ 		status = "disabled";
+ 	};
+ 
++	isp: isp@ff910000 {
++		compatible = "rockchip,rk3288-cif-isp";
++		reg = <0x0 0xff910000 0x0 0x4000>;
++		interrupts = <GIC_SPI 14 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cru SCLK_ISP>, <&cru ACLK_ISP>, <&cru HCLK_ISP>;
++		clock-names = "isp", "aclk", "hclk";
++		assigned-clocks = <&cru SCLK_ISP>;
++		assigned-clock-rates = <400000000>;
++		iommus = <&isp_mmu>;
++		phys = <&mipi_dphy_rx0>;
++		phy-names = "dphy";
++		power-domains = <&power RK3288_PD_VIO>;
++		status = "disabled";
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@0 {
++				reg = <0>;
++			};
++		};
++	};
++
+ 	isp_mmu: iommu@ff914000 {
+ 		compatible = "rockchip,iommu";
+ 		reg = <0x0 0xff914000 0x0 0x100>, <0x0 0xff915000 0x0 0x100>;
+-- 
+2.47.3
+

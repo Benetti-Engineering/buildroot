@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 22:30:28 +0100
+Subject: [PATCH] media: rkisp1: Add support for the RK3288
+
+The RK3288 has the same version of the ISP as the RK3399, with a single
+interrupt. Add its compatible.
+
+Upstream: not submitted yet
+---
+ .../platform/rockchip/rkisp1/rkisp1-dev.c     | 21 +++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+diff --git a/drivers/media/platform/rockchip/rkisp1/rkisp1-dev.c b/drivers/media/platform/rockchip/rkisp1/rkisp1-dev.c
+index f90e01301943..a46ab1bb3e4c 100644
+--- a/drivers/media/platform/rockchip/rkisp1/rkisp1-dev.c
++++ b/drivers/media/platform/rockchip/rkisp1/rkisp1-dev.c
+@@ -510,6 +510,23 @@ static const struct rkisp1_info px30_isp_info = {
+ 	.max_height = 2448,
+ };
+ 
++static const struct rkisp1_isr_data rk3288_isp_isrs[] = {
++	{ NULL, rkisp1_isr, BIT(RKISP1_IRQ_ISP) | BIT(RKISP1_IRQ_MI) | BIT(RKISP1_IRQ_MIPI) },
++};
++
++static const struct rkisp1_info rk3288_isp_info = {
++	.num_clocks = 3,
++	.isrs = rk3288_isp_isrs,
++	.isr_size = ARRAY_SIZE(rk3288_isp_isrs),
++	.isp_ver = RKISP1_V10,
++	.features = RKISP1_FEATURE_MIPI_CSI2
++		  | RKISP1_FEATURE_SELF_PATH
++		  | RKISP1_FEATURE_DUAL_CROP
++		  | RKISP1_FEATURE_BLS,
++	.max_width = 4416,
++	.max_height = 3312,
++};
++
+ static const struct rkisp1_isr_data rk3399_isp_isrs[] = {
+ 	{ NULL, rkisp1_isr, BIT(RKISP1_IRQ_ISP) | BIT(RKISP1_IRQ_MI) | BIT(RKISP1_IRQ_MIPI) },
+ };
+@@ -557,6 +574,10 @@ static const struct of_device_id rkisp1_of_match[] = {
+ 		.compatible = "rockchip,px30-cif-isp",
+ 		.data = &px30_isp_info,
+ 	},
++	{
++		.compatible = "rockchip,rk3288-cif-isp",
++		.data = &rk3288_isp_info,
++	},
+ 	{
+ 		.compatible = "rockchip,rk3399-cif-isp",
+ 		.data = &rk3399_isp_info,
+-- 
+2.47.3
+
