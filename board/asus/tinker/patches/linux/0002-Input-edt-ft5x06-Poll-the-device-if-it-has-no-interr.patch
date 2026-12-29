@@ -1,0 +1,168 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 22:06:34 +0100
+Subject: [PATCH] Input: edt-ft5x06 - Poll the device if it has no interrupt
+
+The Raspberry Pi 7" touch display has a FT5406, but the interrupt line
+isn't on its connector, so the driver can't be used with it.
+
+Poll the controller every 17 ms if the device has no interrupt. The
+release of a contact can be missed between two polls, so drop in the
+input core the contacts that are no longer reported.
+
+Upstream: not submitted yet
+---
+ drivers/input/touchscreen/edt-ft5x06.c | 67 ++++++++++++++++++++------
+ 1 file changed, 51 insertions(+), 16 deletions(-)
+
+diff --git a/drivers/input/touchscreen/edt-ft5x06.c b/drivers/input/touchscreen/edt-ft5x06.c
+index e69d64c3db2d..1f7d3d7118ac 100644
+--- a/drivers/input/touchscreen/edt-ft5x06.c
++++ b/drivers/input/touchscreen/edt-ft5x06.c
+@@ -74,6 +74,8 @@
+ #define EDT_RAW_DATA_RETRIES		100
+ #define EDT_RAW_DATA_DELAY		1000 /* usec */
+ 
++#define EDT_POLL_INTERVAL_MS		17
++
+ #define EDT_DEFAULT_NUM_X		1024
+ #define EDT_DEFAULT_NUM_Y		1024
+ 
+@@ -341,6 +343,9 @@ static irqreturn_t edt_ft5x06_ts_isr(int irq, void *dev_id)
+ 					       x, y, true);
+ 	}
+ 
++	/* Release the contacts that are gone since the last poll */
++	if (!tsdata->client->irq)
++		input_mt_sync_frame(tsdata->input);
+ 	input_mt_report_pointer_emulation(tsdata->input, true);
+ 	input_sync(tsdata->input);
+ 
+@@ -348,6 +353,14 @@ static irqreturn_t edt_ft5x06_ts_isr(int irq, void *dev_id)
+ 	return IRQ_HANDLED;
+ }
+ 
++static void edt_ft5x06_ts_poll(struct input_dev *input)
++{
++	struct edt_ft5x06_ts_data *tsdata = input_get_drvdata(input);
++
++	if (!tsdata->factory_mode)
++		edt_ft5x06_ts_isr(0, tsdata);
++}
++
+ struct edt_ft5x06_attribute {
+ 	struct device_attribute dattr;
+ 	size_t field_offset;
+@@ -601,7 +614,8 @@ static int edt_ft5x06_factory_mode(struct edt_ft5x06_ts_data *tsdata)
+ 		return -EINVAL;
+ 	}
+ 
+-	disable_irq(client->irq);
++	if (client->irq)
++		disable_irq(client->irq);
+ 
+ 	if (!tsdata->raw_buffer) {
+ 		tsdata->raw_bufsize = tsdata->num_x * tsdata->num_y *
+@@ -644,7 +658,8 @@ static int edt_ft5x06_factory_mode(struct edt_ft5x06_ts_data *tsdata)
+ 	kfree(tsdata->raw_buffer);
+ 	tsdata->raw_buffer = NULL;
+ 	tsdata->factory_mode = false;
+-	enable_irq(client->irq);
++	if (client->irq)
++		enable_irq(client->irq);
+ 
+ 	return error;
+ }
+@@ -685,7 +700,8 @@ static int edt_ft5x06_work_mode(struct edt_ft5x06_ts_data *tsdata)
+ 	tsdata->raw_buffer = NULL;
+ 
+ 	edt_ft5x06_restore_reg_parameters(tsdata);
+-	enable_irq(client->irq);
++	if (client->irq)
++		enable_irq(client->irq);
+ 
+ 	return 0;
+ }
+@@ -1121,6 +1137,7 @@ static int edt_ft5x06_ts_probe(struct i2c_client *client)
+ 	unsigned int val;
+ 	struct input_dev *input;
+ 	unsigned long irq_flags;
++	unsigned int mt_flags = INPUT_MT_DIRECT;
+ 	int error;
+ 	u32 report_rate;
+ 
+@@ -1300,24 +1317,40 @@ static int edt_ft5x06_ts_probe(struct i2c_client *client)
+ 
+ 	touchscreen_parse_properties(input, true, &tsdata->prop);
+ 
++	/* A release can be missed between two polls */
++	if (!client->irq)
++		mt_flags |= INPUT_MT_DROP_UNUSED;
++
+ 	error = input_mt_init_slots(input, tsdata->max_support_points,
+-				    INPUT_MT_DIRECT);
++				    mt_flags);
+ 	if (error) {
+ 		dev_err(&client->dev, "Unable to init MT slots.\n");
+ 		return error;
+ 	}
+ 
+-	irq_flags = irq_get_trigger_type(client->irq);
+-	if (irq_flags == IRQF_TRIGGER_NONE)
+-		irq_flags = IRQF_TRIGGER_FALLING;
+-	irq_flags |= IRQF_ONESHOT;
++	if (client->irq) {
++		irq_flags = irq_get_trigger_type(client->irq);
++		if (irq_flags == IRQF_TRIGGER_NONE)
++			irq_flags = IRQF_TRIGGER_FALLING;
++		irq_flags |= IRQF_ONESHOT;
+ 
+-	error = devm_request_threaded_irq(&client->dev, client->irq,
+-					  NULL, edt_ft5x06_ts_isr, irq_flags,
+-					  client->name, tsdata);
+-	if (error) {
+-		dev_err(&client->dev, "Unable to request touchscreen IRQ.\n");
+-		return error;
++		error = devm_request_threaded_irq(&client->dev, client->irq,
++						  NULL, edt_ft5x06_ts_isr, irq_flags,
++						  client->name, tsdata);
++		if (error) {
++			dev_err(&client->dev, "Unable to request touchscreen IRQ.\n");
++			return error;
++		}
++	} else {
++		input_set_drvdata(input, tsdata);
++
++		error = input_setup_polling(input, edt_ft5x06_ts_poll);
++		if (error) {
++			dev_err(&client->dev, "Unable to set up polling.\n");
++			return error;
++		}
++
++		input_set_poll_interval(input, EDT_POLL_INTERVAL_MS);
+ 	}
+ 
+ 	error = input_register_device(input);
+@@ -1370,7 +1403,8 @@ static int edt_ft5x06_ts_suspend(struct device *dev)
+ 	 * settings. Disable the irq to avoid adjusting each host till the
+ 	 * device is back in a full functional state.
+ 	 */
+-	disable_irq(tsdata->client->irq);
++	if (tsdata->client->irq)
++		disable_irq(tsdata->client->irq);
+ 
+ 	gpiod_set_value_cansleep(reset_gpio, 1);
+ 	usleep_range(1000, 2000);
+@@ -1432,7 +1466,8 @@ static int edt_ft5x06_ts_resume(struct device *dev)
+ 		msleep(300);
+ 
+ 		edt_ft5x06_restore_reg_parameters(tsdata);
+-		enable_irq(tsdata->client->irq);
++		if (tsdata->client->irq)
++			enable_irq(tsdata->client->irq);
+ 
+ 		if (tsdata->factory_mode)
+ 			ret = edt_ft5x06_factory_mode(tsdata);
+-- 
+2.47.3
+
