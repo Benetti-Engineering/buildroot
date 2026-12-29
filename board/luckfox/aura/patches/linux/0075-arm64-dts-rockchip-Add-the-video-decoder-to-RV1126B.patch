@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 17:11:42 +0100
+Subject: [PATCH] arm64: dts: rockchip: Add the video decoder to RV1126B
+
+Add the video decoder and its IOMMU. Both are in the VDO power domain.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/arm64/boot/dts/rockchip/rv1126b.dtsi | 31 +++++++++++++++++++++++
+ 1 file changed, 31 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/rockchip/rv1126b.dtsi b/arch/arm64/boot/dts/rockchip/rv1126b.dtsi
+index b66ab7196440..b2af02ebad9e 100644
+--- a/arch/arm64/boot/dts/rockchip/rv1126b.dtsi
++++ b/arch/arm64/boot/dts/rockchip/rv1126b.dtsi
+@@ -1490,6 +1490,37 @@ dsi_out: port@1 {
+ 			};
+ 		};
+ 
++		vdec: video-codec@22140000 {
++			compatible = "rockchip,rv1126b-vdec";
++			reg = <0x0 0x22140000 0x0 0x100>,
++			      <0x0 0x22140100 0x0 0x500>,
++			      <0x0 0x22140600 0x0 0x100>;
++			reg-names = "link", "function", "cache";
++			interrupts = <GIC_SPI 137 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru ACLK_RKVDEC>, <&cru HCLK_RKVDEC>,
++				 <&cru CLK_HEVC_CA_RKVDEC>;
++			clock-names = "axi", "ahb", "hevc_cabac";
++			assigned-clocks = <&cru ACLK_RKVDEC_ROOT>;
++			assigned-clock-rates = <300000000>;
++			iommus = <&vdec_mmu>;
++			power-domains = <&power RV1126B_PD_VDO>;
++			resets = <&cru SRST_A_RKVDEC>, <&cru SRST_H_RKVDEC>,
++				 <&cru SRST_HEVC_CA_RKVDEC>;
++			reset-names = "axi", "ahb", "hevc_cabac";
++			status = "disabled";
++		};
++
++		vdec_mmu: iommu@22140800 {
++			compatible = "rockchip,rv1126b-iommu", "rockchip,rk3568-iommu";
++			reg = <0x0 0x22140800 0x0 0x40>, <0x0 0x22140900 0x0 0x40>;
++			interrupts = <GIC_SPI 138 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru ACLK_RKVDEC>, <&cru HCLK_RKVDEC>;
++			clock-names = "aclk", "iface";
++			power-domains = <&power RV1126B_PD_VDO>;
++			#iommu-cells = <0>;
++			status = "disabled";
++		};
++
+ 		vop: vop@22150000 {
+ 			compatible = "rockchip,rv1126b-vop";
+ 			reg = <0x0 0x22150000 0x0 0x300>, <0x0 0x22150a00 0x0 0x400>;

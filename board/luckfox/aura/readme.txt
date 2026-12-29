@@ -76,6 +76,14 @@ of the sensor. With BR2_PACKAGE_LIBV4L and BR2_PACKAGE_LIBV4L_UTILS:
   # media-ctl -p
   # v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=10 --stream-to=frames.raw
 
+Video decoder
+=============
+
+The hardware video decoder is a stateless V4L2 decoder for H.264. It needs a
+player that supports such decoders, for example GStreamer with v4l2slh264dec
+(BR2_PACKAGE_GST1_PLUGINS_BAD_PLUGIN_V4L2CODECS) or FFmpeg with v4l2-request.
+HEVC is not supported.
+
 CPU frequency
 =============
 
@@ -102,5 +110,5 @@ What is not supported
 
 Wi-Fi and Bluetooth: the SDIO and UART buses of the module are enabled, but
 there is no driver for the module itself. The regulator of the CPU cores, the
-video codec, the ISP and the NPU. The kernel patches add the MIPI DSI display
+video encoder, HEVC decoding, the ISP and the NPU. The kernel patches add the MIPI DSI display
 path of the SoC, but no panel is described in the device tree.
