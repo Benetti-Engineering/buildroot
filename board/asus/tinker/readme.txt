@@ -50,6 +50,17 @@ Then connect to it:
   # wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant.conf
   # udhcpc -i wlan0
 
+Bluetooth
+=========
+
+The Bluetooth half of the RTL8723BS is on UART0, driven by hci_uart, that
+is loaded at boot. To pair with a device:
+
+  # bluetoothctl
+  [bluetooth]# power on
+  [bluetooth]# scan on
+  [bluetooth]# pair <address>
+
 NOTE:
 USB power supply requires more than the standard 500mA USB current, so
 this board must be supplied from a capable port or from an external
