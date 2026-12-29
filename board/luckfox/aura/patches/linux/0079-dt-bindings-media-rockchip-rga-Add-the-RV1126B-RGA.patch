@@ -1,0 +1,30 @@
+From 772ac2f1d100a5c5aa37ed0ae68de3c1d13499dd Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 22:31:14 +0100
+Subject: [PATCH] dt-bindings: media: rockchip-rga: Add the RV1126B RGA
+
+The RV1126B has an RGA2 core behind an IOMMU. The registers that hold the
+page table addresses of the internal MMU in the older cores have another
+meaning there, so it is not compatible with them.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ Documentation/devicetree/bindings/media/rockchip-rga.yaml | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/media/rockchip-rga.yaml b/Documentation/devicetree/bindings/media/rockchip-rga.yaml
+index 7bd92f733666..d4970cd2c033 100644
+--- a/Documentation/devicetree/bindings/media/rockchip-rga.yaml
++++ b/Documentation/devicetree/bindings/media/rockchip-rga.yaml
+@@ -25,6 +25,7 @@ properties:
+       - const: rockchip,rk3288-rga
+       - const: rockchip,rk3399-rga
+       - const: rockchip,rk3588-rga3
++      - const: rockchip,rv1126b-rga
+       - items:
+           - enum:
+               - rockchip,rk3228-rga
+-- 
+2.47.3
+

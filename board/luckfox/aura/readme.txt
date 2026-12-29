@@ -84,6 +84,20 @@ needs a player that supports such decoders, for example GStreamer with
 v4l2slh264dec and v4l2slh265dec (BR2_PACKAGE_GST1_PLUGINS_BAD_PLUGIN_V4L2CODECS)
 or FFmpeg with v4l2-request.
 
+2D graphics engine
+==================
+
+The RGA scales, rotates, flips and converts pictures of up to 4096x4096. It is
+a V4L2 memory-to-memory device, "v4l2-ctl --list-devices" shows it as
+rockchip-rga. GStreamer uses it as v4l2convert. To scale and convert one test
+picture with BR2_PACKAGE_LIBV4L and BR2_PACKAGE_LIBV4L_UTILS, if it is
+/dev/video1:
+
+  # v4l2-ctl -d /dev/video1 \
+      --set-fmt-video-out=width=1280,height=720,pixelformat=NV12 \
+      --set-fmt-video=width=640,height=360,pixelformat=BGR3 \
+      --stream-mmap --stream-out-mmap --stream-count=1 --stream-to=out.raw
+
 CPU frequency
 =============
 

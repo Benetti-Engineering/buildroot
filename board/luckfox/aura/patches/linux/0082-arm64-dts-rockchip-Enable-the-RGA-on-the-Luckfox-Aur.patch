@@ -1,0 +1,35 @@
+From f7065b6dd56dcd5d0c99ca55479378b73b316a99 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 22:31:16 +0100
+Subject: [PATCH] arm64: dts: rockchip: Enable the RGA on the Luckfox Aura
+
+Enable the 2D graphics engine and its IOMMU.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura.dts | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura.dts b/arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura.dts
+index 1fbebabb1e07..8aa91bce98ee 100644
+--- a/arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura.dts
++++ b/arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura.dts
+@@ -356,6 +356,14 @@ &pwm1_ch1 {
+ 	status = "okay";
+ };
+ 
++&rga {
++	status = "okay";
++};
++
++&rga_mmu {
++	status = "okay";
++};
++
+ &rtc {
+ 	status = "okay";
+ };
+-- 
+2.47.3
+

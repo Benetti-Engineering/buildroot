@@ -1,0 +1,359 @@
+From 4fab4fbab65e36dfa3b321e674d8e9a9e94d2eb7 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 22:31:15 +0100
+Subject: [PATCH] media: rockchip: rga: Add support for the RV1126B
+
+The RGA of the RV1126B is a newer revision of the RGA2. The command layout
+is mostly the same, with these differences:
+
+- It has no internal MMU, it is behind an IOMMU. The registers of the page
+  table addresses are gone, and one of them now tells the IOMMU prefetch
+  where the destination ends when it is written in columns.
+- The driver writes the command to the registers instead of having the
+  core fetch it from memory, as the vendor driver does when the core is
+  behind an IOMMU. Such a job signals the end of the frame, not the end of
+  the command list, and only if the command asks for it.
+- The output of the colour conversion is clipped to a range that has to be
+  set.
+- The bicubic vertical scaler holds lines of up to 1992 pixels. Use the
+  bilinear one for wider lines.
+- The alpha swap of the 16 bit formats with alpha is inverted on input, and
+  the U/V swap of planar 4:2:0 on output. Both follow the vendor driver.
+
+The core reads pictures of up to 8192x8192 and writes up to 4096x4096. The
+driver has one limit for both sides, use the lower one.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/media/platform/rockchip/rga/rga-hw.c | 161 +++++++++++++++++++
+ drivers/media/platform/rockchip/rga/rga-hw.h |  45 +++++-
+ drivers/media/platform/rockchip/rga/rga.c    |   4 +
+ drivers/media/platform/rockchip/rga/rga.h    |   1 +
+ 4 files changed, 207 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/media/platform/rockchip/rga/rga-hw.c b/drivers/media/platform/rockchip/rga/rga-hw.c
+index 2e7ec8b7c20f..8a583d872fd3 100644
+--- a/drivers/media/platform/rockchip/rga/rga-hw.c
++++ b/drivers/media/platform/rockchip/rga/rga-hw.c
+@@ -4,6 +4,9 @@
+  * Author: Jacob Chen <jacob-chen@iotwrt.com>
+  */
+ 
++#include <linux/align.h>
++#include <linux/bitfield.h>
++#include <linux/minmax.h>
+ #include <linux/pm_runtime.h>
+ 
+ #include "rga-hw.h"
+@@ -457,6 +460,133 @@ static void rga_hw_start(struct rockchip_rga *rga,
+ 	rga_write(rga, RGA_CMD_CTRL, 0x1);
+ }
+ 
++static void rv1126b_rga_setup_cmdbuf(struct rga_ctx *ctx)
++{
++	u32 *dest = ctx->cmdbuf_virt;
++	union rga_mode_ctrl mode;
++	struct rga_fmt *out_fmt = ctx->out.fmt;
++	struct rga_fmt *in_fmt = ctx->in.fmt;
++	union rga_src_info src_info;
++	union rga_dst_info dst_info;
++	unsigned int width;
++
++	rga_hw_setup_cmdbuf(ctx);
++
++	/* A job started by register writes only signals the end of the frame */
++	mode.val = dest[(RGA_MODE_CTRL - RGA_MODE_BASE_REG) >> 2];
++	mode.data.intr_cf_en = 1;
++	dest[(RGA_MODE_CTRL - RGA_MODE_BASE_REG) >> 2] = mode.val;
++
++	/*
++	 * The vertical scaler runs after the horizontal downscaler, and its
++	 * bicubic filter can only hold lines of a limited width.
++	 */
++	src_info.val = dest[(RGA_SRC_INFO - RGA_MODE_BASE_REG) >> 2];
++	if (ctx->rotate == 90 || ctx->rotate == 270)
++		width = min(ctx->in.crop.width, ctx->out.crop.height);
++	else
++		width = min(ctx->in.crop.width, ctx->out.crop.width);
++	if (src_info.data.vscl_mode == RGA_SRC_VSCL_MODE_UP &&
++	    width > RGA_SRC_VSP_BICUBIC_MAX_WIDTH)
++		src_info.data.vsp_mode = RGA_SRC_VSP_MODE_BILINEAR;
++
++	/* The alpha bits of the 16 bit formats are swapped, but only on input */
++	if (in_fmt->hw_format == RGA_COLOR_FMT_ABGR1555 ||
++	    in_fmt->hw_format == RGA_COLOR_FMT_ABGR4444)
++		src_info.data.swap |= RGA_COLOR_ALPHA_SWAP;
++	dest[(RGA_SRC_INFO - RGA_MODE_BASE_REG) >> 2] = src_info.val;
++
++	/* The U/V swap of planar 4:2:0 is inverted, but only on output */
++	if (out_fmt->hw_format == RGA_COLOR_FMT_YUV420P) {
++		dst_info.val = dest[(RGA_DST_INFO - RGA_MODE_BASE_REG) >> 2];
++		dst_info.data.swap ^= RGA_COLOR_UV_SWAP;
++		dest[(RGA_DST_INFO - RGA_MODE_BASE_REG) >> 2] = dst_info.val;
++	}
++}
++
++/* First prefetch block above the address, for writes that go upwards */
++static u32 rv1126b_rga_prefetch_up(u32 addr)
++{
++	if (addr > RGA_PREFETCH_MAX)
++		return RGA_PREFETCH_MAX;
++
++	return max(ALIGN(addr, RGA_PREFETCH_SIZE), RGA_PREFETCH_SIZE);
++}
++
++/*
++ * When the picture is rotated by 90 or 270 degrees the destination is written
++ * in columns. The IOMMU prefetch then needs to know the end of the buffer.
++ */
++static void rv1126b_rga_set_prefetch(struct rga_ctx *ctx, struct rga_addrs *addrs)
++{
++	struct v4l2_rect *crop = &ctx->out.crop;
++	struct rga_corners_addrs corners;
++	u32 *dest = ctx->cmdbuf_virt;
++	bool upwards = ctx->hflip;
++	u32 y = 0, uv = 0;
++
++	if (ctx->rotate == 270)
++		upwards = !upwards;
++
++	if (ctx->rotate == 90 || ctx->rotate == 270) {
++		corners = rga_get_corner_addrs(&ctx->out, addrs, crop->left, crop->top,
++					       crop->width, crop->height);
++
++		if (upwards) {
++			y = rv1126b_rga_prefetch_up(corners.left_top.y_addr);
++			uv = rv1126b_rga_prefetch_up(corners.left_top.u_addr);
++		} else {
++			y = ALIGN_DOWN((u32)corners.right_bottom.y_addr,
++				       RGA_PREFETCH_SIZE);
++			uv = ALIGN_DOWN((u32)corners.right_bottom.u_addr,
++					RGA_PREFETCH_SIZE);
++		}
++	}
++
++	dest[(RGA_PREFETCH_ADDR_TH - RGA_MODE_BASE_REG) >> 2] =
++		FIELD_PREP(RGA_PREFETCH_ADDR_TH_Y, y >> 16) |
++		FIELD_PREP(RGA_PREFETCH_ADDR_TH_UV, uv >> 16);
++}
++
++static void rv1126b_rga_start(struct rockchip_rga *rga,
++			      struct rga_vb_buffer *src, struct rga_vb_buffer *dst)
++{
++	u32 sys_ctrl = RGA_SYS_CTRL_AUTO_CKG | RGA_SYS_CTRL_AUTO_RST;
++	struct rga_ctx *ctx = rga->curr;
++	struct rga_fmt *out_fmt = ctx->out.fmt;
++	u32 *cmd = ctx->cmdbuf_virt;
++	unsigned int i;
++
++	rga_cmd_set_src_info(ctx, &src->dma_addrs);
++	rga_cmd_set_dst_info(ctx, &dst->dma_addrs);
++	rv1126b_rga_set_prefetch(ctx, &dst->dma_addrs);
++
++	/* Cb always goes to the first address, whatever the order in memory */
++	if (out_fmt->hw_format == RGA_COLOR_FMT_YUV420P &&
++	    out_fmt->color_swap == RGA_COLOR_UV_SWAP)
++		swap(cmd[(RGA_DST_CB_BASE_ADDR - RGA_MODE_BASE_REG) >> 2],
++		     cmd[(RGA_DST_CR_BASE_ADDR - RGA_MODE_BASE_REG) >> 2]);
++
++	/* Don't clip the output */
++	rga_write(rga, RGA_DST_CSC_00, FIELD_PREP(RGA_DST_CSC_CLIP_MAX, 0xff) |
++				       FIELD_PREP(RGA_DST_CSC_CLIP_MIN, 0));
++	rga_write(rga, RGA_DST_CSC_01, FIELD_PREP(RGA_DST_CSC_CLIP_MAX, 0xff) |
++				       FIELD_PREP(RGA_DST_CSC_CLIP_MIN, 0));
++
++	rga_write(rga, RGA_INT, RGA_INT_CLEAR_ALL);
++
++	/* Write the command to the registers instead of having it fetched */
++	rga_write(rga, RGA_SYS_CTRL, sys_ctrl);
++	rga_write(rga, RGA_CMD_BASE, 0);
++	rga_write(rga, RGA_CMD_CTRL,
++		  FIELD_PREP(RGA_CMD_CTRL_MAX_RD_OUTSTANDING, 0x3f));
++
++	for (i = 0; i < RGA_CMDBUF_SIZE / sizeof(*cmd); i++)
++		rga_write(rga, RGA_MODE_BASE_REG + i * sizeof(*cmd), cmd[i]);
++
++	rga_write(rga, RGA_SYS_CTRL, sys_ctrl | RGA_SYS_CTRL_CMD_OP_ST);
++}
++
+ static bool rga_handle_irq(struct rockchip_rga *rga)
+ {
+ 	int intr;
+@@ -468,6 +598,15 @@ static bool rga_handle_irq(struct rockchip_rga *rga)
+ 	return intr & RGA_INT_COMMAND_FINISHED;
+ }
+ 
++static bool rv1126b_rga_handle_irq(struct rockchip_rga *rga)
++{
++	u32 intr = rga_read(rga, RGA_INT) & 0xf;
++
++	rga_mod(rga, RGA_INT, intr << 4, 0xf << 4);
++
++	return intr & RGA_INT_CURRENT_FINISHED;
++}
++
+ static void rga_get_version(struct rockchip_rga *rga)
+ {
+ 	rga->version.major = (rga_read(rga, RGA_VERSION_INFO) >> 24) & 0xFF;
+@@ -605,3 +744,25 @@ const struct rga_hw rga2_hw = {
+ 	.adjust_and_map_format = rga_adjust_and_map_format,
+ 	.enum_format = rga_enum_format,
+ };
++
++const struct rga_hw rv1126b_rga_hw = {
++	.card_type = "rga2",
++	.has_internal_iommu = false,
++	.cmdbuf_size = RGA_CMDBUF_SIZE,
++	.min_width = MIN_WIDTH,
++	.max_width = RV1126B_MAX_WIDTH,
++	.min_height = MIN_HEIGHT,
++	.max_height = RV1126B_MAX_HEIGHT,
++	.max_scaling_factor = MAX_SCALING_FACTOR,
++	/* The stride of the chroma planes must be a multiple of 4 as well */
++	.stride_alignment = 8,
++	.features = RGA_FEATURE_FLIP
++		  | RGA_FEATURE_ROTATE,
++
++	.setup_cmdbuf = rv1126b_rga_setup_cmdbuf,
++	.start = rv1126b_rga_start,
++	.handle_irq = rv1126b_rga_handle_irq,
++	.get_version = rga_get_version,
++	.adjust_and_map_format = rga_adjust_and_map_format,
++	.enum_format = rga_enum_format,
++};
+diff --git a/drivers/media/platform/rockchip/rga/rga-hw.h b/drivers/media/platform/rockchip/rga/rga-hw.h
+index 14ffa5ebd453..b9a8ddd5edbb 100644
+--- a/drivers/media/platform/rockchip/rga/rga-hw.h
++++ b/drivers/media/platform/rockchip/rga/rga-hw.h
+@@ -6,6 +6,7 @@
+ #ifndef __RGA_HW_H__
+ #define __RGA_HW_H__
+ 
++#include <linux/bits.h>
+ #include <linux/types.h>
+ 
+ #define RGA_CMDBUF_SIZE 0x80
+@@ -14,6 +15,10 @@
+ #define MAX_WIDTH 8192
+ #define MAX_HEIGHT 8192
+ 
++/* The source can be larger, but there is only one limit for both sides */
++#define RV1126B_MAX_WIDTH 4096
++#define RV1126B_MAX_HEIGHT 4096
++
+ #define MIN_WIDTH 34
+ #define MIN_HEIGHT 34
+ #define MAX_SCALING_FACTOR 16
+@@ -28,6 +33,10 @@
+ #define RGA_MMU_CTRL0 0x0014
+ #define RGA_VERSION_INFO 0x0028
+ 
++/* Output range of the colour conversion, not present in the older cores */
++#define RGA_DST_CSC_00 0x0060
++#define RGA_DST_CSC_01 0x0064
++
+ #define RGA_MODE_BASE_REG 0x0100
+ #define RGA_MODE_MAX_REG 0x017C
+ 
+@@ -66,7 +75,24 @@
+ #define RGA_MMU_SRC1_BASE 0x0174
+ #define RGA_MMU_DST_BASE 0x0178
+ 
++/* Replaces RGA_MMU_SRC_BASE in the cores behind an IOMMU */
++#define RGA_PREFETCH_ADDR_TH 0x0170
++
+ /* Registers value */
++#define RGA_SYS_CTRL_AUTO_RST BIT(5)
++#define RGA_SYS_CTRL_AUTO_CKG BIT(2)
++#define RGA_SYS_CTRL_CMD_OP_ST BIT(0)
++
++#define RGA_CMD_CTRL_MAX_RD_OUTSTANDING GENMASK(19, 14)
++
++#define RGA_DST_CSC_CLIP_MAX GENMASK(23, 16)
++#define RGA_DST_CSC_CLIP_MIN GENMASK(31, 24)
++
++#define RGA_PREFETCH_ADDR_TH_Y GENMASK(15, 0)
++#define RGA_PREFETCH_ADDR_TH_UV GENMASK(31, 16)
++#define RGA_PREFETCH_SIZE 0x20000
++#define RGA_PREFETCH_MAX 0xfffe0000
++
+ #define RGA_MODE_RENDER_BITBLT 0
+ #define RGA_MODE_RENDER_COLOR_PALETTE 1
+ #define RGA_MODE_RENDER_RECTANGLE_FILL 2
+@@ -129,6 +155,11 @@
+ #define RGA_SRC_VSCL_MODE_DOWN 1
+ #define RGA_SRC_VSCL_MODE_UP 2
+ 
++/* Widest line the bicubic vertical scaler can hold */
++#define RGA_SRC_VSP_BICUBIC_MAX_WIDTH 1992
++#define RGA_SRC_VSP_MODE_BICUBIC 0
++#define RGA_SRC_VSP_MODE_BILINEAR 1
++
+ #define RGA_SRC_TRANS_ENABLE_R 1
+ #define RGA_SRC_TRANS_ENABLE_G 2
+ #define RGA_SRC_TRANS_ENABLE_B 4
+@@ -179,6 +210,8 @@
+ #define RGA_ALPHA_COLOR_MULTIPLY_CAL 1
+ 
+ #define RGA_INT_COMMAND_FINISHED 4
++#define RGA_INT_CURRENT_FINISHED 8
++#define RGA_INT_CLEAR_ALL 0xf0
+ 
+ /* Registers union */
+ union rga_mode_ctrl {
+@@ -191,8 +224,10 @@ union rga_mode_ctrl {
+ 		unsigned int cf_rop4_pat:1;
+ 		unsigned int alpha_zero_key:1;
+ 		unsigned int gradient_sat:1;
+-		/* [7:31] */
+-		unsigned int reserved:25;
++		/* [7] */
++		unsigned int intr_cf_en:1;
++		/* [8:31] */
++		unsigned int reserved:24;
+ 	} data;
+ };
+ 
+@@ -216,8 +251,10 @@ union rga_src_info {
+ 		/* [23:25] */
+ 		unsigned int dither_up_en:1;
+ 		unsigned int bic_coe_sel:2;
+-		/* [26:31] */
+-		unsigned int reserved:6;
++		/* [26] */
++		unsigned int vsp_mode:1;
++		/* [27:31] */
++		unsigned int reserved:5;
+ 	} data;
+ };
+ 
+diff --git a/drivers/media/platform/rockchip/rga/rga.c b/drivers/media/platform/rockchip/rga/rga.c
+index 24ce13b4bbda..4cab2509ea29 100644
+--- a/drivers/media/platform/rockchip/rga/rga.c
++++ b/drivers/media/platform/rockchip/rga/rga.c
+@@ -918,6 +918,10 @@ static const struct of_device_id rockchip_rga_match[] = {
+ 		.compatible = "rockchip,rk3588-rga3",
+ 		.data = &rga3_hw,
+ 	},
++	{
++		.compatible = "rockchip,rv1126b-rga",
++		.data = &rv1126b_rga_hw,
++	},
+ 	{},
+ };
+ 
+diff --git a/drivers/media/platform/rockchip/rga/rga.h b/drivers/media/platform/rockchip/rga/rga.h
+index 7bcdf36c11b4..21d75821d6b5 100644
+--- a/drivers/media/platform/rockchip/rga/rga.h
++++ b/drivers/media/platform/rockchip/rga/rga.h
+@@ -171,5 +171,6 @@ static inline bool rga_has_internal_iommu(const struct rockchip_rga *rga)
+ 
+ extern const struct rga_hw rga2_hw;
+ extern const struct rga_hw rga3_hw;
++extern const struct rga_hw rv1126b_rga_hw;
+ 
+ #endif
+-- 
+2.47.3
+
