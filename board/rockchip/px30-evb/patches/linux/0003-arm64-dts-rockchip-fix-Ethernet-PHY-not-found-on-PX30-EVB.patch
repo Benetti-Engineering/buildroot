@@ -15,7 +15,7 @@ Describe the PHY, at address 0 on the MDIO bus, and point the gmac
 to it.
 
 Fixes: ede4837a504c ("arm64: dts: rockchip: add basic mdio node to px30")
-Upstream: TODO-lore-link-once-sent
+Upstream: https://lore.kernel.org/linux-rockchip/20261226004156.160282-1-giulio.benetti@benettiengineering.com/
 Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
 ---
  arch/arm64/boot/dts/rockchip/px30-evb.dts | 8 ++++++++
