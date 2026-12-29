@@ -1,0 +1,375 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 16:27:41 +0100
+Subject: [PATCH] arm64: dts: rockchip: Add the PWM controllers to RV1126B
+
+Add the 28 PWM channels: four of PWM1 in the PMU domain, and eight
+each of PWM0, PWM2 and PWM3.
+
+Add the pins of the first three PWM1 channels on GPIO5, which is one of
+the places they can be routed to.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ .../boot/dts/rockchip/rv1126b-pinctrl.dtsi    |  20 ++
+ arch/arm64/boot/dts/rockchip/rv1126b.dtsi     | 308 ++++++++++++++++++
+ 2 files changed, 328 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/rockchip/rv1126b-pinctrl.dtsi b/arch/arm64/boot/dts/rockchip/rv1126b-pinctrl.dtsi
+index bae7aa03c49e..bca2d118e5dc 100644
+--- a/arch/arm64/boot/dts/rockchip/rv1126b-pinctrl.dtsi
++++ b/arch/arm64/boot/dts/rockchip/rv1126b-pinctrl.dtsi
+@@ -166,6 +166,26 @@ i2c4m2_xfer: i2c4m2-xfer {
+ 		};
+ 	};
+ 
++	pwm1 {
++		/omit-if-no-ref/
++		pwm1m1_ch0_pins: pwm1m1-ch0-pins {
++			rockchip,pins =
++				<5 RK_PD3 7 &pcfg_pull_none>;
++		};
++
++		/omit-if-no-ref/
++		pwm1m1_ch1_pins: pwm1m1-ch1-pins {
++			rockchip,pins =
++				<5 RK_PD2 7 &pcfg_pull_none>;
++		};
++
++		/omit-if-no-ref/
++		pwm1m1_ch2_pins: pwm1m1-ch2-pins {
++			rockchip,pins =
++				<5 RK_PD1 7 &pcfg_pull_none>;
++		};
++	};
++
+ 	sdmmc0 {
+ 		/omit-if-no-ref/
+ 		sdmmc0_bus4: sdmmc0-bus4 {
+diff --git a/arch/arm64/boot/dts/rockchip/rv1126b.dtsi b/arch/arm64/boot/dts/rockchip/rv1126b.dtsi
+index 6df1cdb387d5..b66ab7196440 100644
+--- a/arch/arm64/boot/dts/rockchip/rv1126b.dtsi
++++ b/arch/arm64/boot/dts/rockchip/rv1126b.dtsi
+@@ -421,6 +421,50 @@ pvtpll_core: clock-controller@20480000 {
+ 			nvmem-cell-names = "opp-info";
+ 		};
+ 
++		pwm1_ch0: pwm@20700000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20700000 0x0 0x1000>;
++			interrupts = <GIC_SPI 220 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM1>, <&cru PCLK_PWM1>,
++				 <&cru CLK_OSC_PWM1>, <&cru CLK_RC_PWM1>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm1_ch1: pwm@20710000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20710000 0x0 0x1000>;
++			interrupts = <GIC_SPI 221 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM1>, <&cru PCLK_PWM1>,
++				 <&cru CLK_OSC_PWM1>, <&cru CLK_RC_PWM1>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm1_ch2: pwm@20720000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20720000 0x0 0x1000>;
++			interrupts = <GIC_SPI 222 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM1>, <&cru PCLK_PWM1>,
++				 <&cru CLK_OSC_PWM1>, <&cru CLK_RC_PWM1>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm1_ch3: pwm@20730000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20730000 0x0 0x1000>;
++			interrupts = <GIC_SPI 223 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM1>, <&cru PCLK_PWM1>,
++				 <&cru CLK_OSC_PWM1>, <&cru CLK_RC_PWM1>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
+ 		i2c2: i2c@20800000 {
+ 			compatible = "rockchip,rv1126b-i2c", "rockchip,rk3399-i2c";
+ 			reg = <0x0 0x20800000 0x0 0x1000>;
+@@ -609,6 +653,270 @@ audio_adc: audio-codec@20bf0000 {
+ 			status = "disabled";
+ 		};
+ 
++		pwm0_ch0: pwm@20e00000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20e00000 0x0 0x1000>;
++			interrupts = <GIC_SPI 40 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM0>, <&cru PCLK_PWM0>,
++				 <&cru CLK_OSC_PWM0>, <&cru CLK_RC_PWM0>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm0_ch1: pwm@20e10000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20e10000 0x0 0x1000>;
++			interrupts = <GIC_SPI 41 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM0>, <&cru PCLK_PWM0>,
++				 <&cru CLK_OSC_PWM0>, <&cru CLK_RC_PWM0>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm0_ch2: pwm@20e20000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20e20000 0x0 0x1000>;
++			interrupts = <GIC_SPI 42 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM0>, <&cru PCLK_PWM0>,
++				 <&cru CLK_OSC_PWM0>, <&cru CLK_RC_PWM0>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm0_ch3: pwm@20e30000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20e30000 0x0 0x1000>;
++			interrupts = <GIC_SPI 43 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM0>, <&cru PCLK_PWM0>,
++				 <&cru CLK_OSC_PWM0>, <&cru CLK_RC_PWM0>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm0_ch4: pwm@20e40000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20e40000 0x0 0x1000>;
++			interrupts = <GIC_SPI 44 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM0>, <&cru PCLK_PWM0>,
++				 <&cru CLK_OSC_PWM0>, <&cru CLK_RC_PWM0>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm0_ch5: pwm@20e50000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20e50000 0x0 0x1000>;
++			interrupts = <GIC_SPI 45 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM0>, <&cru PCLK_PWM0>,
++				 <&cru CLK_OSC_PWM0>, <&cru CLK_RC_PWM0>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm0_ch6: pwm@20e60000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20e60000 0x0 0x1000>;
++			interrupts = <GIC_SPI 46 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM0>, <&cru PCLK_PWM0>,
++				 <&cru CLK_OSC_PWM0>, <&cru CLK_RC_PWM0>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm0_ch7: pwm@20e70000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20e70000 0x0 0x1000>;
++			interrupts = <GIC_SPI 47 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM0>, <&cru PCLK_PWM0>,
++				 <&cru CLK_OSC_PWM0>, <&cru CLK_RC_PWM0>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm2_ch0: pwm@20f00000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20f00000 0x0 0x1000>;
++			interrupts = <GIC_SPI 224 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM2>, <&cru PCLK_PWM2>,
++				 <&cru CLK_OSC_PWM2>, <&cru CLK_RC_PWM2>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm2_ch1: pwm@20f10000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20f10000 0x0 0x1000>;
++			interrupts = <GIC_SPI 225 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM2>, <&cru PCLK_PWM2>,
++				 <&cru CLK_OSC_PWM2>, <&cru CLK_RC_PWM2>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm2_ch2: pwm@20f20000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20f20000 0x0 0x1000>;
++			interrupts = <GIC_SPI 226 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM2>, <&cru PCLK_PWM2>,
++				 <&cru CLK_OSC_PWM2>, <&cru CLK_RC_PWM2>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm2_ch3: pwm@20f30000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20f30000 0x0 0x1000>;
++			interrupts = <GIC_SPI 227 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM2>, <&cru PCLK_PWM2>,
++				 <&cru CLK_OSC_PWM2>, <&cru CLK_RC_PWM2>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm2_ch4: pwm@20f40000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20f40000 0x0 0x1000>;
++			interrupts = <GIC_SPI 228 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM2>, <&cru PCLK_PWM2>,
++				 <&cru CLK_OSC_PWM2>, <&cru CLK_RC_PWM2>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm2_ch5: pwm@20f50000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20f50000 0x0 0x1000>;
++			interrupts = <GIC_SPI 229 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM2>, <&cru PCLK_PWM2>,
++				 <&cru CLK_OSC_PWM2>, <&cru CLK_RC_PWM2>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm2_ch6: pwm@20f60000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20f60000 0x0 0x1000>;
++			interrupts = <GIC_SPI 230 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM2>, <&cru PCLK_PWM2>,
++				 <&cru CLK_OSC_PWM2>, <&cru CLK_RC_PWM2>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm2_ch7: pwm@20f70000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x20f70000 0x0 0x1000>;
++			interrupts = <GIC_SPI 231 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM2>, <&cru PCLK_PWM2>,
++				 <&cru CLK_OSC_PWM2>, <&cru CLK_RC_PWM2>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm3_ch0: pwm@21000000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x21000000 0x0 0x1000>;
++			interrupts = <GIC_SPI 232 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM3>, <&cru PCLK_PWM3>,
++				 <&cru CLK_OSC_PWM3>, <&cru CLK_RC_PWM3>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm3_ch1: pwm@21010000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x21010000 0x0 0x1000>;
++			interrupts = <GIC_SPI 233 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM3>, <&cru PCLK_PWM3>,
++				 <&cru CLK_OSC_PWM3>, <&cru CLK_RC_PWM3>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm3_ch2: pwm@21020000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x21020000 0x0 0x1000>;
++			interrupts = <GIC_SPI 234 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM3>, <&cru PCLK_PWM3>,
++				 <&cru CLK_OSC_PWM3>, <&cru CLK_RC_PWM3>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm3_ch3: pwm@21030000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x21030000 0x0 0x1000>;
++			interrupts = <GIC_SPI 235 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM3>, <&cru PCLK_PWM3>,
++				 <&cru CLK_OSC_PWM3>, <&cru CLK_RC_PWM3>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm3_ch4: pwm@21040000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x21040000 0x0 0x1000>;
++			interrupts = <GIC_SPI 236 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM3>, <&cru PCLK_PWM3>,
++				 <&cru CLK_OSC_PWM3>, <&cru CLK_RC_PWM3>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm3_ch5: pwm@21050000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x21050000 0x0 0x1000>;
++			interrupts = <GIC_SPI 237 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM3>, <&cru PCLK_PWM3>,
++				 <&cru CLK_OSC_PWM3>, <&cru CLK_RC_PWM3>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm3_ch6: pwm@21060000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x21060000 0x0 0x1000>;
++			interrupts = <GIC_SPI 238 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM3>, <&cru PCLK_PWM3>,
++				 <&cru CLK_OSC_PWM3>, <&cru CLK_RC_PWM3>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
++		pwm3_ch7: pwm@21070000 {
++			compatible = "rockchip,rv1126b-pwm";
++			reg = <0x0 0x21070000 0x0 0x1000>;
++			interrupts = <GIC_SPI 239 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&cru CLK_PWM3>, <&cru PCLK_PWM3>,
++				 <&cru CLK_OSC_PWM3>, <&cru CLK_RC_PWM3>;
++			clock-names = "pwm", "pclk", "osc", "rc";
++			#pwm-cells = <3>;
++			status = "disabled";
++		};
++
+ 		i2c0: i2c@21100000 {
+ 			compatible = "rockchip,rv1126b-i2c", "rockchip,rk3399-i2c";
+ 			reg = <0x0 0x21100000 0x0 0x1000>;

@@ -83,6 +83,20 @@ The CPU cores run at 816, 1008 or 1200 MHz. The higher rates of the SoC need a
 higher core voltage, and the regulator of the cores is not described yet. Above
 85 degrees the kernel lowers the rate.
 
+PWM
+===
+
+Two PWM outputs are enabled on the 40-pin header: GPIO5_D3 (20700000.pwm)
+and GPIO5_D2 (20710000.pwm). "ls -l /sys/class/pwm" shows which pwmchip
+belongs to which. For a 1 kHz signal with a 25 % duty cycle, if GPIO5_D3
+is pwmchip0:
+
+  cd /sys/class/pwm/pwmchip0
+  echo 0 > export
+  echo 1000000 > pwm0/period
+  echo 250000 > pwm0/duty_cycle
+  echo 1 > pwm0/enable
+
 What is not supported
 =====================
 
