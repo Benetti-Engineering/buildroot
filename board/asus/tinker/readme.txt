@@ -61,6 +61,11 @@ is loaded at boot. To pair with a device:
   [bluetooth]# scan on
   [bluetooth]# pair <address>
 
+For a keyboard or a mouse, trust it and connect to it too:
+
+  [bluetooth]# trust <address>
+  [bluetooth]# connect <address>
+
 Video codecs
 ============
 
