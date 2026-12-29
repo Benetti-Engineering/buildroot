@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 15:48:57 +0100
+Subject: [PATCH] drm/rockchip: inno_hdmi: Fix the connector cleanup on unbind
+
+Commit 65548c8ff0ab ("drm/rockchip: inno_hdmi: Switch to HDMI
+connector") made the connector DRM-managed with
+drmm_connector_hdmi_init(), which needs drm_connector_funcs.destroy to
+be NULL, and removed that hook. But inno_hdmi_unbind() and the error
+path of inno_hdmi_bind() still call it, so they call a NULL pointer.
+
+inno_hdmi_unbind() runs when the DRM device is unbound, and also when
+the bind of the DRM device fails after this component was bound.
+
+Removing the two calls is not enough: struct inno_hdmi, which holds the
+connector, is allocated with devm_kzalloc() in the bind callback, so it
+is freed when the component is unbound. The DRM-managed cleanup of the
+connector runs later, when the DRM device is released, and would use
+freed memory.
+
+Allocate struct inno_hdmi with drmm_kzalloc(), so that it lives as long
+as the connector, and remove the two calls. The encoder is still
+destroyed on unbind, as before.
+
+This has no mainline equivalent: mainline no longer has this code since
+commit 969325a2597e ("drm/rockchip: inno-hdmi: Convert to drm bridge"),
+in v7.0.
+
+Fixes: 65548c8ff0ab ("drm/rockchip: inno_hdmi: Switch to HDMI connector")
+
+Upstream: not yet submitted. For the 6.12 and 6.18 stable kernels only, as
+mainline no longer has this code.
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/gpu/drm/rockchip/inno_hdmi.c | 9 ++++++---
+ 1 file changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/gpu/drm/rockchip/inno_hdmi.c b/drivers/gpu/drm/rockchip/inno_hdmi.c
+index f24827dc1..d9a585fd4 100644
+--- a/drivers/gpu/drm/rockchip/inno_hdmi.c
++++ b/drivers/gpu/drm/rockchip/inno_hdmi.c
+@@ -21,6 +21,7 @@
+ #include <drm/drm_atomic.h>
+ #include <drm/drm_atomic_helper.h>
+ #include <drm/drm_edid.h>
++#include <drm/drm_managed.h>
+ #include <drm/drm_of.h>
+ #include <drm/drm_probe_helper.h>
+ #include <drm/drm_simple_kms_helper.h>
+@@ -1252,7 +1253,11 @@ static int inno_hdmi_bind(struct device *dev, struct device *master,
+ 	int irq;
+ 	int ret;
+ 
+-	hdmi = devm_kzalloc(dev, sizeof(*hdmi), GFP_KERNEL);
++	/*
++	 * The connector is DRM-managed: it is cleaned up when the DRM device
++	 * is released, which is after this component is unbound.
++	 */
++	hdmi = drmm_kzalloc(drm, sizeof(*hdmi), GFP_KERNEL);
+ 	if (!hdmi)
+ 		return -ENOMEM;
+ 
+@@ -1307,7 +1312,6 @@ static int inno_hdmi_bind(struct device *dev, struct device *master,
+ 
+ 	return 0;
+ err_cleanup_hdmi:
+-	hdmi->connector.funcs->destroy(&hdmi->connector);
+ 	hdmi->encoder.encoder.funcs->destroy(&hdmi->encoder.encoder);
+ 	return ret;
+ }
+@@ -1317,7 +1321,6 @@ static void inno_hdmi_unbind(struct device *dev, struct device *master,
+ {
+ 	struct inno_hdmi *hdmi = dev_get_drvdata(dev);
+ 
+-	hdmi->connector.funcs->destroy(&hdmi->connector);
+ 	hdmi->encoder.encoder.funcs->destroy(&hdmi->encoder.encoder);
+ }
+ 
+-- 
+2.47.3
+

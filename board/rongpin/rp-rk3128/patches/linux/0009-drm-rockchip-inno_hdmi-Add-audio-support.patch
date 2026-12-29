@@ -44,10 +44,10 @@ index 7a942b5e8..82c7965b7 100644
  	select DRM_DISPLAY_HDMI_STATE_HELPER
  	select DRM_DISPLAY_HELPER
 diff --git a/drivers/gpu/drm/rockchip/inno_hdmi.c b/drivers/gpu/drm/rockchip/inno_hdmi.c
-index f24827dc1..a07b15f28 100644
+index d9a585fd4..cd87bbe19 100644
 --- a/drivers/gpu/drm/rockchip/inno_hdmi.c
 +++ b/drivers/gpu/drm/rockchip/inno_hdmi.c
-@@ -25,9 +25,12 @@
+@@ -26,9 +26,12 @@
  #include <drm/drm_probe_helper.h>
  #include <drm/drm_simple_kms_helper.h>
  
@@ -60,7 +60,7 @@ index f24827dc1..a07b15f28 100644
  #include "rockchip_drm_drv.h"
  
  #define INNO_HDMI_MIN_TMDS_CLOCK  25000000U
-@@ -116,10 +119,12 @@ enum {
+@@ -117,10 +120,12 @@ enum {
  #define HDMI_AV_MUTE			0x05
  #define m_AVMUTE_CLEAR			BIT(7)
  #define m_AVMUTE_ENABLE			BIT(6)
@@ -73,7 +73,7 @@ index f24827dc1..a07b15f28 100644
  #define v_AUDIO_MUTE(n)			((n) << 1)
  #define v_VIDEO_MUTE(n)			((n) << 0)
  
-@@ -428,6 +433,10 @@ struct inno_hdmi {
+@@ -429,6 +434,10 @@ struct inno_hdmi {
  	struct inno_hdmi_i2c *i2c;
  	struct i2c_adapter *ddc;
  
@@ -84,7 +84,7 @@ index f24827dc1..a07b15f28 100644
  	const struct inno_hdmi_variant *variant;
  };
  
-@@ -636,18 +645,31 @@ static void inno_hdmi_init_hw(struct inno_hdmi *hdmi)
+@@ -637,18 +646,31 @@ static void inno_hdmi_init_hw(struct inno_hdmi *hdmi)
  	hdmi_modb(hdmi, HDMI_STATUS, m_MASK_INT_HOTPLUG, v_MASK_INT_HOTPLUG(1));
  }
  
@@ -118,7 +118,7 @@ index f24827dc1..a07b15f28 100644
  
  	return 0;
  }
-@@ -659,7 +681,7 @@ static int inno_hdmi_upload_frame(struct drm_connector *connector,
+@@ -660,7 +682,7 @@ static int inno_hdmi_upload_frame(struct drm_connector *connector,
  	struct inno_hdmi *hdmi = connector_to_inno_hdmi(connector);
  	ssize_t i;
  
@@ -127,7 +127,7 @@ index f24827dc1..a07b15f28 100644
  		drm_err(connector->dev,
  			"Unsupported infoframe type: %u\n", type);
  		return 0;
-@@ -826,8 +848,10 @@ static int inno_hdmi_setup(struct inno_hdmi *hdmi,
+@@ -827,8 +849,10 @@ static int inno_hdmi_setup(struct inno_hdmi *hdmi,
  		return -EINVAL;
  
  	/* Mute video and audio output */
@@ -138,7 +138,7 @@ index f24827dc1..a07b15f28 100644
  
  	/* Set HDMI Mode */
  	hdmi_writeb(hdmi, HDMI_HDCP_CTRL,
-@@ -847,9 +871,11 @@ static int inno_hdmi_setup(struct inno_hdmi *hdmi,
+@@ -848,9 +872,11 @@ static int inno_hdmi_setup(struct inno_hdmi *hdmi,
  	 */
  	inno_hdmi_i2c_init(hdmi, new_conn_state->hdmi.tmds_char_rate);
  
@@ -152,7 +152,7 @@ index f24827dc1..a07b15f28 100644
  
  	inno_hdmi_power_up(hdmi, new_conn_state->hdmi.tmds_char_rate);
  
-@@ -939,9 +965,12 @@ static enum drm_connector_status
+@@ -940,9 +966,12 @@ static enum drm_connector_status
  inno_hdmi_connector_detect(struct drm_connector *connector, bool force)
  {
  	struct inno_hdmi *hdmi = connector_to_inno_hdmi(connector);
@@ -167,7 +167,7 @@ index f24827dc1..a07b15f28 100644
  }
  
  static int inno_hdmi_connector_get_modes(struct drm_connector *connector)
-@@ -1034,6 +1063,107 @@ static struct drm_connector_helper_funcs inno_hdmi_connector_helper_funcs = {
+@@ -1035,6 +1064,107 @@ static struct drm_connector_helper_funcs inno_hdmi_connector_helper_funcs = {
  	.mode_valid = inno_hdmi_connector_mode_valid,
  };
  
@@ -275,7 +275,7 @@ index f24827dc1..a07b15f28 100644
  static int inno_hdmi_register(struct drm_device *drm, struct inno_hdmi *hdmi)
  {
  	struct drm_encoder *encoder = &hdmi->encoder.encoder;
-@@ -1068,7 +1198,10 @@ static int inno_hdmi_register(struct drm_device *drm, struct inno_hdmi *hdmi)
+@@ -1069,7 +1199,10 @@ static int inno_hdmi_register(struct drm_device *drm, struct inno_hdmi *hdmi)
  
  	drm_connector_attach_encoder(&hdmi->connector, encoder);
  
@@ -287,13 +287,13 @@ index f24827dc1..a07b15f28 100644
  }
  
  static irqreturn_t inno_hdmi_i2c_irq(struct inno_hdmi *hdmi)
-@@ -1257,6 +1390,11 @@ static int inno_hdmi_bind(struct device *dev, struct device *master,
+@@ -1262,6 +1395,11 @@ static int inno_hdmi_bind(struct device *dev, struct device *master,
  		return -ENOMEM;
  
  	hdmi->dev = dev;
 +	hdmi->audio_mute = true;
 +
-+	ret = devm_mutex_init(dev, &hdmi->audio_lock);
++	ret = drmm_mutex_init(drm, &hdmi->audio_lock);
 +	if (ret)
 +		return ret;
  
