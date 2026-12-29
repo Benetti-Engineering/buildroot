@@ -1,0 +1,304 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 14:40:37 +0100
+Subject: [PATCH] drm/rockchip: inno_hdmi: Add audio support
+
+The I2S input of the HDMI transmitter is connected inside the SoC to an
+I2S controller, the 8-channel one on the RK3128. Register an HDMI codec
+for it with the HDMI audio helpers: set the sample rate, the N value and
+the channel count of the stream, and send the Audio InfoFrame. The
+transmitter generates the CTS value itself.
+
+The register values come from the Rockchip vendor kernel.
+
+After a mode set, the audio output is now unmuted only while a stream
+plays, instead of always.
+
+Upstream: not yet submitted. Newer kernels have this driver in
+drivers/gpu/drm/bridge/inno-hdmi.c, where this has to be done with the
+HDMI audio operations of the bridge.
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ drivers/gpu/drm/rockchip/Kconfig     |   2 +
+ drivers/gpu/drm/rockchip/inno_hdmi.c | 154 +++++++++++++++++++++++++--
+ 2 files changed, 148 insertions(+), 8 deletions(-)
+
+diff --git a/drivers/gpu/drm/rockchip/Kconfig b/drivers/gpu/drm/rockchip/Kconfig
+index 7a942b5e8..82c7965b7 100644
+--- a/drivers/gpu/drm/rockchip/Kconfig
++++ b/drivers/gpu/drm/rockchip/Kconfig
+@@ -18,6 +18,7 @@ config DRM_ROCKCHIP
+ 	select GENERIC_PHY if ROCKCHIP_DW_MIPI_DSI
+ 	select GENERIC_PHY_MIPI_DPHY if ROCKCHIP_DW_MIPI_DSI
+ 	select SND_SOC_HDMI_CODEC if ROCKCHIP_CDN_DP && SND_SOC
++	select SND_SOC_HDMI_CODEC if ROCKCHIP_INNO_HDMI && SND_SOC
+ 	help
+ 	  Choose this option if you have a Rockchip soc chipset.
+ 	  This driver provides kernel mode setting and buffer
+@@ -107,6 +108,7 @@ config ROCKCHIP_DW_MIPI_DSI2
+ 
+ config ROCKCHIP_INNO_HDMI
+ 	bool "Rockchip specific extensions for Innosilicon HDMI"
++	select DRM_DISPLAY_HDMI_AUDIO_HELPER
+ 	select DRM_DISPLAY_HDMI_HELPER
+ 	select DRM_DISPLAY_HDMI_STATE_HELPER
+ 	select DRM_DISPLAY_HELPER
+diff --git a/drivers/gpu/drm/rockchip/inno_hdmi.c b/drivers/gpu/drm/rockchip/inno_hdmi.c
+index f24827dc1..a07b15f28 100644
+--- a/drivers/gpu/drm/rockchip/inno_hdmi.c
++++ b/drivers/gpu/drm/rockchip/inno_hdmi.c
+@@ -25,9 +25,12 @@
+ #include <drm/drm_probe_helper.h>
+ #include <drm/drm_simple_kms_helper.h>
+ 
++#include <drm/display/drm_hdmi_audio_helper.h>
+ #include <drm/display/drm_hdmi_helper.h>
+ #include <drm/display/drm_hdmi_state_helper.h>
+ 
++#include <sound/hdmi-codec.h>
++
+ #include "rockchip_drm_drv.h"
+ 
+ #define INNO_HDMI_MIN_TMDS_CLOCK  25000000U
+@@ -116,10 +119,12 @@ enum {
+ #define HDMI_AV_MUTE			0x05
+ #define m_AVMUTE_CLEAR			BIT(7)
+ #define m_AVMUTE_ENABLE			BIT(6)
++#define m_AUDIO_PD			BIT(2)
+ #define m_AUDIO_MUTE			BIT(1)
+ #define m_VIDEO_BLACK			BIT(0)
+ #define v_AVMUTE_CLEAR(n)		((n) << 7)
+ #define v_AVMUTE_ENABLE(n)		((n) << 6)
++#define v_AUDIO_PD(n)			((n) << 2)
+ #define v_AUDIO_MUTE(n)			((n) << 1)
+ #define v_VIDEO_MUTE(n)			((n) << 0)
+ 
+@@ -428,6 +433,10 @@ struct inno_hdmi {
+ 	struct inno_hdmi_i2c *i2c;
+ 	struct i2c_adapter *ddc;
+ 
++	/* Protects HDMI_AV_MUTE and audio_mute */
++	struct mutex audio_lock;
++	bool audio_mute;
++
+ 	const struct inno_hdmi_variant *variant;
+ };
+ 
+@@ -636,18 +645,31 @@ static void inno_hdmi_init_hw(struct inno_hdmi *hdmi)
+ 	hdmi_modb(hdmi, HDMI_STATUS, m_MASK_INT_HOTPLUG, v_MASK_INT_HOTPLUG(1));
+ }
+ 
++static int inno_hdmi_frame_index(enum hdmi_infoframe_type type)
++{
++	switch (type) {
++	case HDMI_INFOFRAME_TYPE_AVI:
++		return INFOFRAME_AVI;
++	case HDMI_INFOFRAME_TYPE_AUDIO:
++		return INFOFRAME_AAI;
++	default:
++		return -EINVAL;
++	}
++}
++
+ static int inno_hdmi_disable_frame(struct drm_connector *connector,
+ 				   enum hdmi_infoframe_type type)
+ {
+ 	struct inno_hdmi *hdmi = connector_to_inno_hdmi(connector);
++	int index = inno_hdmi_frame_index(type);
+ 
+-	if (type != HDMI_INFOFRAME_TYPE_AVI) {
++	if (index < 0) {
+ 		drm_err(connector->dev,
+ 			"Unsupported infoframe type: %u\n", type);
+ 		return 0;
+ 	}
+ 
+-	hdmi_writeb(hdmi, HDMI_CONTROL_PACKET_BUF_INDEX, INFOFRAME_AVI);
++	hdmi_writeb(hdmi, HDMI_CONTROL_PACKET_BUF_INDEX, index);
+ 
+ 	return 0;
+ }
+@@ -659,7 +681,7 @@ static int inno_hdmi_upload_frame(struct drm_connector *connector,
+ 	struct inno_hdmi *hdmi = connector_to_inno_hdmi(connector);
+ 	ssize_t i;
+ 
+-	if (type != HDMI_INFOFRAME_TYPE_AVI) {
++	if (inno_hdmi_frame_index(type) < 0) {
+ 		drm_err(connector->dev,
+ 			"Unsupported infoframe type: %u\n", type);
+ 		return 0;
+@@ -826,8 +848,10 @@ static int inno_hdmi_setup(struct inno_hdmi *hdmi,
+ 		return -EINVAL;
+ 
+ 	/* Mute video and audio output */
++	mutex_lock(&hdmi->audio_lock);
+ 	hdmi_modb(hdmi, HDMI_AV_MUTE, m_AUDIO_MUTE | m_VIDEO_BLACK,
+ 		  v_AUDIO_MUTE(1) | v_VIDEO_MUTE(1));
++	mutex_unlock(&hdmi->audio_lock);
+ 
+ 	/* Set HDMI Mode */
+ 	hdmi_writeb(hdmi, HDMI_HDCP_CTRL,
+@@ -847,9 +871,11 @@ static int inno_hdmi_setup(struct inno_hdmi *hdmi,
+ 	 */
+ 	inno_hdmi_i2c_init(hdmi, new_conn_state->hdmi.tmds_char_rate);
+ 
+-	/* Unmute video and audio output */
++	/* Unmute the video output, and the audio one if a stream plays */
++	mutex_lock(&hdmi->audio_lock);
+ 	hdmi_modb(hdmi, HDMI_AV_MUTE, m_AUDIO_MUTE | m_VIDEO_BLACK,
+-		  v_AUDIO_MUTE(0) | v_VIDEO_MUTE(0));
++		  v_AUDIO_MUTE(hdmi->audio_mute) | v_VIDEO_MUTE(0));
++	mutex_unlock(&hdmi->audio_lock);
+ 
+ 	inno_hdmi_power_up(hdmi, new_conn_state->hdmi.tmds_char_rate);
+ 
+@@ -939,9 +965,12 @@ static enum drm_connector_status
+ inno_hdmi_connector_detect(struct drm_connector *connector, bool force)
+ {
+ 	struct inno_hdmi *hdmi = connector_to_inno_hdmi(connector);
++	bool plugged = hdmi_readb(hdmi, HDMI_STATUS) & m_HOTPLUG;
+ 
+-	return (hdmi_readb(hdmi, HDMI_STATUS) & m_HOTPLUG) ?
+-		connector_status_connected : connector_status_disconnected;
++	drm_connector_hdmi_audio_plugged_notify(connector, plugged);
++
++	return plugged ? connector_status_connected :
++			 connector_status_disconnected;
+ }
+ 
+ static int inno_hdmi_connector_get_modes(struct drm_connector *connector)
+@@ -1034,6 +1063,107 @@ static struct drm_connector_helper_funcs inno_hdmi_connector_helper_funcs = {
+ 	.mode_valid = inno_hdmi_connector_mode_valid,
+ };
+ 
++static int inno_hdmi_audio_prepare(struct drm_connector *connector,
++				   struct hdmi_codec_daifmt *fmt,
++				   struct hdmi_codec_params *hparms)
++{
++	struct inno_hdmi *hdmi = connector_to_inno_hdmi(connector);
++	unsigned int rate, n, channels;
++
++	if (fmt->fmt != HDMI_I2S)
++		return -EINVAL;
++
++	switch (hparms->sample_rate) {
++	case 32000:
++		rate = AUDIO_32K;
++		n = N_32K;
++		break;
++	case 44100:
++		rate = AUDIO_441K;
++		n = N_441K;
++		break;
++	case 48000:
++		rate = AUDIO_48K;
++		n = N_48K;
++		break;
++	case 88200:
++		rate = AUDIO_882K;
++		n = N_882K;
++		break;
++	case 96000:
++		rate = AUDIO_96K;
++		n = N_96K;
++		break;
++	case 176400:
++		rate = AUDIO_1764K;
++		n = N_1764K;
++		break;
++	case 192000:
++		rate = AUDIO_192K;
++		n = N_192K;
++		break;
++	default:
++		return -EINVAL;
++	}
++
++	if (hparms->channels <= 2)
++		channels = I2S_CHANNEL_1_2;
++	else if (hparms->channels <= 4)
++		channels = I2S_CHANNEL_3_4;
++	else if (hparms->channels <= 6)
++		channels = I2S_CHANNEL_5_6;
++	else
++		channels = I2S_CHANNEL_7_8;
++
++	/* The CTS value is generated by the transmitter itself */
++	hdmi_writeb(hdmi, HDMI_AUDIO_CTRL1,
++		    v_CTS_SOURCE(CTS_SOURCE_INTERNAL) |
++		    v_DOWN_SAMPLE(DOWNSAMPLE_DISABLE) |
++		    v_AUDIO_SOURCE(AUDIO_SOURCE_IIS) |
++		    v_MCLK_ENABLE(0) | v_MCLK_RATIO(MCLK_256FS));
++	hdmi_writeb(hdmi, AUDIO_SAMPLE_RATE, rate);
++	hdmi_writeb(hdmi, AUDIO_I2S_MODE,
++		    v_I2S_MODE(I2S_STANDARD) | v_I2S_CHANNEL(channels));
++	hdmi_writeb(hdmi, AUDIO_I2S_MAP, 0x00);
++	hdmi_writeb(hdmi, AUDIO_I2S_SWAPS_SPDIF, v_SPIDF_FREQ(rate));
++
++	hdmi_writeb(hdmi, AUDIO_N_H, (n >> 16) & 0x0f);
++	hdmi_writeb(hdmi, AUDIO_N_M, (n >> 8) & 0xff);
++	hdmi_writeb(hdmi, AUDIO_N_L, n & 0xff);
++
++	/* Linear PCM only */
++	hdmi_writeb(hdmi, HDMI_AUDIO_CHANNEL_STATUS, v_AUDIO_STATUS_NLPCM(0));
++
++	return drm_atomic_helper_connector_hdmi_update_audio_infoframe(connector,
++								       &hparms->cea);
++}
++
++static int inno_hdmi_audio_mute_stream(struct drm_connector *connector,
++				       bool enable, int direction)
++{
++	struct inno_hdmi *hdmi = connector_to_inno_hdmi(connector);
++
++	mutex_lock(&hdmi->audio_lock);
++	hdmi->audio_mute = enable;
++	hdmi_modb(hdmi, HDMI_AV_MUTE, m_AUDIO_MUTE | m_AUDIO_PD,
++		  v_AUDIO_MUTE(enable) | v_AUDIO_PD(enable));
++	mutex_unlock(&hdmi->audio_lock);
++
++	return 0;
++}
++
++static void inno_hdmi_audio_shutdown(struct drm_connector *connector)
++{
++	inno_hdmi_audio_mute_stream(connector, true, SNDRV_PCM_STREAM_PLAYBACK);
++	drm_atomic_helper_connector_hdmi_clear_audio_infoframe(connector);
++}
++
++static const struct drm_connector_hdmi_audio_funcs inno_hdmi_audio_funcs = {
++	.prepare	= inno_hdmi_audio_prepare,
++	.shutdown	= inno_hdmi_audio_shutdown,
++	.mute_stream	= inno_hdmi_audio_mute_stream,
++};
++
+ static int inno_hdmi_register(struct drm_device *drm, struct inno_hdmi *hdmi)
+ {
+ 	struct drm_encoder *encoder = &hdmi->encoder.encoder;
+@@ -1068,7 +1198,10 @@ static int inno_hdmi_register(struct drm_device *drm, struct inno_hdmi *hdmi)
+ 
+ 	drm_connector_attach_encoder(&hdmi->connector, encoder);
+ 
+-	return 0;
++	/* The 8-channel I2S controller of the SoC feeds the transmitter */
++	return drm_connector_hdmi_audio_init(&hdmi->connector, dev,
++					     &inno_hdmi_audio_funcs,
++					     8, 0, false, -1);
+ }
+ 
+ static irqreturn_t inno_hdmi_i2c_irq(struct inno_hdmi *hdmi)
+@@ -1257,6 +1390,11 @@ static int inno_hdmi_bind(struct device *dev, struct device *master,
+ 		return -ENOMEM;
+ 
+ 	hdmi->dev = dev;
++	hdmi->audio_mute = true;
++
++	ret = devm_mutex_init(dev, &hdmi->audio_lock);
++	if (ret)
++		return ret;
+ 
+ 	variant = of_device_get_match_data(hdmi->dev);
+ 	if (!variant)
+-- 
+2.47.3
+

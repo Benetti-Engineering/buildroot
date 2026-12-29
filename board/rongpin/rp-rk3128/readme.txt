@@ -12,11 +12,11 @@ board/rongpin/rp-rk3128/patches/.
 Supported: serial console on UART2, eMMC, Gigabit Ethernet (RTL8211E),
 USB host (GL850G hub) and OTG, HDMI, Mali-400 MP2 GPU, Hantro video
 decoder, AP6212 WiFi (SDIO) and Bluetooth (UART0), audio (headphones,
-speaker, microphone), HYM8563 RTC, RK816 PMIC and power key, watchdog,
-power LED, recovery button.
+speaker, microphone, HDMI, headphone detection), HYM8563 RTC, RK816
+PMIC and power key, watchdog, power LED, recovery button.
 
 Not supported yet: the MIPI-DSI and LVDS display connectors, the DVP
-camera connector, HDMI audio, headphone detection.
+camera connector.
 
 The debug UART (UART2) shares its pins with the microSD card slot, so the
 microSD card slot is not used: the board boots from the eMMC.
@@ -46,19 +46,30 @@ replaces the mainline lima driver. Test it on the HDMI output with:
 Audio
 =====
 
-The audio codec of the RK3128 has no driver in mainline Linux: it is
-added by the patches in board/rongpin/rp-rk3128/patches/linux/. The
-headphone jack and the speaker connector play at the same time, as
-headphone detection is not supported. Switch each one with:
+The audio codec of the RK3128 and the audio of its HDMI transmitter
+have no driver in mainline Linux: they are added by the patches in
+board/rongpin/rp-rk3128/patches/linux/. The same I2S controller feeds
+both, so the sound card has two devices and plays on one at a time:
+
+    hw:0,0    headphone jack, speaker connector, microphone
+    hw:0,1    HDMI
+
+The headphone jack and the speaker connector play at the same time.
+Switch each one with:
 
     # amixer set Headphones off
     # amixer set Speaker off
 
-Test the playback and the microphone with:
+The headphone jack reports whether something is plugged in:
 
-    # speaker-test -c 2 -t wav
-    # arecord -f S16_LE -r 48000 -c 2 -d 5 /tmp/test.wav
-    # aplay /tmp/test.wav
+    # amixer cget name='Headphones Jack'
+
+Test the playback, the microphone and HDMI with:
+
+    # speaker-test -D hw:0,0 -c 2 -t wav
+    # arecord -D hw:0,0 -f S16_LE -r 48000 -c 2 -d 5 /tmp/test.wav
+    # aplay -D hw:0,0 /tmp/test.wav
+    # speaker-test -D hw:0,1 -c 2 -r 48000 -t wav
 
 How to build
 ============

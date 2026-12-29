@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Giulio Benetti <giulio.benetti@benettiengineering.com>
-Date: Mon, 28 Dec 2026 00:46:45 +0100
+Date: Tue, 29 Dec 2026 14:40:36 +0100
 Subject: [PATCH] ASoC: codecs: Add Rockchip RK3128 internal codec driver
 
 The Rockchip RK3128 SoC embeds an audio codec with a stereo DAC driving
@@ -13,15 +13,18 @@ power sequences come from the rk312x_codec driver of the Rockchip vendor
 kernel. The sequences are kept as they are there, and run when DAPM
 powers the DAC or the ADC.
 
-The headphone detection of the codec is not supported.
+When the device tree gives the headphone detection interrupt, the
+driver reports the state of the headphone output through a jack named
+"Headphones". The state and the interrupt control of this detection are
+in the GRF.
 
 Upstream: not yet submitted
 Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
 ---
  sound/soc/codecs/Kconfig        |  15 +
  sound/soc/codecs/Makefile       |   2 +
- sound/soc/codecs/rk3128_codec.c | 771 ++++++++++++++++++++++++++++++++
- 3 files changed, 788 insertions(+)
+ sound/soc/codecs/rk3128_codec.c | 882 ++++++++++++++++++++++++++++++++
+ 3 files changed, 899 insertions(+)
  create mode 100644 sound/soc/codecs/rk3128_codec.c
 
 diff --git a/sound/soc/codecs/Kconfig b/sound/soc/codecs/Kconfig
@@ -79,10 +82,10 @@ index a1ca65500..567985e50 100644
  obj-$(CONFIG_SND_SOC_RK817)	+= snd-soc-rk817.o
 diff --git a/sound/soc/codecs/rk3128_codec.c b/sound/soc/codecs/rk3128_codec.c
 new file mode 100644
-index 000000000..7ebf493a5
+index 000000000..dd8d6d539
 --- /dev/null
 +++ b/sound/soc/codecs/rk3128_codec.c
-@@ -0,0 +1,771 @@
+@@ -0,0 +1,882 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Rockchip RK3128 internal audio codec driver
@@ -99,18 +102,32 @@ index 000000000..7ebf493a5
 +#include <linux/bits.h>
 +#include <linux/clk.h>
 +#include <linux/delay.h>
++#include <linux/interrupt.h>
 +#include <linux/mfd/syscon.h>
 +#include <linux/mod_devicetable.h>
 +#include <linux/module.h>
 +#include <linux/platform_device.h>
 +#include <linux/regmap.h>
++#include <linux/workqueue.h>
++#include <sound/jack.h>
 +#include <sound/pcm_params.h>
 +#include <sound/soc.h>
 +#include <sound/tlv.h>
 +
-+/* The 2-channel I2S goes to the codec instead of the pins */
-+#define RK3128_GRF_SOC_CON0		0x140
-+#define RK3128_GRF_ACODEC_SEL		BIT(10)
++/* Headphone detection: its interrupt and its level are in the GRF */
++#define RK3128_GRF_ACODEC_CON		0x13c
++#define RK3128_GRF_HPDET_RISE_IRQ	BIT(0)
++#define RK3128_GRF_HPDET_FALL_IRQ	BIT(1)
++#define RK3128_GRF_HPDET_IRQ		GENMASK(1, 0)
++#define RK3128_GRF_HPDET_IRQ_EN		GENMASK(3, 2)
++/* Not documented: the vendor kernel sets it and never clears it */
++#define RK3128_GRF_HPDET_BIT4		BIT(4)
++#define RK3128_GRF_ACODEC_CON_MASK	GENMASK(4, 0)
++
++#define RK3128_GRF_SOC_STATUS0		0x14c
++#define RK3128_GRF_HPDET_UNPLUGGED	BIT(31)
++
++#define RK3128_HPDET_DEBOUNCE_MS	20
 +
 +#define RK3128_CODEC_RESET		0x00
 +#define RK3128_CODEC_RESET_ASSERT	0x00
@@ -206,6 +223,7 @@ index 000000000..7ebf493a5
 +#define RK3128_DAC_CURRENT_EN		BIT(6)
 +#define RK3128_DACL_REF_EN		BIT(5)
 +#define RK3128_VOUTL_ZERO_DET_EN	BIT(4)
++#define RK3128_HPDET_EN			BIT(3)
 +#define RK3128_DACR_REF_EN		BIT(1)
 +#define RK3128_VOUTR_ZERO_DET_EN	BIT(0)
 +
@@ -262,6 +280,10 @@ index 000000000..7ebf493a5
 +
 +struct rk3128_codec {
 +	struct regmap *regmap;
++	struct regmap *grf;
++	int irq;
++	struct snd_soc_jack jack;
++	struct delayed_work hpdet_work;
 +};
 +
 +struct rk3128_codec_step {
@@ -732,9 +754,60 @@ index 000000000..7ebf493a5
 +	.symmetric_rate = 1,
 +};
 +
++static void rk3128_codec_hpdet_work(struct work_struct *work)
++{
++	struct rk3128_codec *rk3128 = container_of(to_delayed_work(work),
++						   struct rk3128_codec,
++						   hpdet_work);
++	unsigned int val;
++
++	if (regmap_read(rk3128->grf, RK3128_GRF_SOC_STATUS0, &val))
++		return;
++
++	snd_soc_jack_report(&rk3128->jack,
++			    val & RK3128_GRF_HPDET_UNPLUGGED ?
++			    0 : SND_JACK_HEADPHONE,
++			    SND_JACK_HEADPHONE);
++}
++
++static irqreturn_t rk3128_codec_hpdet_irq(int irq, void *data)
++{
++	struct rk3128_codec *rk3128 = data;
++	unsigned int val;
++
++	if (regmap_read(rk3128->grf, RK3128_GRF_ACODEC_CON, &val))
++		return IRQ_NONE;
++
++	val &= RK3128_GRF_HPDET_IRQ;
++	if (!val)
++		return IRQ_NONE;
++
++	/* Write 1 to clear, the upper half of the register is a write mask */
++	regmap_write(rk3128->grf, RK3128_GRF_ACODEC_CON, val << 16 | val);
++
++	/* Let the contact settle before reading its level */
++	mod_delayed_work(system_wq, &rk3128->hpdet_work,
++			 msecs_to_jiffies(RK3128_HPDET_DEBOUNCE_MS));
++
++	return IRQ_HANDLED;
++}
++
++static void rk3128_codec_hpdet_enable(struct rk3128_codec *rk3128, bool enable)
++{
++	unsigned int val = RK3128_GRF_HPDET_IRQ | RK3128_GRF_HPDET_BIT4;
++
++	if (enable)
++		val |= RK3128_GRF_HPDET_IRQ_EN;
++
++	/* This also clears a pending interrupt */
++	regmap_write(rk3128->grf, RK3128_GRF_ACODEC_CON,
++		     RK3128_GRF_ACODEC_CON_MASK << 16 | val);
++}
++
 +static int rk3128_codec_probe(struct snd_soc_component *component)
 +{
 +	struct rk3128_codec *rk3128 = snd_soc_component_get_drvdata(component);
++	int ret;
 +
 +	regmap_write(rk3128->regmap, RK3128_CODEC_RESET,
 +		     RK3128_CODEC_RESET_ASSERT);
@@ -767,11 +840,39 @@ index 000000000..7ebf493a5
 +			BIT(RK3128_BSTR_GAIN_SHIFT));
 +	rk3128_codec_sync_capture_gain(rk3128);
 +
++	if (rk3128->irq > 0) {
++		ret = snd_soc_card_jack_new(component->card, "Headphones",
++					    SND_JACK_HEADPHONE, &rk3128->jack);
++		if (ret)
++			return ret;
++
++		regmap_set_bits(rk3128->regmap, RK3128_DAC_CTL,
++				RK3128_HPDET_EN);
++		rk3128_codec_hpdet_enable(rk3128, true);
++		enable_irq(rk3128->irq);
++
++		/* Report what is plugged in now */
++		mod_delayed_work(system_wq, &rk3128->hpdet_work,
++				 msecs_to_jiffies(RK3128_HPDET_DEBOUNCE_MS));
++	}
++
 +	return 0;
++}
++
++static void rk3128_codec_remove(struct snd_soc_component *component)
++{
++	struct rk3128_codec *rk3128 = snd_soc_component_get_drvdata(component);
++
++	if (rk3128->irq > 0) {
++		disable_irq(rk3128->irq);
++		rk3128_codec_hpdet_enable(rk3128, false);
++		cancel_delayed_work_sync(&rk3128->hpdet_work);
++	}
 +}
 +
 +static const struct snd_soc_component_driver rk3128_codec_component = {
 +	.probe = rk3128_codec_probe,
++	.remove = rk3128_codec_remove,
 +	.controls = rk3128_codec_controls,
 +	.num_controls = ARRAY_SIZE(rk3128_codec_controls),
 +	.dapm_widgets = rk3128_codec_dapm_widgets,
@@ -792,7 +893,6 @@ index 000000000..7ebf493a5
 +{
 +	struct device *dev = &pdev->dev;
 +	struct rk3128_codec *rk3128;
-+	struct regmap *grf;
 +	void __iomem *base;
 +	struct clk *clk;
 +	int ret;
@@ -801,9 +901,10 @@ index 000000000..7ebf493a5
 +	if (!rk3128)
 +		return -ENOMEM;
 +
-+	grf = syscon_regmap_lookup_by_phandle(dev->of_node, "rockchip,grf");
-+	if (IS_ERR(grf))
-+		return dev_err_probe(dev, PTR_ERR(grf),
++	rk3128->grf = syscon_regmap_lookup_by_phandle(dev->of_node,
++						      "rockchip,grf");
++	if (IS_ERR(rk3128->grf))
++		return dev_err_probe(dev, PTR_ERR(rk3128->grf),
 +				     "missing 'rockchip,grf'\n");
 +
 +	clk = devm_clk_get_enabled(dev, "pclk");
@@ -825,10 +926,23 @@ index 000000000..7ebf493a5
 +	if (IS_ERR(rk3128->regmap))
 +		return PTR_ERR(rk3128->regmap);
 +
-+	ret = regmap_write(grf, RK3128_GRF_SOC_CON0,
-+			   RK3128_GRF_ACODEC_SEL << 16 | RK3128_GRF_ACODEC_SEL);
-+	if (ret)
-+		return ret;
++	INIT_DELAYED_WORK(&rk3128->hpdet_work, rk3128_codec_hpdet_work);
++
++	/* The headphone detection is optional */
++	rk3128->irq = platform_get_irq_optional(pdev, 0);
++	if (rk3128->irq == -EPROBE_DEFER)
++		return rk3128->irq;
++
++	if (rk3128->irq > 0) {
++		/* Enabled once the sound card has a jack to report to */
++		ret = devm_request_threaded_irq(dev, rk3128->irq, NULL,
++						rk3128_codec_hpdet_irq,
++						IRQF_ONESHOT | IRQF_NO_AUTOEN,
++						dev_name(dev), rk3128);
++		if (ret)
++			return dev_err_probe(dev, ret,
++					     "failed to request the interrupt\n");
++	}
 +
 +	platform_set_drvdata(pdev, rk3128);
 +

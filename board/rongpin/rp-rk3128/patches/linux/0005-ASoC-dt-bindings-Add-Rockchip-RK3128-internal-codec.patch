@@ -1,26 +1,26 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Giulio Benetti <giulio.benetti@benettiengineering.com>
-Date: Mon, 28 Dec 2026 00:46:45 +0100
+Date: Tue, 29 Dec 2026 14:40:35 +0100
 Subject: [PATCH] ASoC: dt-bindings: Add Rockchip RK3128 internal codec
 
 The Rockchip RK3128 SoC embeds an audio codec with a stereo DAC, a
-stereo ADC and a microphone bias output. It is connected to the
-2-channel I2S controller of the SoC, and a GRF bit selects it instead
-of the I2S pins.
+stereo ADC and a microphone bias output. It is connected inside the SoC
+to the 8-channel I2S controller. The state and the interrupt control of
+its headphone detection are in the GRF.
 
 Upstream: not yet submitted
 Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
 ---
- .../bindings/sound/rockchip,rk3128-codec.yaml | 73 +++++++++++++++++++
- 1 file changed, 73 insertions(+)
+ .../bindings/sound/rockchip,rk3128-codec.yaml | 74 +++++++++++++++++++
+ 1 file changed, 74 insertions(+)
  create mode 100644 Documentation/devicetree/bindings/sound/rockchip,rk3128-codec.yaml
 
 diff --git a/Documentation/devicetree/bindings/sound/rockchip,rk3128-codec.yaml b/Documentation/devicetree/bindings/sound/rockchip,rk3128-codec.yaml
 new file mode 100644
-index 000000000..e3c8d4a5b
+index 000000000..86b2fcc0b
 --- /dev/null
 +++ b/Documentation/devicetree/bindings/sound/rockchip,rk3128-codec.yaml
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,74 @@
 +# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
 +%YAML 1.2
 +---
@@ -36,7 +36,8 @@ index 000000000..e3c8d4a5b
 +  The audio codec embedded in the Rockchip RK3128 SoC. It has a stereo DAC
 +  with headphone outputs (AOL, AOR), a stereo ADC with microphone (MICL, MICR)
 +  and line (AIL, AIR) inputs, and a microphone bias output (MICBIAS). It is
-+  connected to the 2-channel I2S controller of the SoC.
++  connected inside the SoC to the 8-channel I2S controller, which also feeds
++  the HDMI transmitter.
 +
 +allOf:
 +  - $ref: dai-common.yaml#
@@ -55,7 +56,7 @@ index 000000000..e3c8d4a5b
 +  clocks:
 +    items:
 +      - description: clock for the registers of the audio codec
-+      - description: I2S master clock
++      - description: master clock of the I2S controller the codec is connected to
 +
 +  clock-names:
 +    items:
@@ -65,8 +66,8 @@ index 000000000..e3c8d4a5b
 +  rockchip,grf:
 +    $ref: /schemas/types.yaml#/definitions/phandle
 +    description:
-+      The phandle of the syscon node for the GRF register, which selects
-+      the audio codec as the device connected to the I2S controller.
++      The phandle of the syscon node for the GRF registers, which hold the
++      state and the interrupt control of the headphone detection.
 +
 +  "#sound-dai-cells":
 +    const: 0
@@ -89,7 +90,7 @@ index 000000000..e3c8d4a5b
 +        compatible = "rockchip,rk3128-codec";
 +        reg = <0x20030000 0x4000>;
 +        interrupts = <GIC_SPI 64 IRQ_TYPE_LEVEL_HIGH>;
-+        clocks = <&cru PCLK_ACODEC>, <&cru SCLK_I2S1>;
++        clocks = <&cru PCLK_ACODEC>, <&cru SCLK_I2S0>;
 +        clock-names = "pclk", "mclk";
 +        rockchip,grf = <&grf>;
 +        #sound-dai-cells = <0>;
