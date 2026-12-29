@@ -83,6 +83,18 @@ To play the video of a H.264 file on HDMI:
 
 For HEVC use h265parse and v4l2slh265dec instead.
 
+Device tree overlays
+====================
+
+An overlay is installed in /boot, but not applied:
+
+  rk3288-tinker-header.dtbo  I2C1, I2C4 and SPI2 on the 40-pin header
+
+To apply it, add this line to the entry in
+/boot/extlinux/extlinux.conf and reboot:
+
+  fdtoverlays /boot/rk3288-tinker-header.dtbo
+
 NOTE:
 USB power supply requires more than the standard 500mA USB current, so
 this board must be supplied from a capable port or from an external

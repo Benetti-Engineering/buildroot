@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * I2C1, I2C4 and SPI2 on the 40-pin header.
+ *
+ * SPI0 is left out because it shares its pins with UART4, PWM2 and PWM3
+ * because they share theirs with UART2, the console.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&i2c1 {
+	status = "okay";
+};
+
+&i2c4 {
+	status = "okay";
+};
+
+&spi2 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi2_clk>, <&spi2_tx>, <&spi2_rx>, <&spi2_cs0>, <&spi2_cs1>;
+	status = "okay";
+};
