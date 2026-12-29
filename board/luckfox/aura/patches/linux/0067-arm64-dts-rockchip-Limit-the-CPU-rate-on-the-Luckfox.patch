@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 14:57:48 +0100
+Subject: [PATCH] arm64: dts: rockchip: Limit the CPU rate on the Luckfox Aura
+
+The regulator of the CPU cores is not described, so their voltage does
+not follow the operating point. Remove the operating points above
+1.2 GHz, the rate the vendor kernel sets before it takes control of
+the regulator.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura.dts | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura.dts b/arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura.dts
+index af90ef51a0b9..70be2d4869c5 100644
+--- a/arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura.dts
++++ b/arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura.dts
+@@ -206,6 +206,17 @@ &audio_dac {
+ 	status = "okay";
+ };
+ 
++/*
++ * The supply of the CPU cores is not described, so the voltage stays as the
++ * boot code left it. Keep to the rates that need no more than that.
++ */
++&cpu_opp_table {
++	/delete-node/ opp-1296000000;
++	/delete-node/ opp-1416000000;
++	/delete-node/ opp-1512000000;
++	/delete-node/ opp-1608000000;
++};
++
+ &gmac {
+ 	clock_in_out = "output";
+ 	phy-handle = <&rgmii_phy>;

@@ -1,0 +1,144 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Tue, 29 Dec 2026 14:46:01 +0100
+Subject: [PATCH] arm64: dts: rockchip: Add an IMX415 overlay for the Luckfox
+ Aura
+
+Add an overlay for an IMX415 camera module on the CSI0 connector (H3):
+the sensor answers on I2C4 at 0x37 and uses the four data lanes.
+
+The connector has two more lines, on GPIO4_A0 and GPIO4_B0. The first
+can output a camera clock and is used as the 37.125 MHz sensor clock,
+the second is used as the reset.
+
+Upstream: N/A, not submitted yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ arch/arm64/boot/dts/rockchip/Makefile         |   5 +
+ .../rockchip/rv1126b-luckfox-aura-imx415.dtso | 104 ++++++++++++++++++
+ 2 files changed, 109 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura-imx415.dtso
+
+diff --git a/arch/arm64/boot/dts/rockchip/Makefile b/arch/arm64/boot/dts/rockchip/Makefile
+index 8f591c8d2146..abdd8bde4334 100644
+--- a/arch/arm64/boot/dts/rockchip/Makefile
++++ b/arch/arm64/boot/dts/rockchip/Makefile
+@@ -362,3 +362,8 @@ rk3588-tiger-haikou-haikou-video-demo-dtbs := rk3588-tiger-haikou.dtb \
+ 	rk3588-tiger-haikou-video-demo.dtbo
+ 
+ dtb-$(CONFIG_ARCH_ROCKCHIP) += rv1126b-luckfox-aura.dtb
++dtb-$(CONFIG_ARCH_ROCKCHIP) += rv1126b-luckfox-aura-imx415.dtbo
++
++dtb-$(CONFIG_ARCH_ROCKCHIP) += rv1126b-luckfox-aura-imx415-csi0.dtb
++rv1126b-luckfox-aura-imx415-csi0-dtbs := rv1126b-luckfox-aura.dtb \
++	rv1126b-luckfox-aura-imx415.dtbo
+diff --git a/arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura-imx415.dtso b/arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura-imx415.dtso
+new file mode 100644
+index 000000000000..245aeea6529d
+--- /dev/null
++++ b/arch/arm64/boot/dts/rockchip/rv1126b-luckfox-aura-imx415.dtso
+@@ -0,0 +1,104 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * Device tree overlay for an IMX415 camera module attached to the CSI0
++ * connector (H3) of the Luckfox Aura.
++ */
++
++/dts-v1/;
++/plugin/;
++
++#include <dt-bindings/clock/rockchip,rv1126b-cru.h>
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/media/video-interfaces.h>
++#include <dt-bindings/pinctrl/rockchip.h>
++
++&{/} {
++	/* The three supplies are made on the module from the 3.3 V pin */
++	avdd_cam: regulator-avdd-cam {
++		compatible = "regulator-fixed";
++		regulator-name = "avdd_cam";
++		regulator-min-microvolt = <2900000>;
++		regulator-max-microvolt = <2900000>;
++		vin-supply = <&vcc_3v3>;
++	};
++
++	dvdd_cam: regulator-dvdd-cam {
++		compatible = "regulator-fixed";
++		regulator-name = "dvdd_cam";
++		regulator-min-microvolt = <1100000>;
++		regulator-max-microvolt = <1100000>;
++		vin-supply = <&vcc_3v3>;
++	};
++
++	ovdd_cam: regulator-ovdd-cam {
++		compatible = "regulator-fixed";
++		regulator-name = "ovdd_cam";
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++		vin-supply = <&vcc_3v3>;
++	};
++};
++
++&csi0 {
++	status = "okay";
++};
++
++&csi0_in {
++	csi0_input: endpoint {
++		bus-type = <MEDIA_BUS_TYPE_CSI2_DPHY>;
++		data-lanes = <1 2 3 4>;
++		link-frequencies = /bits/ 64 <445500000>;
++		remote-endpoint = <&imx415_output>;
++	};
++};
++
++&csi_dphy0 {
++	status = "okay";
++};
++
++&i2c4 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c4m2_xfer>;
++	#address-cells = <1>;
++	#size-cells = <0>;
++	status = "okay";
++
++	imx415: camera-sensor@37 {
++		compatible = "sony,imx415";
++		reg = <0x37>;
++		assigned-clocks = <&cru CLK_MIPI3_OUT2IO>;
++		assigned-clock-rates = <37125000>;
++		avdd-supply = <&avdd_cam>;
++		clocks = <&cru CLK_MIPI3_OUT2IO>;
++		dvdd-supply = <&dvdd_cam>;
++		orientation = <2>; /* External */
++		ovdd-supply = <&ovdd_cam>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&cam_clk3_out &csi0_rstn>;
++		reset-gpios = <&gpio4 RK_PB0 GPIO_ACTIVE_LOW>;
++
++		port {
++			imx415_output: endpoint {
++				data-lanes = <1 2 3 4>;
++				link-frequencies = /bits/ 64 <445500000>;
++				remote-endpoint = <&csi0_input>;
++			};
++		};
++	};
++};
++
++&pinctrl {
++	cam {
++		csi0_rstn: csi0-rstn {
++			rockchip,pins = <4 RK_PB0 RK_FUNC_GPIO &pcfg_pull_none>;
++		};
++	};
++};
++
++&vicap {
++	status = "okay";
++};
++
++&vicap_mmu {
++	status = "okay";
++};

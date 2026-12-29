@@ -62,11 +62,31 @@ microphone of the board or the MIC0 test points are recorded, not both.
 The RTC keeps the time while the board is off if a battery is connected to the
 2-pin connector H5. "hwclock -w" sets it from the system time.
 
+Camera
+======
+
+An IMX415 camera module on the CSI0 connector (H3) is described in a second
+device tree. To use it, choose "Linux, IMX415 camera on CSI0" in the menu U-Boot
+shows on the serial console for 3 seconds, or make it the default in
+/boot/extlinux/extlinux.conf.
+
+There is no driver for the ISP, so the capture device gives the raw Bayer data
+of the sensor. With BR2_PACKAGE_LIBV4L and BR2_PACKAGE_LIBV4L_UTILS:
+
+  # media-ctl -p
+  # v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=10 --stream-to=frames.raw
+
+CPU frequency
+=============
+
+The CPU cores run at 816, 1008 or 1200 MHz. The higher rates of the SoC need a
+higher core voltage, and the regulator of the cores is not described yet. Above
+85 degrees the kernel lowers the rate.
+
 What is not supported
 =====================
 
 Wi-Fi and Bluetooth: the SDIO and UART buses of the module are enabled, but
-there is no driver for the module itself. CPU frequency scaling, the video
-codec, the ISP and the NPU. The kernel patches add the MIPI DSI display path
-and the MIPI CSI-2 camera capture path of the SoC, but no panel and no camera
-sensor are described in the device tree.
+there is no driver for the module itself. The regulator of the CPU cores, the
+video codec, the ISP and the NPU. The kernel patches add the MIPI DSI display
+path of the SoC, but no panel is described in the device tree.
