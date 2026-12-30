@@ -1,0 +1,3 @@
+# The temperature alarms of the PMICs read their ADC, and do not probe
+# without its driver, which is not in the arm64 defconfig of Linux 7.3.
+CONFIG_QCOM_SPMI_ADC5_GEN3=m
