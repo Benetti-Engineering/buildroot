@@ -86,8 +86,23 @@ GND, at 1.8V levels, 115200 8N1. Use the Arduino Bughopper or another
 1.8V adapter: a 3.3V or 5V one shows nothing and may damage the board.
 There is no console on the USB-C port. Linux uses ttyMSM0.
 
+A login prompt is also started on the HDMI output (tty1), for use with a
+USB keyboard. The kernel messages appear there only once the display
+driver is loaded.
+
+The Ethernet port gets its address by DHCP. An SSH server is running, but
+it refuses root until a password is set with passwd.
+
 The kernel command line is in board/arduino/ventuno-q/grub.cfg; it
 mounts the partition labelled "rootfs" as root filesystem.
+
+Microcontroller and GPIOs
+-------------------------
+
+The GPIO lines of the SoC are named after the headers and the STM32H5
+microcontroller signals: list them with gpioinfo. The microcontroller is
+connected to an internal USB port, for example for firmware updates with
+dfu-util. For the I2C buses, use the BusyBox commands, like i2cdetect.
 
 Multimedia
 ----------
