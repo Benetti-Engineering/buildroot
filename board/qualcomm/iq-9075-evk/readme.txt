@@ -18,9 +18,9 @@ Linux partition layout (with the "efi", "dtb_a" and "rootfs"
 partitions), for example after flashing a Qualcomm Linux or
 qcom-deb-images release once.
 
-Cameras are not enabled: they need an extra Device Tree overlay. AI
-inference on the compute DSPs is not covered either: it needs Qualcomm
-user space components that are not packaged in Buildroot.
+The camera and the IFP mezzanine board are optional, see "Optional
+hardware" below. AI inference on the compute DSPs is not covered: it
+needs Qualcomm user space components that are not packaged in Buildroot.
 
 How to build
 ------------
@@ -89,3 +89,30 @@ tools:
 
 The video codec is disabled by the lemans-el2 overlay, so it is not
 available with dtb-el2.bin.
+
+Wi-Fi and Bluetooth
+-------------------
+
+They need a card in the M.2 key E slot. The firmware for the WCN6855
+is installed: Wi-Fi uses PCIe and the ath11k driver, Bluetooth uses the
+serial port of the slot. Use iw and wpa_supplicant for Wi-Fi, and
+bluetoothctl for Bluetooth. Other cards need their own firmware, to be
+selected in the linux-firmware package.
+
+No Wi-Fi network is configured by default: add yours to
+/etc/wpa_supplicant.conf, open networks included.
+
+Optional hardware
+-----------------
+
+Two Device Tree overlays are built but not applied by default:
+
+  - lemans-evk-camera-csi1-imx577.dtbo: IMX577 camera on CSI1
+  - lemans-evk-ifp-mezzanine.dtbo: IFP mezzanine board, with two more
+    DisplayPort outputs, a second 2.5G Ethernet port and a TC9563 PCIe
+    switch. The Ethernet ports of the TC9563 itself have no driver in
+    the upstream kernel.
+
+To apply them, append their file names to BR2_ROOTFS_POST_SCRIPT_ARGS
+(System configuration -> Extra arguments passed to custom scripts), run
+make again and write the new dtb.bin (or dtb-el2.bin) to "dtb_a".
