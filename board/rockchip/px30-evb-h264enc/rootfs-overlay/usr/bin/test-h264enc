@@ -34,9 +34,10 @@ run() {
 	out="${DIR}/${name}.h264"
 	rm -f "${out}"
 
+	echo "Encoding ${name}..."
 	start="$(cut -d' ' -f1 /proc/uptime)"
 	# shellcheck disable=SC2086
-	timeout 120 gst-launch-1.0 -q filesrc location="${SRC}" ! \
+	timeout 60 gst-launch-1.0 -q filesrc location="${SRC}" ! \
 		rawvideoparse format=nv12 width="${W}" height="${H}" framerate=30/1 ! \
 		v4l2slh264enc "$@" ! "video/x-h264,profile=${profile}" ! \
 		filesink location="${out}"

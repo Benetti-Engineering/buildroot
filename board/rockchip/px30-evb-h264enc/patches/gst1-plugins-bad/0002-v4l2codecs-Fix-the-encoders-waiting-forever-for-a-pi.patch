@@ -1,0 +1,53 @@
+From 788878b8efb24b5c2ff0e47fba561a004e5bdb54 Mon Sep 17 00:00:00 2001
+From: Giulio Benetti <giulio.benetti@benettiengineering.com>
+Date: Wed, 30 Dec 2026 18:02:26 +0100
+Subject: [PATCH] v4l2codecs: Fix the encoders waiting forever for a picture
+ buffer
+
+The encoder allocator exports its MMAP picture buffers as DMABUF and then
+calls gst_v4l2_codec_allocator_detach() to orphan them. That function also
+removes all the buffers from the pool and frees them, so the pool of the
+sink pad is always empty.
+
+When the input can't be imported and has to be copied, for example with
+filesrc or videotestsrc, the encoder waits forever for a buffer before the
+first frame.
+
+Only orphan the buffers with VIDIOC_REQBUFS and keep them in the pool. They
+are released later, when the allocator is detached or disposed.
+
+Fixes: ab44c705e19f ("v4l2codecs: Add the stateless H.264 and VP8 encoders")
+Upstream: N/A, the encoders are not upstream yet
+Signed-off-by: Giulio Benetti <giulio.benetti@benettiengineering.com>
+---
+ sys/v4l2codecs/gstv4l2codecallocator.c | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/sys/v4l2codecs/gstv4l2codecallocator.c b/sys/v4l2codecs/gstv4l2codecallocator.c
+index b9c6505a38..9ad2914248 100644
+--- a/sys/v4l2codecs/gstv4l2codecallocator.c
++++ b/sys/v4l2codecs/gstv4l2codecallocator.c
+@@ -278,9 +278,18 @@ gst_v4l2_codec_encoder_allocator_prepare (GstV4l2CodecAllocator * self)
+   }
+ 
+   if (direction == GST_PAD_SINK) {
+-    gst_v4l2_codec_allocator_detach (self);
+-    gst_v4l2_encoder_request_buffers (encoder, direction,
++    /* The pictures are queued as DMABUF: orphan the MMAP buffers, which stay
++     * alive through their exported file descriptors, but keep them in the
++     * pool. gst_v4l2_codec_allocator_detach() would empty it. */
++    ret = gst_v4l2_encoder_request_buffers (encoder, direction, 0,
++        V4L2_MEMORY_MMAP);
++    if (ret < 0)
++      return FALSE;
++
++    ret = gst_v4l2_encoder_request_buffers (encoder, direction,
+         VIDEO_MAX_FRAME, V4L2_MEMORY_DMABUF);
++    if (ret <= 0)
++      return FALSE;
+   }
+ 
+   return TRUE;
+-- 
+2.47.3
+
