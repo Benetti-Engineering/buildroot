@@ -7,6 +7,8 @@
 W="${1:-1280}"
 H="${2:-720}"
 N="${3:-60}"
+# 4 Mbit/s at 1280x720, 9 Mbit/s at 1920x1080
+BITRATE=$((W * H * 625 / 144))
 DIR="${TMPDIR:-/tmp}/h264enc"
 SRC="${DIR}/src.nv12"
 FAIL=0
@@ -74,7 +76,7 @@ run() {
 run cqp26-baseline constrained-baseline rate-control=cqp quantizer=26
 run cqp26-cabac main rate-control=cqp quantizer=26 cabac=true
 run cqp40-baseline constrained-baseline rate-control=cqp quantizer=40
-run cbr-baseline constrained-baseline rate-control=cbr bitrate=4000000
+run cbr-baseline constrained-baseline rate-control=cbr bitrate="${BITRATE}"
 
 dmesg | grep -i 'hantro\|iommu\|vpu' && FAIL=1
 
