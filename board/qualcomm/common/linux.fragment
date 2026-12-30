@@ -4,3 +4,7 @@ CONFIG_SCSI_UFS_QCOM=y
 CONFIG_PHY_QCOM_QMP=y
 CONFIG_PHY_QCOM_QMP_UFS=y
 CONFIG_MMC_SDHCI_MSM=y
+# PMIC temperature monitors and the ADC they read. The arm64 defconfig
+# enables the ADC only since Linux 7.4, and never the monitors.
+CONFIG_QCOM_SPMI_ADC5_GEN3=m
+CONFIG_QCOM_SPMI_MBG_TM=m
